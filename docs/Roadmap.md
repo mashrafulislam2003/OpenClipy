@@ -25,7 +25,7 @@ be approved by the product owner first — they are listed in
 | 9 | Retention framework with configurable policy | Core capture & storage | In progress — approved pin-exempt 500-item/7-day policy implemented; user-editable settings pending |
 | 10 | Global hotkey manager | Primary experience | Planned — not started (popup currently opens from the menu bar) |
 | 11 | Quick Popup shell | Primary experience | In progress — panel, list, previews, keyboard navigation and restore implemented; shortcut and final placement pending |
-| 12 | Restore-to-clipboard behavior | Primary experience | In progress — restore implemented for popup; own-write suppression and paste behavior pending |
+| 12 | Restore-to-clipboard behavior | Primary experience | Complete — multi-format restore, explicit paste, permission handling and own-write suppression implemented |
 | 13 | Full Manager window shell | Primary experience | In progress — window, list/grid, previews, categories and bulk actions implemented; search and organization panes pending |
 | 14 | Keyboard navigation and accessibility baseline | Primary experience | Planned — not started |
 | 15 | Automatic category classifier | Organization | In progress — deterministic classifier, manual correction and search integration implemented; custom categories pending |

@@ -123,6 +123,9 @@
 		A20000000000000000000103 /* OrganizationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000103 /* OrganizationServiceTests.swift */; };
 		A20000000000000000000104 /* OrganizationRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000104 /* OrganizationRepositoryTests.swift */; };
 		A20000000000000000000105 /* ManagerOrganizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000105 /* ManagerOrganizationTests.swift */; };
+		A20000000000000000000106 /* ClipboardPasteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000106 /* ClipboardPasteService.swift */; };
+		A20000000000000000000107 /* ClipboardPasteServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000107 /* ClipboardPasteServiceTests.swift */; };
+		A20000000000000000000108 /* ClipboardRestorationIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000108 /* ClipboardRestorationIntegrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -262,6 +265,9 @@
 		A10000000000000000000103 /* OrganizationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000104 /* OrganizationRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationRepositoryTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000105 /* ManagerOrganizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerOrganizationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000106 /* ClipboardPasteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardPasteService.swift; sourceTree = "<group>"; };
+		A10000000000000000000107 /* ClipboardPasteServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardPasteServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000108 /* ClipboardRestorationIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardRestorationIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -400,6 +406,7 @@
 		A0000000000000000000000B /* Clipboard */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000106 /* ClipboardPasteService.swift */,
 				A10000000000000000000070 /* PasteboardWriter.swift */,
 				A10000000000000000000038 /* ClipboardProcessingModels.swift */,
 				A10000000000000000000039 /* ClipboardTextProcessors.swift */,
@@ -520,6 +527,7 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000107 /* ClipboardPasteServiceTests.swift */,
 				A10000000000000000000103 /* OrganizationServiceTests.swift */,
 				A10000000000000000000097 /* CategoryClassifierTests.swift */,
 				A10000000000000000000092 /* SearchMatcherTests.swift */,
@@ -561,6 +569,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000108 /* ClipboardRestorationIntegrationTests.swift */,
 				A10000000000000000000104 /* OrganizationRepositoryTests.swift */,
 				A10000000000000000000105 /* ManagerOrganizationTests.swift */,
 				A10000000000000000000098 /* CategoryIntegrationTests.swift */,
@@ -678,6 +687,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000106 /* ClipboardPasteService.swift in Sources */,
 				A20000000000000000000099 /* OrganizationModels.swift in Sources */,
 				A20000000000000000000100 /* OrganizationStore.swift in Sources */,
 				A20000000000000000000101 /* ClipboardOrganizationService.swift in Sources */,
@@ -752,6 +762,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000107 /* ClipboardPasteServiceTests.swift in Sources */,
 				A20000000000000000000103 /* OrganizationServiceTests.swift in Sources */,
 				A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */,
 				A20000000000000000000092 /* SearchMatcherTests.swift in Sources */,
@@ -793,6 +804,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000108 /* ClipboardRestorationIntegrationTests.swift in Sources */,
 				A20000000000000000000104 /* OrganizationRepositoryTests.swift in Sources */,
 				A20000000000000000000105 /* ManagerOrganizationTests.swift in Sources */,
 				A20000000000000000000098 /* CategoryIntegrationTests.swift in Sources */,

@@ -24,6 +24,25 @@ private final class FakePopupSearch: ClipboardSearching {
     }
 }
 
+private final class FakePopupPaste: ClipboardPasting {
+    var restored: [ClipboardItem] = []
+    var pasted: [(item: ClipboardItem, target: String?)] = []
+    var error: AppError?
+
+    func restore(_ item: ClipboardItem) throws {
+        restored.append(item)
+    }
+
+    func paste(_ item: ClipboardItem, targetBundleIdentifier: String?) throws {
+        if let error = error {
+            throw error
+        }
+        pasted.append((item, targetBundleIdentifier))
+    }
+
+    func requestAccessibilityPermission() {}
+}
+
 private final class FakeItemWriter: ClipboardItemWriting {
     private(set) var written: [ClipboardItem] = []
     var error: Error?
@@ -40,6 +59,7 @@ final class QuickPopupControllerTests: XCTestCase {
     private var history: FakePopupHistory!
     private var writer: FakeItemWriter!
     private var searchService: FakePopupSearch!
+    private var pasteService: FakePopupPaste!
     private var logger: RecordingLogger!
     private var controller: QuickPopupController!
 
@@ -66,6 +86,7 @@ final class QuickPopupControllerTests: XCTestCase {
         history = FakePopupHistory()
         writer = FakeItemWriter()
         searchService = FakePopupSearch()
+        pasteService = FakePopupPaste()
         logger = RecordingLogger()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyPopup-\(UUID().uuidString)", isDirectory: true)
@@ -76,6 +97,7 @@ final class QuickPopupControllerTests: XCTestCase {
         controller = QuickPopupController(
             history: history,
             search: searchService,
+            paste: pasteService,
             writer: writer,
             attachments: store,
             logger: logger,
@@ -92,6 +114,7 @@ final class QuickPopupControllerTests: XCTestCase {
         history = nil
         writer = nil
         searchService = nil
+        pasteService = nil
         logger = nil
         try super.tearDownWithError()
     }
@@ -195,6 +218,32 @@ final class QuickPopupControllerTests: XCTestCase {
 
         controller.setSearchText("")
         XCTAssertEqual(controller.displayedItemIDs, history.items.map { $0.id })
+    }
+
+    func testPasteSelectionUsesPasteServiceAndHides() {
+        history.items = [makeItem("paste me")]
+        controller.show()
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        controller.pasteSelection()
+
+        XCTAssertEqual(pasteService.pasted.count, 1)
+        XCTAssertEqual(pasteService.pasted.first?.item.previewText, "paste me")
+        XCTAssertFalse(controller.isVisible)
+    }
+
+    func testPastePermissionErrorIsShown() {
+        history.items = [makeItem("paste me")]
+        pasteService.error = .permissionDenied(permission: "Accessibility")
+        controller.show()
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        controller.pasteSelection()
+
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertTrue(controller.statusMessage?.contains("Permission denied") == true)
     }
 
     func testSelectingOutOfRangeIsIgnored() {

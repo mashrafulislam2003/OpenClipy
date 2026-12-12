@@ -68,6 +68,15 @@ final class PasteboardMonitor: ClipboardMonitoring {
         }
     }
 
+    func ignoreChange(changeCount: Int) {
+        onMain { [weak self] in
+            guard let self = self, self.state == .running else {
+                return
+            }
+            self.lastChangeCount = changeCount
+        }
+    }
+
     func pause() {
         onMain { [weak self] in
             guard let self = self, self.state == .running else {

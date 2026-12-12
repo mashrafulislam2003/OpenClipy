@@ -1371,3 +1371,66 @@ retention behaviour from decision 0001. Decision:
   and item preservation.
 - The app launches with the organization service wired.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 30. Phase 14 implementation record — restoration and paste
+
+Implements multi-format restoration, explicit Accessibility-gated paste and
+own-write suppression. Decision:
+[`decisions/0005-paste-behavior.md`](decisions/0005-paste-behavior.md).
+
+### 30.1 Components
+
+| File | Role |
+|---|---|
+| `Clipboard/PasteboardWriter.swift` | Writes every representation into one `NSPasteboardItem`; reports the resulting change count |
+| `Clipboard/ClipboardPasteService.swift` | Permission, secure-input, activation and synthetic `⌘V` posting; restore-only API |
+| `Clipboard/PasteboardMonitor.swift` | `ignoreChange(changeCount:)` adopts our own write as processed |
+| `App/ApplicationEnvironment.swift` | Wires writer change reporting to the monitor and builds the paste service |
+| `UI/Popup/QuickPopupPanel.swift`, `QuickPopupController.swift` | `⌥↩` paste, target capture, error display |
+| `UI/Manager/ManagerWindowController.swift` | Context action "Paste into Previous App", target tracking via `NSWorkspace` |
+
+### 30.2 Restoration
+
+- Inline text and attachment bytes are written as separate pasteboard types in a
+  single item; the pasteboard is cleared first, then written.
+- Empty items and items whose data cannot be resolved raise errors instead of
+  writing a partial item.
+- No format conversion: RTF, HTML, images, URLs, file URLs and colors keep their
+  original representation bytes.
+
+### 30.3 Paste flow
+
+1. Require Accessibility trust; otherwise request the system prompt and throw
+   `permissionDenied` (the UI stays open with an explanation).
+2. Refuse if `IsSecureEventInputEnabled` is true.
+3. Restore the item to the pasteboard.
+4. After an 80 ms delay, reactivate the captured target bundle identifier and post
+   `⌘V` key down/up events.
+
+The target application is captured before our window activates and refreshed from
+`NSWorkspace.didActivateApplicationNotification` for other applications.
+
+### 30.4 Own-write suppression
+
+`GeneralPasteboardWriter.didWriteChangeCount` fires after a successful write; the
+environment forwards it to `PasteboardMonitor.ignoreChange`, which updates the last
+processed change count on the main thread. Restoring therefore does not create a
+duplicate history entry or alter ordering.
+
+### 30.5 Explicitly not implemented
+
+- Automatic paste without a user action, global paste hotkeys, per-app paste
+  preferences.
+- AppleScript/Automation-based paste (extra permission, less reliable).
+- Any pasting when Accessibility is untrusted; restore remains available.
+- Format conversion or plain-text-only paste options.
+
+### 30.6 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 11 paste checks: plain-text and RTF restoration,
+  change-count reporting, monitor suppression, write/activate/post ordering,
+  permission prompting, secure-input blocking, popup and manager paste actions.
+- The app launches with the paste service wired.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed; real
+  `⌘V` delivery cannot be exercised in this environment.

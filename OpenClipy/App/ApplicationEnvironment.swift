@@ -8,6 +8,7 @@ final class ApplicationEnvironment {
     let clipboardReader: ClipboardReading
     let clipboardMonitor: ClipboardMonitoring
     let clipboardWriter: ClipboardItemWriting
+    let paste: ClipboardPasting
     let search: ClipboardSearching
     let organization: ClipboardOrganizationService
     let storage: StorageStack
@@ -21,6 +22,7 @@ final class ApplicationEnvironment {
         clipboardReader: ClipboardReading,
         clipboardMonitor: ClipboardMonitoring,
         clipboardWriter: ClipboardItemWriting,
+        paste: ClipboardPasting,
         search: ClipboardSearching,
         organization: ClipboardOrganizationService,
         storage: StorageStack,
@@ -34,6 +36,7 @@ final class ApplicationEnvironment {
         self.clipboardReader = clipboardReader
         self.clipboardMonitor = clipboardMonitor
         self.clipboardWriter = clipboardWriter
+        self.paste = paste
         self.search = search
         self.organization = organization
         self.storage = storage
@@ -60,6 +63,10 @@ final class ApplicationEnvironment {
             fileManager: fileManager
         )
         let clipboardWriter = GeneralPasteboardWriter(attachments: storage.attachments)
+        clipboardWriter.didWriteChangeCount = { [weak clipboardMonitor] changeCount in
+            clipboardMonitor?.ignoreChange(changeCount: changeCount)
+        }
+        let paste = ClipboardPasteService(writer: clipboardWriter, logger: logger)
         let search = ClipboardSearchService(store: storage.repository)
         let organization = ClipboardOrganizationService(store: storage.repository, events: events)
 
@@ -85,6 +92,7 @@ final class ApplicationEnvironment {
             clipboardReader: clipboardReader,
             clipboardMonitor: clipboardMonitor,
             clipboardWriter: clipboardWriter,
+            paste: paste,
             search: search,
             organization: organization,
             storage: storage,

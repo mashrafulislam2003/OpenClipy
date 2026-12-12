@@ -6,6 +6,8 @@ protocol ClipboardItemWriting: AnyObject {
 }
 
 final class GeneralPasteboardWriter: ClipboardWriting, ClipboardItemWriting {
+    var didWriteChangeCount: ((Int) -> Void)?
+
     private let pasteboard: NSPasteboard
     private let attachments: SynchronousAttachmentStoring
 
@@ -44,6 +46,7 @@ final class GeneralPasteboardWriter: ClipboardWriting, ClipboardItemWriting {
         guard pasteboard.writeObjects([pasteboardItem]) else {
             throw AppError.clipboardFailure(operation: "write_pasteboard")
         }
+        didWriteChangeCount?(pasteboard.changeCount)
     }
 
     func write(representations: [ClipboardSnapshotRepresentation]) throws {
@@ -61,6 +64,7 @@ final class GeneralPasteboardWriter: ClipboardWriting, ClipboardItemWriting {
         guard pasteboard.writeObjects([pasteboardItem]) else {
             throw AppError.clipboardFailure(operation: "write_pasteboard")
         }
+        didWriteChangeCount?(pasteboard.changeCount)
     }
 
     private func data(for representation: ClipboardRepresentation) -> Data? {

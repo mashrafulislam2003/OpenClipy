@@ -4,6 +4,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private let history: PopupHistoryProviding
     private let searchService: ClipboardSearching?
     private let writer: ClipboardItemWriting
+    private let pasteService: ClipboardPasting?
     private let attachments: SynchronousAttachmentStoring
     private let logger: Logging
     private let events: EventSubscribing?
@@ -31,12 +32,14 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var generation = 0
     private var previewGeneration = 0
     private var searchWorkItem: DispatchWorkItem?
+    private var pasteTargetBundleIdentifier: String?
     private var eventSubscription: EventSubscription?
     private var globalMonitor: Any?
 
     init(
         history: PopupHistoryProviding,
         search: ClipboardSearching? = nil,
+        paste: ClipboardPasting? = nil,
         writer: ClipboardItemWriting,
         attachments: SynchronousAttachmentStoring,
         logger: Logging,
@@ -48,6 +51,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     ) {
         self.history = history
         self.searchService = search
+        self.pasteService = paste
         self.writer = writer
         self.attachments = attachments
         self.logger = logger
@@ -68,6 +72,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
     func show() {
         let panel = makePanelIfNeeded()
+        capturePasteTarget()
         position(panel)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -216,6 +221,47 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
 
         restore(items[selectedIndex])
+    }
+
+    func pasteSelection() {
+        guard selectedIndex >= 0, selectedIndex < items.count else {
+            return
+        }
+
+        guard let pasteService = pasteService else {
+            showError(.featureUnavailable(feature: "paste"))
+            return
+        }
+
+        let record = items[selectedIndex]
+
+        do {
+            try pasteService.paste(
+                record.item,
+                targetBundleIdentifier: pasteTargetBundleIdentifier
+            )
+            logger.log(
+                LogEvent(
+                    category: "popup",
+                    name: "item_pasted",
+                    values: ["representations": .count(record.item.representations.count)]
+                )
+            )
+            hide()
+        } catch let error as AppError {
+            showError(error)
+        } catch {
+            showError(.clipboardFailure(operation: "paste_item"))
+        }
+    }
+
+    private func capturePasteTarget() {
+        guard let application = NSWorkspace.shared.frontmostApplication,
+              let bundleIdentifier = application.bundleIdentifier,
+              bundleIdentifier != Bundle.main.bundleIdentifier else {
+            return
+        }
+        pasteTargetBundleIdentifier = bundleIdentifier
     }
 
     private func restore(_ record: PopupItemViewModel) {
@@ -471,6 +517,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .utilityWindow
         panel.onConfirm = { [weak self] in self?.restoreSelection() }
+        panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
         panel.contentView = makeContentView()
 
@@ -545,7 +592,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
 
-        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ copy    esc close")
+        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ copy    ⌥↩ paste    esc close")
         hintLabel.alignment = .center
         hintLabel.font = NSFont.systemFont(ofSize: 10)
         hintLabel.textColor = .secondaryLabelColor

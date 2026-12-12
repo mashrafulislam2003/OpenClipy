@@ -2,6 +2,7 @@ import AppKit
 
 final class QuickPopupPanel: NSPanel {
     var onConfirm: (() -> Void)?
+    var onPaste: (() -> Void)?
     var onCancel: (() -> Void)?
 
     override var canBecomeKey: Bool {
@@ -15,7 +16,11 @@ final class QuickPopupPanel: NSPanel {
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 36, 76:
-            onConfirm?()
+            if event.modifierFlags.contains(.option) {
+                onPaste?()
+            } else {
+                onConfirm?()
+            }
         case 53:
             onCancel?()
         default:

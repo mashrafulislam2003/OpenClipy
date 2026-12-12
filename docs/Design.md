@@ -6,8 +6,8 @@
 > **Implementation status (Phase 09):** the Quick Popup exists as an AppKit panel
 > opened from the menu bar. There is no global shortcut yet (Phase 10) and no
 > search field (Q-02). Placement, size and dismissal are provisional pending Q-03.
-> Selecting an item restores it to the clipboard only; automatic paste is not
-> implemented (Q-04). The Full Manager now exists with list and grid modes,
+> Selecting an item restores it to the clipboard; pasting into the previous app is
+> an explicit `⌥↩` action requiring Accessibility (decision 0005). The Full Manager now exists with list and grid modes,
 > content-type navigation, previews and bulk pin/delete/copy actions. Search is
 > implemented as instant/fuzzy text plus type, date and application filters
 > (decision 0002); tag and collection filters exist in the service but have no UI

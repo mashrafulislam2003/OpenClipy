@@ -20,11 +20,13 @@ final class ApplicationCoordinator {
             attachments: environment.storage.attachments,
             logger: environment.logger,
             events: environment.events,
-            organization: environment.organization
+            organization: environment.organization,
+            paste: environment.paste
         )
         self.popupController = QuickPopupController(
             history: environment.history,
             search: environment.search,
+            paste: environment.paste,
             writer: environment.clipboardWriter,
             attachments: environment.storage.attachments,
             logger: environment.logger,

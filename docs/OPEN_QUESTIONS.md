@@ -16,7 +16,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-01 | License and contribution terms | Public "open source" positioning, contribution intake | Open |
 | Q-02 | Search scope and indexing strategy | Search UI, MVP scope | **Closed** — instant, fuzzy and filtered search approved; OCR/code-aware excluded |
 | Q-03 | Popup behavior and layout | Popup implementation (phase 11) | Open |
-| Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | Open |
+| Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | **Closed** — restore-only default, explicit Accessibility-gated paste |
 | Q-05 | Content fidelity and payload size limits | Capture limits, attachment policy | Open |
 | Q-06 | Monitoring interval, exclusions and sensitive-type handling | Capture policy (phases 3, 26) | Open |
 | Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | **Closed** — pins exempt from age and count |
@@ -96,6 +96,12 @@ underspecified.
 
 ## Q-04 — Restore-only vs automatic paste
 
+**Decision (approved by the Phase 14 task, 2026-12-12):** restore-to-clipboard is
+the default; paste into the previous app is an explicit action (`⌥↩` in the popup,
+context menu in the manager) that requests Accessibility only when invoked and is
+blocked under secure input. Record:
+[`decisions/0005-paste-behavior.md`](decisions/0005-paste-behavior.md).
+
 **Context:** Two distinct operations exist (restore to clipboard; paste into the
 previous app). Automatic paste requires Accessibility permission and can fail in
 secure input contexts. `Design.md` §6 warns against surprising behavior.
@@ -108,7 +114,8 @@ secure input contexts. `Design.md` §6 warns against surprising behavior.
 **Recommendation (non-binding):** A for the MVP, with C later; never prompt for
 Accessibility until the user requests paste.
 
-**Impact if unresolved:** phase 12 cannot start; US-026/US-027 stay ambiguous.
+**Outcome:** implemented in `ClipboardPasteService`, both UI surfaces and the
+own-write suppression path.
 
 ## Q-05 — Content fidelity and payload size limits
 

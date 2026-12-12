@@ -63,6 +63,25 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
     }
 }
 
+private final class FakeManagerPaste: ClipboardPasting {
+    var restored: [ClipboardItem] = []
+    var pasted: [(item: ClipboardItem, target: String?)] = []
+    var error: AppError?
+
+    func restore(_ item: ClipboardItem) throws {
+        restored.append(item)
+    }
+
+    func paste(_ item: ClipboardItem, targetBundleIdentifier: String?) throws {
+        if let error = error {
+            throw error
+        }
+        pasted.append((item, targetBundleIdentifier))
+    }
+
+    func requestAccessibilityPermission() {}
+}
+
 private final class FakeManagerWriter: ClipboardItemWriting {
     private(set) var written: [ClipboardItem] = []
     var error: Error?
@@ -78,6 +97,7 @@ private final class FakeManagerWriter: ClipboardItemWriting {
 final class ManagerWindowControllerTests: XCTestCase {
     private var history: FakeManagerHistory!
     private var writer: FakeManagerWriter!
+    private var pasteService: FakeManagerPaste!
     private var controller: ManagerWindowController!
     private var directory: URL!
 
@@ -116,6 +136,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         try super.setUpWithError()
         history = FakeManagerHistory()
         writer = FakeManagerWriter()
+        pasteService = FakeManagerPaste()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyManager-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -127,7 +148,8 @@ final class ManagerWindowControllerTests: XCTestCase {
             writer: writer,
             attachments: attachments,
             logger: RecordingLogger(),
-            loadQueue: .main
+            loadQueue: .main,
+            paste: pasteService
         )
     }
 
@@ -136,6 +158,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         controller = nil
         history = nil
         writer = nil
+        pasteService = nil
         if let directory = directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -303,6 +326,17 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         controller.selectCategory(.all)
         XCTAssertEqual(controller.displayedItemCount, 2)
+    }
+
+    func testPasteSelectionUsesPasteService() {
+        history.items = [makeItem("paste me")]
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        controller.pasteSelection()
+
+        XCTAssertEqual(pasteService.pasted.count, 1)
+        XCTAssertEqual(pasteService.pasted.first?.item.previewText, "paste me")
     }
 
     func testViewModeSwitchPreservesItems() {

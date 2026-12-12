@@ -32,6 +32,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var availableApplications: [(identifier: String, title: String)] = []
     private var searchWorkItem: DispatchWorkItem?
     private let organization: ManagerOrganizationProviding?
+    private let pasteService: ClipboardPasting?
+    private var pasteTargetBundleIdentifier: String?
+    private var workspaceObserver: NSObjectProtocol?
     private var collections: [ClipboardCollection] = []
     private var tags: [ClipboardTag] = []
     private var collectionFilter: UUID?
@@ -67,10 +70,12 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         events: EventSubscribing? = nil,
         now: @escaping () -> Date = Date.init,
         loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.manager.load", qos: .userInitiated),
-        organization: ManagerOrganizationProviding? = nil
+        organization: ManagerOrganizationProviding? = nil,
+        paste: ClipboardPasting? = nil
     ) {
         self.history = history
         self.organization = organization
+        self.pasteService = paste
         self.writer = writer
         self.logger = logger
         self.events = events
@@ -94,6 +99,20 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         window.delegate = self
         window.contentView = makeContentView()
+
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self = self,
+                  let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let bundleIdentifier = application.bundleIdentifier,
+                  bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+            self.pasteTargetBundleIdentifier = bundleIdentifier
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -102,9 +121,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     deinit {
         eventSubscription?.cancel()
+        if let workspaceObserver = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+        }
     }
 
     override func showWindow(_ sender: Any?) {
+        capturePasteTarget()
         subscribeToHistoryChanges()
         super.showWindow(sender)
         window?.makeKeyAndOrderFront(nil)
@@ -1042,6 +1065,42 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         updateSelectionUI()
     }
 
+    private func capturePasteTarget() {
+        guard let application = NSWorkspace.shared.frontmostApplication,
+              let bundleIdentifier = application.bundleIdentifier,
+              bundleIdentifier != Bundle.main.bundleIdentifier else {
+            return
+        }
+        pasteTargetBundleIdentifier = bundleIdentifier
+    }
+
+    func pasteSelection() {
+        guard let item = makeSelection().singleItem else {
+            return
+        }
+
+        guard let pasteService = pasteService else {
+            showErrorStatus(.featureUnavailable(feature: "paste"))
+            return
+        }
+
+        do {
+            try pasteService.paste(
+                item,
+                targetBundleIdentifier: pasteTargetBundleIdentifier
+            )
+            showTransientStatus("Pasted into previous app")
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.clipboardFailure(operation: "paste_item"))
+        }
+    }
+
+    @objc private func pasteTapped() {
+        pasteSelection()
+    }
+
     // MARK: - UI construction
 
     private func makeContentView() -> NSView {
@@ -1472,6 +1531,15 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         copyItem.target = self
         copyItem.isEnabled = selection.canCopy
         menu.addItem(copyItem)
+
+        let pasteItem = NSMenuItem(
+            title: "Paste into Previous App",
+            action: #selector(pasteTapped),
+            keyEquivalent: ""
+        )
+        pasteItem.target = self
+        pasteItem.isEnabled = selection.canCopy && pasteService != nil
+        menu.addItem(pasteItem)
 
         let pinItem = NSMenuItem(title: selection.pinActionTitle, action: #selector(pinTapped), keyEquivalent: "")
         pinItem.target = self

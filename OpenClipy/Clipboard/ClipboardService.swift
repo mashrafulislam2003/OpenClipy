@@ -56,4 +56,9 @@ protocol ClipboardMonitoring: AnyObject {
     func stop()
     func pause()
     func resume()
+    func ignoreChange(changeCount: Int)
+}
+
+extension ClipboardMonitoring {
+    func ignoreChange(changeCount: Int) {}
 }

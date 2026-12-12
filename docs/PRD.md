@@ -146,7 +146,7 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 | FR-RET-01 | Open the Quick Popup from a configurable global shortcut. | C (default U) |
 | FR-RET-02 | Support complete keyboard navigation of popup and manager. | C |
 | FR-RET-03 | Restore the selected entry's available representations to the general pasteboard. | C |
-| FR-RET-04 | Optionally paste into the previously active app, requiring Accessibility permission, only after an explicit user action. | P (default U) |
+| FR-RET-04 | Optionally paste into the previously active app, requiring Accessibility permission, only after an explicit user action. | C — explicit `⌥↩` / context action, restore-only default (decision 0005) |
 | FR-RET-05 | Provide a Full Manager window with sidebar, list and detail pane. | C |
 | FR-RET-06 | Render type-appropriate previews from plain representations (no active HTML rendering, small thumbnails). | C |
 | FR-RET-07 | Surface hotkey registration conflicts clearly; never silently rebind. | C |
