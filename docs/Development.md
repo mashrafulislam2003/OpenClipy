@@ -69,7 +69,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/UI/Manager/` | Manager window controller (placeholder content) |
 | `OpenClipy/Support/` | `AppInfo` (bundle metadata) |
 | `OpenClipy/Resources/` | `Info.plist` |
-| `OpenClipy/Clipboard/` | Content types, item/representation models, pasteboard reader, change-count monitor, fingerprint, type detector, duplicate detector |
+| `OpenClipy/Clipboard/` | Content types and models, pasteboard reader, change-count monitor, fingerprint, type detection, format processors, thumbnails, processing service |
 | `OpenClipy/History/` | Repository/service protocols, retention policy |
 | `OpenClipy/Storage/` | Storage location resolution, attachment protocol |
 | `OpenClipy/Organization/` | Category value type, classifier protocol |
@@ -161,10 +161,12 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: thirteen unit-test files (content types, items, retention,
-  storage location, event bus, preferences, configuration, logging, errors,
-  fingerprints, type detection, duplicate detection, monitor behaviour) and two
-  integration tests (bundle configuration, real named-pasteboard reads).
+- Current coverage: eighteen unit-test files (models, retention, storage location,
+  event bus, preferences, configuration, logging, errors, fingerprints, type
+  detection, duplicate detection, monitor behaviour, text/HTML/RTF processing,
+  image thumbnails, URL/file/color parsing, processor orchestration, dedupe) and
+  three integration tests (bundle configuration, pasteboard reads, full
+  processing pipelines).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. XCTest requires Xcode.

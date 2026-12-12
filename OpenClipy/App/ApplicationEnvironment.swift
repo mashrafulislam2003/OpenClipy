@@ -7,6 +7,7 @@ final class ApplicationEnvironment {
     let events: EventBus
     let clipboardReader: ClipboardReading
     let clipboardMonitor: ClipboardMonitoring
+    let clipboardProcessing: ClipboardContentProcessingService
 
     init(
         configuration: AppConfiguration,
@@ -14,6 +15,7 @@ final class ApplicationEnvironment {
         preferences: Preferences,
         clipboardReader: ClipboardReading,
         clipboardMonitor: ClipboardMonitoring,
+        clipboardProcessing: ClipboardContentProcessingService,
         events: EventBus = EventBus()
     ) {
         self.configuration = configuration
@@ -21,6 +23,7 @@ final class ApplicationEnvironment {
         self.preferences = preferences
         self.clipboardReader = clipboardReader
         self.clipboardMonitor = clipboardMonitor
+        self.clipboardProcessing = clipboardProcessing
         self.events = events
     }
 
@@ -34,13 +37,15 @@ final class ApplicationEnvironment {
         let preferences = UserDefaultsPreferences(defaults: defaults)
         let clipboardReader = GeneralPasteboardReader()
         let clipboardMonitor = PasteboardMonitor(reader: clipboardReader, logger: logger)
+        let clipboardProcessing = ClipboardContentProcessingService()
 
         return ApplicationEnvironment(
             configuration: configuration,
             logger: logger,
             preferences: preferences,
             clipboardReader: clipboardReader,
-            clipboardMonitor: clipboardMonitor
+            clipboardMonitor: clipboardMonitor,
+            clipboardProcessing: clipboardProcessing
         )
     }
 }

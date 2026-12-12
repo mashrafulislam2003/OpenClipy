@@ -55,6 +55,18 @@
 		A20000000000000000000035 /* DuplicateDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000035 /* DuplicateDetectorTests.swift */; };
 		A20000000000000000000036 /* PasteboardMonitorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000036 /* PasteboardMonitorTests.swift */; };
 		A20000000000000000000037 /* PasteboardReaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000037 /* PasteboardReaderTests.swift */; };
+		A20000000000000000000038 /* ClipboardProcessingModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000038 /* ClipboardProcessingModels.swift */; };
+		A20000000000000000000039 /* ClipboardTextProcessors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000039 /* ClipboardTextProcessors.swift */; };
+		A20000000000000000000040 /* ClipboardImageProcessors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* ClipboardImageProcessors.swift */; };
+		A20000000000000000000041 /* ClipboardValueProcessors.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000041 /* ClipboardValueProcessors.swift */; };
+		A20000000000000000000042 /* ClipboardContentProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000042 /* ClipboardContentProcessor.swift */; };
+		A20000000000000000000043 /* ClipboardContentProcessingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000043 /* ClipboardContentProcessingService.swift */; };
+		A20000000000000000000044 /* ClipboardTextProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000044 /* ClipboardTextProcessingTests.swift */; };
+		A20000000000000000000045 /* ClipboardImageProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000045 /* ClipboardImageProcessingTests.swift */; };
+		A20000000000000000000046 /* ClipboardValueProcessingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000046 /* ClipboardValueProcessingTests.swift */; };
+		A20000000000000000000047 /* ClipboardContentProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ClipboardContentProcessorTests.swift */; };
+		A20000000000000000000048 /* ClipboardProcessingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000048 /* ClipboardProcessingServiceTests.swift */; };
+		A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -126,6 +138,18 @@
 		A10000000000000000000035 /* DuplicateDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateDetectorTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000036 /* PasteboardMonitorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardMonitorTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000037 /* PasteboardReaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardReaderTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000038 /* ClipboardProcessingModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardProcessingModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000039 /* ClipboardTextProcessors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardTextProcessors.swift; sourceTree = "<group>"; };
+		A10000000000000000000040 /* ClipboardImageProcessors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardImageProcessors.swift; sourceTree = "<group>"; };
+		A10000000000000000000041 /* ClipboardValueProcessors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardValueProcessors.swift; sourceTree = "<group>"; };
+		A10000000000000000000042 /* ClipboardContentProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentProcessor.swift; sourceTree = "<group>"; };
+		A10000000000000000000043 /* ClipboardContentProcessingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentProcessingService.swift; sourceTree = "<group>"; };
+		A10000000000000000000044 /* ClipboardTextProcessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardTextProcessingTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000045 /* ClipboardImageProcessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardImageProcessingTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000046 /* ClipboardValueProcessingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardValueProcessingTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000047 /* ClipboardContentProcessorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentProcessorTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000048 /* ClipboardProcessingServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardProcessingServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardProcessorIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -257,6 +281,12 @@
 		A0000000000000000000000B /* Clipboard */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000038 /* ClipboardProcessingModels.swift */,
+				A10000000000000000000039 /* ClipboardTextProcessors.swift */,
+				A10000000000000000000040 /* ClipboardImageProcessors.swift */,
+				A10000000000000000000041 /* ClipboardValueProcessors.swift */,
+				A10000000000000000000042 /* ClipboardContentProcessor.swift */,
+				A10000000000000000000043 /* ClipboardContentProcessingService.swift */,
 				A10000000000000000000028 /* ClipboardFingerprint.swift */,
 				A10000000000000000000029 /* ClipboardTypeDetector.swift */,
 				A10000000000000000000030 /* ClipboardDuplicateDetector.swift */,
@@ -346,6 +376,11 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000044 /* ClipboardTextProcessingTests.swift */,
+				A10000000000000000000045 /* ClipboardImageProcessingTests.swift */,
+				A10000000000000000000046 /* ClipboardValueProcessingTests.swift */,
+				A10000000000000000000047 /* ClipboardContentProcessorTests.swift */,
+				A10000000000000000000048 /* ClipboardProcessingServiceTests.swift */,
 				A10000000000000000000033 /* ClipboardFingerprintTests.swift */,
 				A10000000000000000000034 /* ClipboardTypeDetectorTests.swift */,
 				A10000000000000000000035 /* DuplicateDetectorTests.swift */,
@@ -367,6 +402,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */,
 				A10000000000000000000037 /* PasteboardReaderTests.swift */,
 				B00000000000000000000009 /* AppBundleConfigurationTests.swift */,
 			);
@@ -474,6 +510,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000038 /* ClipboardProcessingModels.swift in Sources */,
+				A20000000000000000000039 /* ClipboardTextProcessors.swift in Sources */,
+				A20000000000000000000040 /* ClipboardImageProcessors.swift in Sources */,
+				A20000000000000000000041 /* ClipboardValueProcessors.swift in Sources */,
+				A20000000000000000000042 /* ClipboardContentProcessor.swift in Sources */,
+				A20000000000000000000043 /* ClipboardContentProcessingService.swift in Sources */,
 				A20000000000000000000028 /* ClipboardFingerprint.swift in Sources */,
 				A20000000000000000000029 /* ClipboardTypeDetector.swift in Sources */,
 				A20000000000000000000030 /* ClipboardDuplicateDetector.swift in Sources */,
@@ -510,6 +552,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000044 /* ClipboardTextProcessingTests.swift in Sources */,
+				A20000000000000000000045 /* ClipboardImageProcessingTests.swift in Sources */,
+				A20000000000000000000046 /* ClipboardValueProcessingTests.swift in Sources */,
+				A20000000000000000000047 /* ClipboardContentProcessorTests.swift in Sources */,
+				A20000000000000000000048 /* ClipboardProcessingServiceTests.swift in Sources */,
 				A20000000000000000000033 /* ClipboardFingerprintTests.swift in Sources */,
 				A20000000000000000000034 /* ClipboardTypeDetectorTests.swift in Sources */,
 				A20000000000000000000035 /* DuplicateDetectorTests.swift in Sources */,
@@ -531,6 +578,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */,
 				A20000000000000000000037 /* PasteboardReaderTests.swift in Sources */,
 				C0000000000000000000000A /* AppBundleConfigurationTests.swift in Sources */,
 			);

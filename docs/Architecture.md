@@ -733,3 +733,99 @@ history service exists and can persist entries.
 4. The monitor reads payloads on a background queue per TDR-004; Apple does not
    document `NSPasteboard` thread safety, so this remains a tracked risk (TR-04).
 5. No content size limits yet (Q-05); a very large image is read fully into memory.
+
+## 22. Phase 06 implementation record — content detection and processing
+
+Adds a synchronous, side-effect-free processing layer that turns a clipboard
+snapshot into validated content, preview text, metadata and an image thumbnail.
+Nothing is persisted and no UI consumes the result yet.
+
+### 22.1 Components
+
+| File | Role |
+|---|---|
+| `Clipboard/ClipboardProcessingModels.swift` | `ProcessedClipboardContent`, representation, metadata, thumbnail, warnings and outcome types |
+| `Clipboard/ClipboardTextProcessors.swift` | UTF-8/UTF-16 text decoding, HTML-to-text extraction, RTF-to-text extraction |
+| `Clipboard/ClipboardImageProcessors.swift` | Pixel dimensions via ImageIO, bounded PNG thumbnails |
+| `Clipboard/ClipboardValueProcessors.swift` | URL, file-reference and color parsing |
+| `Clipboard/ClipboardContentProcessor.swift` | Orchestration, preview selection, metadata assembly, warnings |
+| `Clipboard/ClipboardContentProcessingService.swift` | Duplicate-suppressing entry point returning `.processed`, `.duplicate` or `.empty` |
+
+### 22.2 Format support
+
+| Format | Detection source | Processing | Preserved |
+|---|---|---|---|
+| Plain text | `public.utf8-plain-text`, `NSStringPboardType` | UTF-8, then UTF-16 decoding; preview truncated to 200 characters | Original bytes |
+| Code snippets | Plain-text types | Treated as text (no language detection or highlighting — unconfirmed) | Original bytes |
+| Rich text (RTF) | `public.rtf` | `NSAttributedString` RTF import; plain preview derived | Original RTF bytes |
+| HTML | `public.html` | Tag stripping with script/style suppression and entity decoding; **never rendered** | Original HTML bytes |
+| Images | `public.png`, `public.tiff` | ImageIO dimension inspection; thumbnails bounded to 160 px | Original image bytes |
+| URLs | `public.url` | UTF-8 string or property-list string; scheme required | Original bytes |
+| Files/folders | `public.file-url` | File URL parsing, existence and directory flags; **contents never read** | Original reference |
+| Colors | `com.apple.cocoa.pasteboard.color` | `NSPasteboardReading` decode with keyed-archive fallback; normalized to sRGB hex | Original bytes |
+
+### 22.3 Metadata
+
+`ClipboardContentMetadata` records total byte size, representation count,
+character count of the selected text, image pixel width/height, file reference
+count, color hex and `processedAt`. The clock is injectable so tests are
+deterministic. Capture time, source application and the fingerprint stay on the
+snapshot/history side.
+
+### 22.4 Multiple representations
+
+- Every representation is processed independently; one unreadable representation
+  does not discard the others.
+- Preview priority: plain text → RTF-derived → HTML-derived → URL →
+  file display names → color hex.
+- The primary content type still comes from `ClipboardTypeDetector`, not from
+  preview selection.
+
+### 22.5 Validation and error handling
+
+- Known types that fail to decode add a `ClipboardProcessingWarning`
+  (`unreadableText`, `unreadableRichText`, `unreadableHTML`, `unreadableImage`,
+  `unreadableColor`, `invalidURL`, `invalidFileReference`), deduplicated.
+- Unknown pasteboard types are ignored silently: snapshots routinely contain
+  private types that are not errors.
+- Corrupt image data yields a warning and no thumbnail while text previews from
+  the same snapshot survive.
+
+### 22.6 Duplicate processing and memory
+
+- `ClipboardContentProcessingService` computes the SHA-256 fingerprint and returns
+  `.duplicate` for a repeated snapshot before any decoding happens, so expensive
+  image or RTF work is skipped. `.empty` is reported for snapshots with no
+  representations.
+- The monitor already suppresses consecutive duplicates; this guard protects any
+  other caller (for example a future importer). The service keeps state and must
+  be used serially.
+- Representation `Data` is value-shared rather than copied. Images are inspected
+  through ImageIO and thumbnailed at a bounded size, so full-resolution decoding
+  never happens during processing. Payload size caps are still open (Q-05).
+
+### 22.7 Threading
+
+Processing is synchronous and free of shared state (apart from the service's
+dedupe ring). It performs no UI work and is intended to run on the processing
+queue; callers must not invoke it on the main thread with large images.
+
+### 22.8 Verification performed
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 45 checks covering text/HTML/RTF extraction, image
+  dimensions and thumbnails, URL/file/color parsing, orchestration, warnings,
+  dedupe and full pipelines over a real named `NSPasteboard` (multi-representation
+  text+image, URL, file, color and RTF).
+- XCTest and `xcodebuild` still cannot run on this machine (no Xcode).
+
+### 22.9 Known limitations
+
+- HTML extraction is a heuristic preview, not a full HTML parser; complex markup
+  may leave stray text.
+- RTF import uses AppKit and can be comparatively slow for very large documents.
+- Colors are normalized to sRGB; source color space is not retained.
+- File references are not validated for accessibility later, and contents are
+  never copied.
+- OCR is unavailable on macOS 10.13 (Vision requires 10.15).
+- No OCR, language detection, syntax highlighting or content size limits.

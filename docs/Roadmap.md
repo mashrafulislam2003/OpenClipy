@@ -17,7 +17,7 @@ be approved by the product owner first — they are listed in
 | 1 | Toolchain and macOS 10.13 deployment-target validation | Validation | In progress — toolchain identified; 10.13 runtime validation blocked |
 | 2 | Minimal AppKit menu-bar application scaffold | Validation | In progress — scaffold builds; launch on 10.13 unverified |
 | 3 | Pasteboard change detection and type enumeration prototype | Validation | In progress — engine implemented; 10.13 runtime validation blocked |
-| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | In progress — models and protocols implemented; capture pipeline not started |
+| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | In progress — models, protocols and content processing implemented; capture pipeline and storage not started |
 | 5 | SQLite persistence layer and schema migrations | Core capture & storage | Planned — not started |
 | 6 | Text and URL capture | Core capture & storage | Planned — not started |
 | 7 | Deduplication and history ordering | Core capture & storage | Planned — not started |
@@ -33,10 +33,10 @@ be approved by the product owner first — they are listed in
 | 17 | Collections | Organization | Planned — not started |
 | 18 | Tags | Organization | Planned — not started |
 | 19 | Settings window scaffolding | Organization | Planned — not started |
-| 20 | RTF and HTML representations | Format breadth | Planned — not started |
-| 21 | File and folder references | Format breadth | Planned — not started |
-| 22 | Color representations | Format breadth | Planned — not started |
-| 23 | Image thumbnails and preview performance | Format breadth | Planned — not started |
+| 20 | RTF and HTML representations | Format breadth | In progress — processing implemented; storage and restore pending |
+| 21 | File and folder references | Format breadth | In progress — processing implemented; storage and restore pending |
+| 22 | Color representations | Format breadth | In progress — processing implemented; storage and restore pending |
+| 23 | Image thumbnails and preview performance | Format breadth | In progress — processing implemented; storage and restore pending |
 | 24 | Search specification and decision record | Search | Planned — not started |
 | 25 | Scoped search and filtering | Search | Planned — not started |
 | 26 | Privacy controls, accessibility audit and performance benchmarks | Hardening & release | Planned — not started |
