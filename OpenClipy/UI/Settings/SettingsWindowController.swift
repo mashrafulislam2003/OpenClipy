@@ -5,6 +5,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private let shortcuts: ShortcutConfiguring?
     private let historyClearer: HistoryClearing?
     private let logger: Logging?
+    private let permission: PastePermissionChecking
 
     private var monitoringCheckbox: NSButton?
     private var itemsField: NSTextField?
@@ -21,26 +22,43 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private var popupRecorder: ShortcutRecorderButton?
     private var managerRecorder: ShortcutRecorderButton?
     private var statusLabel: NSTextField?
+    private var permissionStatusLabel: NSTextField?
+    private var paneContainer: NSView?
+    private var sectionControl: NSSegmentedControl?
+    private var paneViews: [NSView] = []
+
+    private static let paneTitles = [
+        "General",
+        "Appearance",
+        "History",
+        "Shortcuts",
+        "Privacy",
+        "Advanced"
+    ]
 
     init(
         settings: SettingsConfiguring,
         shortcuts: ShortcutConfiguring? = nil,
         historyClearer: HistoryClearing? = nil,
-        logger: Logging? = nil
+        logger: Logging? = nil,
+        permission: PastePermissionChecking = SystemPastePermission()
     ) {
         self.settings = settings
         self.shortcuts = shortcuts
         self.historyClearer = historyClearer
         self.logger = logger
+        self.permission = permission
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 640, height: 560),
-            styleMask: [.titled, .closable],
+            contentRect: NSRect(x: 0, y: 0, width: 680, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "OpenClipy Settings"
         window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: 640, height: 560)
+        window.setFrameAutosaveName("OpenClipySettingsWindow")
         window.center()
 
         super.init(window: window)
@@ -127,6 +145,9 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             alert.alertStyle = .warning
             alert.addButton(withTitle: "Clear History")
             alert.addButton(withTitle: "Cancel")
+            if #available(macOS 11.0, *) {
+                alert.buttons.first?.hasDestructiveAction = true
+            }
             alert.beginSheetModal(for: window) { response in
                 if response == .alertFirstButtonReturn {
                     perform()
@@ -158,6 +179,27 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         }
         bundleIdentifiers.remove(at: table.selectedRow)
         table.reloadData()
+        updateBundleEmptyState()
+    }
+
+    @objc private func sectionChanged() {
+        showPane(at: sectionControl?.selectedSegment ?? 0)
+    }
+
+    @objc private func openAccessibilitySettingsTapped() {
+        guard let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        ) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    @objc private func revealDataFolderTapped() {
+        guard let url = dataDirectoryURL else {
+            return
+        }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
     // MARK: - Data
@@ -216,6 +258,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         bundleIdentifiers = current.excludedBundleIdentifiers.sorted()
         bundleTable?.reloadData()
         updateBundleEmptyState()
+        updatePermissionStatus()
 
         if let shortcuts = shortcuts {
             popupRecorder?.updateHotKey(shortcuts.currentHotKey(for: .showPopup))
@@ -227,10 +270,17 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         bundleEmptyLabel?.isHidden = !bundleIdentifiers.isEmpty
     }
 
+    private func updatePermissionStatus() {
+        permissionStatusLabel?.stringValue = permission.isTrusted
+            ? "Accessibility permission granted."
+            : "Accessibility permission not granted. Pasting uses ⌘V and needs this permission."
+    }
+
     private func showStatus(_ message: String, isError: Bool) {
         statusLabel?.stringValue = message
-        statusLabel?.textColor = isError ? .systemRed : .secondaryLabelColor
+        statusLabel?.textColor = isError ? AppColors.destructive : AppColors.secondaryLabel
         statusLabel?.isHidden = false
+        AccessibilitySupport.announceChange(of: statusLabel)
     }
 
     private func errorText(_ error: Error) -> String {
@@ -249,6 +299,15 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             }
         }
         return "Could not save settings."
+    }
+
+    private var dataDirectoryURL: URL? {
+        guard let identifier = Bundle.main.bundleIdentifier else {
+            return nil
+        }
+        return try? ApplicationStorageLocation.applicationSupport(
+            applicationIdentifier: identifier
+        ).baseDirectory
     }
 
     // MARK: - Bundle identifier table
@@ -270,6 +329,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? NSTableCellView
             ?? makeBundleCell(identifier: identifier)
         cell.textField?.stringValue = bundleIdentifiers[row]
+        cell.setAccessibilityLabel(bundleIdentifiers[row])
         return cell
     }
 
@@ -277,14 +337,14 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         let cell = NSTableCellView()
         cell.identifier = identifier
         let label = NSTextField(labelWithString: "")
-        label.font = NSFont.systemFont(ofSize: 12)
+        label.font = AppTypography.body
         label.lineBreakMode = .byTruncatingTail
         label.translatesAutoresizingMaskIntoConstraints = false
         cell.addSubview(label)
         cell.textField = label
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
-            label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: AppSpacing.tight),
+            label.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -AppSpacing.tight),
             label.centerYAnchor.constraint(equalTo: cell.centerYAnchor)
         ])
         return cell
@@ -295,62 +355,107 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private func makeContentView() -> NSView {
         let root = NSView()
 
-        let tabView = NSTabView()
-        tabView.setAccessibilityLabel("Settings sections")
-        tabView.setAccessibilityIdentifier("settings.tabs")
-        tabView.translatesAutoresizingMaskIntoConstraints = false
-        tabView.addTabViewItem(makeTab(title: "General", view: makeGeneralTab()))
-        tabView.addTabViewItem(makeTab(title: "History", view: makeHistoryTab()))
-        tabView.addTabViewItem(makeTab(title: "Exclusions", view: makeExclusionsTab()))
-        tabView.addTabViewItem(makeTab(title: "Popup", view: makePopupTab()))
-        tabView.addTabViewItem(makeTab(title: "Shortcuts", view: makeShortcutsTab()))
+        let sectionControl = NSSegmentedControl(
+            labels: Self.paneTitles,
+            trackingMode: .selectOne,
+            target: self,
+            action: #selector(sectionChanged)
+        )
+        sectionControl.selectedSegment = 0
+        sectionControl.segmentStyle = .rounded
+        sectionControl.setAccessibilityLabel("Settings sections")
+        sectionControl.setAccessibilityIdentifier("settings.tabs")
+        sectionControl.translatesAutoresizingMaskIntoConstraints = false
+        self.sectionControl = sectionControl
+
+        let paneContainer = NSView()
+        paneContainer.translatesAutoresizingMaskIntoConstraints = false
+        self.paneContainer = paneContainer
+
+        let general = makeGeneralPane()
+        let appearance = makeAppearancePane()
+        let history = makeHistoryPane()
+        let shortcuts = makeShortcutsPane()
+        let privacy = makePrivacyPane()
+        let advanced = makeAdvancedPane()
+        paneViews = [general, appearance, history, shortcuts, privacy, advanced]
+
+        for (index, pane) in paneViews.enumerated() {
+            pane.translatesAutoresizingMaskIntoConstraints = false
+            paneContainer.addSubview(pane)
+            NSLayoutConstraint.activate([
+                pane.topAnchor.constraint(equalTo: paneContainer.topAnchor),
+                pane.leadingAnchor.constraint(equalTo: paneContainer.leadingAnchor),
+                pane.trailingAnchor.constraint(equalTo: paneContainer.trailingAnchor),
+                pane.bottomAnchor.constraint(equalTo: paneContainer.bottomAnchor)
+            ])
+            pane.isHidden = index != 0
+        }
 
         let statusLabel = NSTextField(labelWithString: "")
-        statusLabel.font = NSFont.systemFont(ofSize: 11)
-        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.font = AppTypography.subheadline
+        statusLabel.textColor = AppColors.secondaryLabel
         statusLabel.isHidden = true
         statusLabel.lineBreakMode = .byTruncatingTail
         statusLabel.setAccessibilityLabel("Settings status")
         statusLabel.setAccessibilityIdentifier("settings.status")
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        self.statusLabel = statusLabel
 
         let applyButton = NSButton(title: "Apply", target: self, action: #selector(applyTapped))
         applyButton.bezelStyle = .rounded
         applyButton.keyEquivalent = "\r"
+        applyButton.setAccessibilityLabel("Apply settings")
         applyButton.setAccessibilityIdentifier("settings.apply")
         applyButton.translatesAutoresizingMaskIntoConstraints = false
 
-        root.addSubview(tabView)
+        let separator = NativeViewFactory.separator()
+        separator.translatesAutoresizingMaskIntoConstraints = false
+
+        root.addSubview(sectionControl)
+        root.addSubview(paneContainer)
+        root.addSubview(separator)
         root.addSubview(statusLabel)
         root.addSubview(applyButton)
 
         NSLayoutConstraint.activate([
-            tabView.topAnchor.constraint(equalTo: root.topAnchor, constant: 12),
-            tabView.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 16),
-            tabView.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -16),
-            tabView.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
+            sectionControl.topAnchor.constraint(equalTo: root.topAnchor, constant: AppSpacing.large),
+            sectionControl.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: AppSpacing.extraLarge),
+            sectionControl.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -AppSpacing.extraLarge),
 
-            statusLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: 20),
-            statusLabel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -16),
-            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: applyButton.leadingAnchor, constant: -12),
+            paneContainer.topAnchor.constraint(equalTo: sectionControl.bottomAnchor, constant: AppSpacing.medium),
+            paneContainer.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            paneContainer.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            paneContainer.bottomAnchor.constraint(equalTo: separator.topAnchor, constant: -AppSpacing.small),
 
-            applyButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -20),
+            separator.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            separator.heightAnchor.constraint(equalToConstant: AppSpacing.hairline),
+
+            statusLabel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: AppSpacing.extraLarge),
+            statusLabel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -AppSpacing.large),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: applyButton.leadingAnchor, constant: -AppSpacing.medium),
+
+            applyButton.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -AppSpacing.extraLarge),
             applyButton.centerYAnchor.constraint(equalTo: statusLabel.centerYAnchor),
-            applyButton.widthAnchor.constraint(equalToConstant: 80)
+            applyButton.widthAnchor.constraint(equalToConstant: 84),
+
+            statusLabel.topAnchor.constraint(greaterThanOrEqualTo: separator.bottomAnchor, constant: AppSpacing.small)
         ])
 
-        self.statusLabel = statusLabel
         return root
     }
 
-    private func makeTab(title: String, view: NSView) -> NSTabViewItem {
-        let item = NSTabViewItem(identifier: title)
-        item.label = title
-        item.view = view
-        return item
+    private func showPane(at index: Int) {
+        guard index >= 0, index < paneViews.count else {
+            return
+        }
+        for (paneIndex, pane) in paneViews.enumerated() {
+            pane.isHidden = paneIndex != index
+        }
     }
 
-    private func makeGeneralTab() -> NSView {
+    private func makeGeneralPane() -> NSView {
         let checkbox = NSButton(
             checkboxWithTitle: "Monitor clipboard changes",
             target: nil,
@@ -360,43 +465,82 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         checkbox.setAccessibilityIdentifier("settings.monitoring")
         monitoringCheckbox = checkbox
 
-        let note = NSTextField(wrappingLabelWithString:
+        let note = noteLabel(
             "Turning this off pauses new captures. Existing history is kept, and "
             + "pinned items remain available. Monitoring can also be paused from the menu bar."
         )
-        note.font = NSFont.systemFont(ofSize: 11)
-        note.textColor = .secondaryLabelColor
 
-        let sensitiveCheckbox = NSButton(
-            checkboxWithTitle: "Filter likely secrets (best effort)",
+        let limit = numberField(
+            identifier: "settings.popupItemLimit",
+            label: "Items shown in the popup",
+            range: 1...500
+        )
+        popupLimitField = limit
+
+        let closeCheckbox = NSButton(
+            checkboxWithTitle: "Close the popup after copying",
             target: nil,
             action: nil
         )
-        sensitiveCheckbox.setAccessibilityIdentifier("settings.sensitiveFiltering")
-        sensitiveFilteringCheckbox = sensitiveCheckbox
+        closeCheckbox.setAccessibilityIdentifier("settings.popupClose")
+        closeAfterSelectionCheckbox = closeCheckbox
 
-        let privacyNote = NSTextField(wrappingLabelWithString:
-            "Concealed and transient pasteboard types are always ignored. Secret "
-            + "filtering is heuristic and can miss sensitive content or hide legitimate clips."
+        let version = noteLabel("OpenClipy \(AppInfo.mainBundle().versionDescription)")
+
+        return makePane(
+            title: "General",
+            identifier: "settings.generalPane",
+            content: [
+                NativeViewFactory.sectionHeader("Clipboard Monitoring"),
+                checkbox,
+                note,
+                NativeViewFactory.sectionHeader("Popup"),
+                labeledRow(title: "Items shown", field: limit),
+                closeCheckbox,
+                NativeViewFactory.sectionHeader("About"),
+                version
+            ]
         )
-        privacyNote.font = NSFont.systemFont(ofSize: 11)
-        privacyNote.textColor = .secondaryLabelColor
-
-        return verticalStack([
-            sectionTitle("Clipboard Monitoring"),
-            checkbox,
-            note,
-            sectionTitle("Privacy"),
-            sensitiveCheckbox,
-            privacyNote
-        ])
     }
 
-    private func makeHistoryTab() -> NSView {
-        let items = numberField()
-        let days = numberField()
-        items.setAccessibilityIdentifier("settings.historyItems")
-        days.setAccessibilityIdentifier("settings.retentionDays")
+    private func makeAppearancePane() -> NSView {
+        let compactCheckbox = NSButton(
+            checkboxWithTitle: "Use compact rows",
+            target: nil,
+            action: nil
+        )
+        compactCheckbox.setAccessibilityIdentifier("settings.compactRows")
+        compactRowsCheckbox = compactCheckbox
+
+        let note = noteLabel(
+            "OpenClipy follows the system Light or Dark appearance automatically. "
+            + "Reduce Motion is respected for window animations."
+        )
+
+        return makePane(
+            title: "Appearance",
+            identifier: "settings.appearancePane",
+            content: [
+                NativeViewFactory.sectionHeader("List Density"),
+                compactCheckbox,
+                note,
+                NativeViewFactory.sectionHeader("System Appearance"),
+                noteLabel("Colors and typography come from the active macOS appearance.")
+            ]
+        )
+    }
+
+    private func makeHistoryPane() -> NSView {
+        let items = numberField(
+            identifier: "settings.historyItems",
+            label: "Maximum history items",
+            range: 1...10_000
+        )
+        let days = numberField(
+            identifier: "settings.retentionDays",
+            label: "Retention days",
+            range: 1...365
+        )
         itemsField = items
         daysField = days
 
@@ -409,26 +553,80 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         clearButton.controlSize = .small
         clearButton.setAccessibilityIdentifier("settings.clearHistory")
 
-        let note = NSTextField(wrappingLabelWithString:
-            "Limits apply to unpinned items. Pinned items are always kept."
-        )
-        note.font = NSFont.systemFont(ofSize: 11)
-        note.textColor = .secondaryLabelColor
+        let note = noteLabel("Limits apply to unpinned items. Pinned items are always kept.")
 
-        return verticalStack([
-            sectionTitle("History"),
-            labeledRow(title: "Maximum items", field: items),
-            labeledRow(title: "Retention days", field: days),
-            note,
-            clearButton
-        ])
+        return makePane(
+            title: "Clipboard History",
+            identifier: "settings.historyPane",
+            content: [
+                NativeViewFactory.sectionHeader("History Limits"),
+                labeledRow(title: "Maximum items", field: items),
+                labeledRow(title: "Retention days", field: days),
+                note,
+                clearButton
+            ]
+        )
     }
 
-    private func makeExclusionsTab() -> NSView {
+    private func makeShortcutsPane() -> NSView {
+        let popup = ShortcutRecorderButton(
+            hotKey: shortcuts?.currentHotKey(for: .showPopup) ?? ShortcutAction.showPopup.defaultHotKey
+        )
+        let manager = ShortcutRecorderButton(
+            hotKey: shortcuts?.currentHotKey(for: .showManager) ?? ShortcutAction.showManager.defaultHotKey
+        )
+        popup.setAccessibilityIdentifier("settings.popupShortcut")
+        manager.setAccessibilityIdentifier("settings.managerShortcut")
+        popupRecorder = popup
+        managerRecorder = manager
+
+        let note = noteLabel(
+            "Click a shortcut, then press a new combination. Escape cancels. "
+            + "Changes apply when you click Apply."
+        )
+
+        return makePane(
+            title: "Keyboard Shortcuts",
+            identifier: "settings.shortcutsPane",
+            content: [
+                NativeViewFactory.sectionHeader("Global Shortcuts"),
+                labeledRow(title: "Show popup", view: popup),
+                labeledRow(title: "Show manager", view: manager),
+                note
+            ]
+        )
+    }
+
+    private func makePrivacyPane() -> NSView {
+        let sensitiveCheckbox = NSButton(
+            checkboxWithTitle: "Filter likely secrets (best effort)",
+            target: nil,
+            action: nil
+        )
+        sensitiveCheckbox.setAccessibilityIdentifier("settings.sensitiveFiltering")
+        sensitiveFilteringCheckbox = sensitiveCheckbox
+
+        let privacyNote = noteLabel(
+            "Concealed and transient pasteboard types are always ignored. Secret "
+            + "filtering is heuristic and can miss sensitive content or hide legitimate clips."
+        )
+
+        let permissionLabel = noteLabel("Accessibility permission not granted.")
+        permissionStatusLabel = permissionLabel
+
+        let permissionButton = NSButton(
+            title: "Open System Settings",
+            target: self,
+            action: #selector(openAccessibilitySettingsTapped)
+        )
+        permissionButton.bezelStyle = .rounded
+        permissionButton.controlSize = .small
+        permissionButton.setAccessibilityLabel("Open Accessibility settings")
+
         let typeStack = NSStackView()
         typeStack.orientation = .vertical
         typeStack.alignment = .leading
-        typeStack.spacing = 4
+        typeStack.spacing = AppSpacing.tight
 
         for type in ClipboardContentType.allCases {
             let checkbox = NSButton(
@@ -436,10 +634,100 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
                 target: nil,
                 action: nil
             )
+            checkbox.setAccessibilityIdentifier("settings.exclude.\(type.rawValue)")
             contentTypeCheckboxes[type] = checkbox
             typeStack.addArrangedSubview(checkbox)
         }
 
+        let tableContainer = makeBundleTableContainer()
+
+        let field = NSTextField()
+        field.placeholderString = "com.example.app"
+        field.setAccessibilityLabel("Bundle identifier")
+        field.setAccessibilityIdentifier("settings.bundleField")
+        bundleField = field
+
+        let addButton = NSButton(
+            title: "Add",
+            target: self,
+            action: #selector(addBundleIdentifierTapped)
+        )
+        addButton.bezelStyle = .rounded
+        addButton.controlSize = .small
+        addButton.setAccessibilityLabel("Add excluded application")
+        addButton.setAccessibilityIdentifier("settings.addBundle")
+
+        let removeButton = NSButton(
+            title: "Remove",
+            target: self,
+            action: #selector(removeBundleIdentifierTapped)
+        )
+        removeButton.bezelStyle = .rounded
+        removeButton.controlSize = .small
+        removeButton.setAccessibilityLabel("Remove excluded application")
+        removeButton.setAccessibilityIdentifier("settings.removeBundle")
+
+        let addRow = NSStackView(views: [field, addButton, removeButton])
+        addRow.orientation = .horizontal
+        addRow.spacing = AppSpacing.small
+        addRow.alignment = .centerY
+        field.widthAnchor.constraint(equalToConstant: 220).isActive = true
+
+        let note = noteLabel(
+            "Excluded applications and content types are not captured. Existing history is unchanged."
+        )
+
+        return makePane(
+            title: "Privacy & Security",
+            identifier: "settings.privacyPane",
+            content: [
+                NativeViewFactory.sectionHeader("Sensitive Content"),
+                sensitiveCheckbox,
+                privacyNote,
+                NativeViewFactory.sectionHeader("Accessibility"),
+                permissionLabel,
+                permissionButton,
+                NativeViewFactory.sectionHeader("Excluded Content Types"),
+                typeStack,
+                NativeViewFactory.sectionHeader("Excluded Applications"),
+                tableContainer,
+                addRow,
+                note
+            ]
+        )
+    }
+
+    private func makeAdvancedPane() -> NSView {
+        let info = AppInfo.mainBundle()
+        let path = dataDirectoryURL?.path ?? "Unavailable"
+
+        let revealButton = NSButton(
+            title: "Reveal in Finder",
+            target: self,
+            action: #selector(revealDataFolderTapped)
+        )
+        revealButton.bezelStyle = .rounded
+        revealButton.controlSize = .small
+        revealButton.setAccessibilityLabel("Reveal data folder in Finder")
+        revealButton.setAccessibilityIdentifier("settings.revealData")
+        revealButton.isEnabled = dataDirectoryURL != nil
+
+        return makePane(
+            title: "Advanced",
+            identifier: "settings.advancedPane",
+            content: [
+                NativeViewFactory.sectionHeader("Version"),
+                noteLabel("\(info.name) \(info.versionDescription)"),
+                NativeViewFactory.sectionHeader("Storage"),
+                noteLabel(path),
+                revealButton,
+                NativeViewFactory.sectionHeader("Diagnostics"),
+                noteLabel("Clipboard history is stored locally on this Mac. No clipboard content is transmitted.")
+            ]
+        )
+    }
+
+    private func makeBundleTableContainer() -> NSView {
         let table = NSTableView()
         table.headerView = nil
         table.rowHeight = 22
@@ -456,140 +744,100 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
 
-        let tableContainer = NSView()
-        tableContainer.translatesAutoresizingMaskIntoConstraints = false
-        tableContainer.heightAnchor.constraint(equalToConstant: 120).isActive = true
-        tableContainer.addSubview(scroll)
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+        container.heightAnchor.constraint(equalToConstant: 110).isActive = true
+        container.addSubview(scroll)
 
         let emptyLabel = NSTextField(labelWithString: "No excluded applications")
-        emptyLabel.font = NSFont.systemFont(ofSize: 11)
-        emptyLabel.textColor = .tertiaryLabelColor
+        emptyLabel.font = AppTypography.subheadline
+        emptyLabel.textColor = AppColors.tertiaryLabel
         emptyLabel.alignment = .center
         emptyLabel.translatesAutoresizingMaskIntoConstraints = false
-        tableContainer.addSubview(emptyLabel)
+        container.addSubview(emptyLabel)
         bundleEmptyLabel = emptyLabel
 
         NSLayoutConstraint.activate([
-            scroll.topAnchor.constraint(equalTo: tableContainer.topAnchor),
-            scroll.leadingAnchor.constraint(equalTo: tableContainer.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: tableContainer.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: tableContainer.bottomAnchor),
-            emptyLabel.centerXAnchor.constraint(equalTo: tableContainer.centerXAnchor),
-            emptyLabel.centerYAnchor.constraint(equalTo: tableContainer.centerYAnchor),
-            emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: tableContainer.leadingAnchor, constant: 8),
-            emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: tableContainer.trailingAnchor, constant: -8)
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            emptyLabel.centerXAnchor.constraint(equalTo: container.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: AppSpacing.small),
+            emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -AppSpacing.small)
         ])
 
-        let field = NSTextField()
-        field.placeholderString = "com.example.app"
-        field.setAccessibilityLabel("Bundle identifier")
-        field.setAccessibilityIdentifier("settings.bundleField")
-        bundleField = field
-
-        let addButton = NSButton(
-            title: "Add",
-            target: self,
-            action: #selector(addBundleIdentifierTapped)
-        )
-        addButton.bezelStyle = .rounded
-        addButton.controlSize = .small
-
-        let removeButton = NSButton(
-            title: "Remove",
-            target: self,
-            action: #selector(removeBundleIdentifierTapped)
-        )
-        removeButton.bezelStyle = .rounded
-        removeButton.controlSize = .small
-
-        let addRow = NSStackView(views: [field, addButton, removeButton])
-        addRow.orientation = .horizontal
-        addRow.spacing = 6
-        field.widthAnchor.constraint(equalToConstant: 220).isActive = true
-
-        let note = NSTextField(wrappingLabelWithString:
-            "Excluded applications and content types are not captured. Existing history is unchanged."
-        )
-        note.font = NSFont.systemFont(ofSize: 11)
-        note.textColor = .secondaryLabelColor
-
-        return verticalStack([
-            sectionTitle("Excluded Content Types"),
-            typeStack,
-            sectionTitle("Excluded Applications (bundle identifiers)"),
-            tableContainer,
-            addRow,
-            note
-        ])
+        return container
     }
 
-    private func makePopupTab() -> NSView {
-        let limit = numberField()
-        limit.setAccessibilityIdentifier("settings.popupItemLimit")
-        popupLimitField = limit
+    private func makePane(title: String, identifier: String, content: [NSView]) -> NSView {
+        let container = NSView()
+        container.setAccessibilityIdentifier(identifier)
 
-        let closeCheckbox = NSButton(
-            checkboxWithTitle: "Close popup after copying",
-            target: nil,
-            action: nil
-        )
-        closeCheckbox.setAccessibilityIdentifier("settings.popupClose")
-        closeAfterSelectionCheckbox = closeCheckbox
+        let stack = NSStackView(views: [
+            NativeViewFactory.sectionHeader(title)
+        ] + content)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = AppSpacing.medium
+        stack.translatesAutoresizingMaskIntoConstraints = false
 
-        let compactCheckbox = NSButton(
-            checkboxWithTitle: "Use compact rows",
-            target: nil,
-            action: nil
-        )
-        compactCheckbox.setAccessibilityIdentifier("settings.compactRows")
-        compactRowsCheckbox = compactCheckbox
+        let document = FlippedDocumentView()
+        document.translatesAutoresizingMaskIntoConstraints = false
+        document.addSubview(stack)
 
-        return verticalStack([
-            sectionTitle("Popup"),
-            labeledRow(title: "Items shown", field: limit),
-            closeCheckbox,
-            sectionTitle("Appearance"),
-            compactCheckbox
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.borderType = .noBorder
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        scroll.documentView = document
+        container.addSubview(scroll)
+
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            document.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            document.trailingAnchor.constraint(equalTo: scroll.contentView.trailingAnchor),
+            document.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
+
+            stack.topAnchor.constraint(equalTo: document.topAnchor, constant: AppSpacing.extraLarge),
+            stack.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: AppSpacing.extraLarge),
+            stack.trailingAnchor.constraint(equalTo: document.trailingAnchor, constant: -AppSpacing.extraLarge),
+            stack.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -AppSpacing.large)
         ])
+        return container
     }
 
-    private func makeShortcutsTab() -> NSView {
-        let popup = ShortcutRecorderButton(
-            hotKey: shortcuts?.currentHotKey(for: .showPopup) ?? ShortcutAction.showPopup.defaultHotKey
-        )
-        let manager = ShortcutRecorderButton(
-            hotKey: shortcuts?.currentHotKey(for: .showManager) ?? ShortcutAction.showManager.defaultHotKey
-        )
-        popup.setAccessibilityIdentifier("settings.popupShortcut")
-        manager.setAccessibilityIdentifier("settings.managerShortcut")
-        popupRecorder = popup
-        managerRecorder = manager
-
-        let note = NSTextField(wrappingLabelWithString:
-            "Click a shortcut, then press a new combination. Escape cancels. "
-            + "Changes apply when you click Apply."
-        )
-        note.font = NSFont.systemFont(ofSize: 11)
-        note.textColor = .secondaryLabelColor
-
-        return verticalStack([
-            sectionTitle("Global Shortcuts"),
-            labeledRow(title: "Show popup", view: popup),
-            labeledRow(title: "Show manager", view: manager),
-            note
-        ])
-    }
-
-    private func sectionTitle(_ title: String) -> NSTextField {
-        let label = NSTextField(labelWithString: title)
-        label.font = NSFont.boldSystemFont(ofSize: 12)
+    private func noteLabel(_ text: String) -> NSTextField {
+        let label = NSTextField(wrappingLabelWithString: text)
+        label.font = AppTypography.subheadline
+        label.textColor = AppColors.secondaryLabel
         return label
     }
 
-    private func numberField() -> NSTextField {
+    private func numberField(
+        identifier: String,
+        label: String,
+        range: ClosedRange<Int>
+    ) -> NSTextField {
         let field = NSTextField()
         field.alignment = .right
-        field.widthAnchor.constraint(equalToConstant: 80).isActive = true
+        field.setAccessibilityLabel(label)
+        field.setAccessibilityIdentifier(identifier)
+        field.widthAnchor.constraint(equalToConstant: 88).isActive = true
+
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .none
+        formatter.minimum = NSNumber(value: range.lowerBound)
+        formatter.maximum = NSNumber(value: range.upperBound)
+        formatter.allowsFloats = false
+        field.formatter = formatter
         return field
     }
 
@@ -599,30 +847,21 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
 
     private func labeledRow(title: String, view: NSView) -> NSView {
         let label = NSTextField(labelWithString: title)
-        label.widthAnchor.constraint(equalToConstant: 140).isActive = true
+        label.font = AppTypography.body
+        label.textColor = AppColors.label
+        label.lineBreakMode = .byTruncatingTail
+        label.widthAnchor.constraint(equalToConstant: 160).isActive = true
 
         let row = NSStackView(views: [label, view])
         row.orientation = .horizontal
         row.alignment = .centerY
-        row.spacing = 8
+        row.spacing = AppSpacing.small
         return row
     }
+}
 
-    private func verticalStack(_ views: [NSView]) -> NSView {
-        let stack = NSStackView(views: views)
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 10
-        stack.translatesAutoresizingMaskIntoConstraints = false
-
-        let container = NSView()
-        container.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 18),
-            stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 18),
-            stack.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -18),
-            stack.bottomAnchor.constraint(lessThanOrEqualTo: container.bottomAnchor, constant: -18)
-        ])
-        return container
+private final class FlippedDocumentView: NSView {
+    override var isFlipped: Bool {
+        true
     }
 }

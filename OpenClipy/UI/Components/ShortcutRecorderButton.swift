@@ -15,6 +15,7 @@ final class ShortcutRecorderButton: NSButton {
         action = #selector(startRecording)
         title = hotKey.displayString
         focusRingType = .default
+        updateAccessibilityDescription()
     }
 
     required init?(coder: NSCoder) {
@@ -28,12 +29,21 @@ final class ShortcutRecorderButton: NSButton {
     func updateHotKey(_ hotKey: HotKey) {
         self.hotKey = hotKey
         title = hotKey.displayString
+        updateAccessibilityDescription()
     }
 
     @objc private func startRecording() {
         isRecording = true
         title = "Press shortcut…"
+        bezelColor = AppColors.accent.withAlphaComponent(0.25)
+        setAccessibilityLabel("Recording shortcut. Press a key combination.")
+        setAccessibilityHelp("Press Escape to cancel.")
         window?.makeFirstResponder(self)
+    }
+
+    private func updateAccessibilityDescription() {
+        setAccessibilityLabel("Shortcut: \(hotKey.displayString)")
+        setAccessibilityHelp("Click to record a new shortcut.")
     }
 
     override func keyDown(with event: NSEvent) {
@@ -57,6 +67,8 @@ final class ShortcutRecorderButton: NSButton {
         hotKey = captured
         isRecording = false
         title = captured.displayString
+        bezelColor = nil
+        updateAccessibilityDescription()
         onChange?(captured)
     }
 
@@ -70,6 +82,8 @@ final class ShortcutRecorderButton: NSButton {
     private func cancelRecording() {
         isRecording = false
         title = hotKey.displayString
+        bezelColor = nil
+        updateAccessibilityDescription()
     }
 
     static func carbonModifiers(from flags: NSEvent.ModifierFlags) -> UInt32 {

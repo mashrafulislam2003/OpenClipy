@@ -5,6 +5,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private let searchService: ClipboardSearching?
     private let writer: ClipboardItemWriting
     private let pasteService: ClipboardPasting?
+    private let actions: PopupItemActioning?
     private let attachments: SynchronousAttachmentStoring
     private let logger: Logging
     private let events: EventSubscribing?
@@ -45,6 +46,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         history: PopupHistoryProviding,
         search: ClipboardSearching? = nil,
         paste: ClipboardPasting? = nil,
+        actions: PopupItemActioning? = nil,
         writer: ClipboardItemWriting,
         attachments: SynchronousAttachmentStoring,
         logger: Logging,
@@ -58,6 +60,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.history = history
         self.searchService = search
         self.pasteService = paste
+        self.actions = actions
         self.writer = writer
         self.attachments = attachments
         self.logger = logger
@@ -141,6 +144,10 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         updatePreviewForSelection()
     }
 
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        HoverRowView()
+    }
+
     var currentQueryText: String {
         searchField?.stringValue ?? ""
     }
@@ -193,7 +200,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     private func applyAppearanceSettings() {
-        tableView?.rowHeight = settings?.current().compactRows == true ? 38 : 46
+        tableView?.rowHeight = settings?.current().compactRows == true
+            ? AppMetrics.compactRowHeight
+            : AppMetrics.listRowHeight
     }
 
     private func makeQuery() -> SearchQuery {
@@ -284,6 +293,81 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             showError(error)
         } catch {
             showError(.clipboardFailure(operation: "paste_item"))
+        }
+    }
+
+    private var selectedRecord: PopupItemViewModel? {
+        guard selectedIndex >= 0, selectedIndex < items.count else {
+            return nil
+        }
+        return items[selectedIndex]
+    }
+
+    private func reloadKeepingSelection() {
+        let selectedID = selectedRecord?.id
+        reloadSynchronously()
+        if let selectedID = selectedID,
+           let index = items.firstIndex(where: { $0.id == selectedID }) {
+            selectItem(at: index)
+        }
+    }
+
+    func togglePinSelection() {
+        guard let actions = actions, let record = selectedRecord else {
+            return
+        }
+
+        do {
+            try actions.setPinned(!record.item.isPinned, for: record.item.id)
+            reloadKeepingSelection()
+            showStatus(record.item.isPinned ? "Unpinned" : "Pinned")
+            AccessibilitySupport.announceChange(of: statusLabel)
+        } catch let error as AppError {
+            showError(error)
+        } catch {
+            showError(.storageFailure(operation: "update_pin"))
+        }
+    }
+
+    func deleteSelection() {
+        guard let actions = actions, let record = selectedRecord else {
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Delete this item?"
+        alert.informativeText = "This clipboard item will be removed from history. This cannot be undone."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Delete")
+        alert.addButton(withTitle: "Cancel")
+        if #available(macOS 11.0, *) {
+            alert.buttons.first?.hasDestructiveAction = true
+        }
+
+        let performDelete = { [weak self] in
+            guard let self = self else {
+                return
+            }
+            do {
+                try actions.remove(itemID: record.item.id)
+                self.reloadSynchronously()
+                self.showStatus("Deleted")
+                AccessibilitySupport.announceChange(of: self.statusLabel)
+            } catch let error as AppError {
+                self.showError(error)
+            } catch {
+                self.showError(.storageFailure(operation: "delete_item"))
+            }
+        }
+
+        if let panel = panel {
+            alert.beginSheetModal(for: panel) { response in
+                if response == .alertFirstButtonReturn {
+                    performDelete()
+                }
+            }
+        } else if alert.runModal() == .alertFirstButtonReturn {
+            performDelete()
         }
     }
 
@@ -636,12 +720,13 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
-        panel.animationBehavior = .utilityWindow
+        panel.animationBehavior = AppMotion.popupAnimationBehavior
         panel.setAccessibilityLabel("OpenClipy clipboard popup")
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
         panel.onCopyShortcut = { [weak self] in self?.restoreSelection() }
         panel.onSearchShortcut = { [weak self] in self?.focusSearch() }
+        panel.onPinShortcut = { [weak self] in self?.togglePinSelection() }
         panel.contentView = makeContentView()
 
         self.panel = panel
@@ -658,11 +743,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         effectView.layer?.masksToBounds = true
 
         let titleLabel = NSTextField(labelWithString: "OpenClipy")
-        titleLabel.font = NSFont.boldSystemFont(ofSize: 13)
+        titleLabel.font = AppTypography.headline
 
         let countLabel = NSTextField(labelWithString: "")
-        countLabel.font = NSFont.systemFont(ofSize: 11)
-        countLabel.textColor = .secondaryLabelColor
+        countLabel.font = AppTypography.subheadline
+        countLabel.textColor = AppColors.secondaryLabel
         countLabel.alignment = .right
         countLabel.setAccessibilityIdentifier("popup.count")
 
@@ -685,7 +770,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         let tableView = NSTableView()
         tableView.headerView = nil
-        tableView.rowHeight = 46
+        tableView.rowHeight = AppMetrics.listRowHeight
         tableView.intercellSpacing = .zero
         tableView.backgroundColor = .clear
         tableView.focusRingType = .none
@@ -696,6 +781,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         tableView.doubleAction = #selector(tableDoubleClicked)
         tableView.setAccessibilityLabel("Clipboard history")
         tableView.setAccessibilityIdentifier("popup.list")
+        let menu = NSMenu()
+        menu.delegate = self
+        tableView.menu = menu
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         tableView.addTableColumn(column)
@@ -709,8 +797,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         let statusLabel = NSTextField(labelWithString: "")
         statusLabel.alignment = .center
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.font = NSFont.systemFont(ofSize: 12)
+        statusLabel.textColor = AppColors.secondaryLabel
+        statusLabel.font = AppTypography.callout
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
         statusLabel.setAccessibilityLabel("Status")
@@ -722,10 +810,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
 
-        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ paste    ⌘C copy    esc close")
+        let hintLabel = NSTextField(
+            labelWithString: "↑ ↓ navigate    ↩ paste    ⌘C copy    ⌘P pin    esc close"
+        )
         hintLabel.alignment = .center
-        hintLabel.font = NSFont.systemFont(ofSize: 10)
-        hintLabel.textColor = .secondaryLabelColor
+        hintLabel.font = AppTypography.footnote
+        hintLabel.textColor = AppColors.secondaryLabel
         hintLabel.setAccessibilityIdentifier("popup.hint")
 
         for view in [header, searchField, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
@@ -794,7 +884,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         imageView.layer?.masksToBounds = true
 
         let textLabel = NSTextField(wrappingLabelWithString: "")
-        textLabel.font = NSFont.systemFont(ofSize: 12)
+        textLabel.font = AppTypography.callout
         textLabel.maximumNumberOfLines = 2
         textLabel.lineBreakMode = .byTruncatingTail
         textLabel.usesSingleLineMode = false
@@ -803,8 +893,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         textLabel.setAccessibilityIdentifier("popup.preview")
 
         let metaLabel = NSTextField(labelWithString: "")
-        metaLabel.font = NSFont.systemFont(ofSize: 10)
-        metaLabel.textColor = .secondaryLabelColor
+        metaLabel.font = AppTypography.footnote
+        metaLabel.textColor = AppColors.secondaryLabel
         metaLabel.lineBreakMode = .byTruncatingTail
 
         container.addSubview(imageView)
@@ -841,6 +931,69 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 }
 
+extension QuickPopupController: NSMenuDelegate {
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        guard let tableView = tableView else {
+            return
+        }
+
+        let location = tableView.convert(
+            panel?.mouseLocationOutsideOfEventStream ?? .zero,
+            from: nil
+        )
+        let row = tableView.row(at: location)
+        if row >= 0 {
+            selectItem(at: row)
+        }
+
+        let copyItem = NSMenuItem(title: "Copy", action: #selector(contextCopy), keyEquivalent: "")
+        copyItem.target = self
+        copyItem.isEnabled = selectedRecord != nil
+        menu.addItem(copyItem)
+
+        let pasteItem = NSMenuItem(title: "Paste", action: #selector(contextPaste), keyEquivalent: "")
+        pasteItem.target = self
+        pasteItem.isEnabled = selectedRecord != nil
+        menu.addItem(pasteItem)
+
+        menu.addItem(.separator())
+
+        let pinTitle = selectedRecord?.item.isPinned == true ? "Unpin" : "Pin"
+        let pinItem = NSMenuItem(title: pinTitle, action: #selector(contextPin), keyEquivalent: "")
+        pinItem.target = self
+        pinItem.isEnabled = actions != nil && selectedRecord != nil
+        menu.addItem(pinItem)
+
+        menu.addItem(.separator())
+
+        let deleteItem = NSMenuItem(
+            title: "Delete…",
+            action: #selector(contextDelete),
+            keyEquivalent: ""
+        )
+        deleteItem.target = self
+        deleteItem.isEnabled = actions != nil && selectedRecord != nil
+        menu.addItem(deleteItem)
+    }
+
+    @objc private func contextCopy() {
+        restoreSelection()
+    }
+
+    @objc private func contextPaste() {
+        pasteSelection()
+    }
+
+    @objc private func contextPin() {
+        togglePinSelection()
+    }
+
+    @objc private func contextDelete() {
+        deleteSelection()
+    }
+}
+
 extension QuickPopupController: NSSearchFieldDelegate {
     func controlTextDidChange(_ notification: Notification) {
         scheduleSearch()
@@ -860,50 +1013,66 @@ extension QuickPopupController: NSSearchFieldDelegate {
 }
 
 private final class PopupItemCellView: NSTableCellView {
-    private let badgeLabel = NSTextField(labelWithString: "")
+    private let badgeView = ContentTypeBadgeView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
-    private let pinLabel = NSTextField(labelWithString: "●")
+    private let pinImageView = NSImageView()
+    private let pinFallbackLabel = NSTextField(labelWithString: "●")
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
 
-        badgeLabel.font = NSFont.userFixedPitchFont(ofSize: 10)
-        badgeLabel.textColor = .secondaryLabelColor
-
-        titleLabel.font = NSFont.systemFont(ofSize: 13)
+        titleLabel.font = AppTypography.itemTitle
+        titleLabel.textColor = AppColors.label
         titleLabel.lineBreakMode = .byTruncatingTail
 
-        subtitleLabel.font = NSFont.systemFont(ofSize: 11)
-        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.font = AppTypography.itemSubtitle
+        subtitleLabel.textColor = AppColors.secondaryLabel
         subtitleLabel.lineBreakMode = .byTruncatingTail
 
-        pinLabel.font = NSFont.systemFont(ofSize: 9)
-        pinLabel.textColor = .systemBlue
-        pinLabel.alignment = .right
+        pinImageView.imageScaling = .scaleProportionallyDown
+        pinImageView.isHidden = true
+        if let pin = AppIcon.symbol("pin.fill", description: "Pinned") {
+            pin.isTemplate = true
+            pinImageView.image = pin
+            if #available(macOS 10.14, *) {
+                pinImageView.contentTintColor = AppColors.accent
+            }
+        }
 
-        for view in [badgeLabel, titleLabel, subtitleLabel, pinLabel] {
+        pinFallbackLabel.font = AppTypography.smallCaption
+        pinFallbackLabel.textColor = AppColors.accent
+        pinFallbackLabel.alignment = .right
+        pinFallbackLabel.isHidden = true
+
+        for view in [badgeView, titleLabel, subtitleLabel, pinImageView, pinFallbackLabel] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
 
         NSLayoutConstraint.activate([
-            badgeLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
-            badgeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            badgeLabel.widthAnchor.constraint(equalToConstant: 32),
+            badgeView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.medium),
+            badgeView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badgeView.widthAnchor.constraint(equalToConstant: 28),
+            badgeView.heightAnchor.constraint(equalToConstant: 22),
 
-            titleLabel.leadingAnchor.constraint(equalTo: badgeLabel.trailingAnchor, constant: 10),
+            titleLabel.leadingAnchor.constraint(equalTo: badgeView.trailingAnchor, constant: 10),
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
-            titleLabel.trailingAnchor.constraint(equalTo: pinLabel.leadingAnchor, constant: -8),
+            titleLabel.trailingAnchor.constraint(equalTo: pinImageView.leadingAnchor, constant: -8),
 
             subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
             subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
 
-            pinLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            pinLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pinLabel.widthAnchor.constraint(equalToConstant: 10)
+            pinImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            pinImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinImageView.widthAnchor.constraint(equalToConstant: 14),
+            pinImageView.heightAnchor.constraint(equalToConstant: 14),
+
+            pinFallbackLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            pinFallbackLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinFallbackLabel.widthAnchor.constraint(equalToConstant: 10)
         ])
     }
 
@@ -912,10 +1081,18 @@ private final class PopupItemCellView: NSTableCellView {
     }
 
     func configure(with viewModel: PopupItemViewModel) {
-        badgeLabel.stringValue = viewModel.typeBadge
+        badgeView.configure(
+            contentType: viewModel.item.primaryType,
+            fallbackText: viewModel.typeBadge,
+            accessibleText: viewModel.typeBadge
+        )
         titleLabel.stringValue = viewModel.title
         subtitleLabel.stringValue = viewModel.subtitle
-        pinLabel.isHidden = !viewModel.isPinned
+
+        let hasSymbol = pinImageView.image != nil
+        pinImageView.isHidden = !viewModel.isPinned || !hasSymbol
+        pinFallbackLabel.isHidden = !viewModel.isPinned || hasSymbol
         setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
+        setAccessibilityHelp("Press Return to paste into the previous app.")
     }
 }

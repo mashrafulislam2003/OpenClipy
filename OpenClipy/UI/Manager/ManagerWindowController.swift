@@ -5,7 +5,7 @@ enum ManagerViewMode {
     case grid
 }
 
-final class ManagerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSWindowDelegate, NSMenuDelegate {
+final class ManagerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSWindowDelegate, NSMenuDelegate, NSToolbarDelegate {
     private let history: ManagerHistoryProviding
     private let writer: ClipboardItemWriting
     private let logger: Logging
@@ -64,9 +64,14 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var segmentedControl: NSSegmentedControl?
     private var detailTitleLabel: NSTextField?
     private var detailMetaLabel: NSTextField?
-    private var detailTextLabel: NSTextField?
+    private var detailTextView: NSTextView?
+    private var detailTextScrollView: NSScrollView?
     private var detailImageView: NSImageView?
     private var detailPlaceholderLabel: NSTextField?
+    private var splitViewController: NSSplitViewController?
+
+    private static let toolbarIdentifier = NSToolbar.Identifier("OpenClipyManagerToolbar")
+    private static let toggleSidebarIdentifier = NSToolbarItem.Identifier("OpenClipyToggleSidebar")
 
     init(
         history: ManagerHistoryProviding,
@@ -114,9 +119,24 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         super.init(window: window)
 
         window.delegate = self
-        window.contentView = makeContentView()
+        let splitViewController = makeSplitViewController()
+        self.splitViewController = splitViewController
+        window.contentViewController = splitViewController
+        window.toolbar = makeToolbar()
+        if #available(macOS 11.0, *) {
+            window.toolbarStyle = .unified
+        }
         window.onKeyDown = { [weak self] event in
-            self?.handleKeyEvent(event) ?? false
+            guard let self = self else {
+                return false
+            }
+            guard self.shouldHandleKeyEvent(event) else {
+                return false
+            }
+            return self.handleKeyEvent(event)
+        }
+        window.onCopy = { [weak self] in
+            self?.copySelection()
         }
 
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -222,7 +242,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func applyFilterPreservingSelection() {
         if let settings = settings {
-            itemTable?.rowHeight = settings.current().compactRows ? 38 : 46
+            itemTable?.rowHeight = settings.current().compactRows
+                ? AppMetrics.compactRowHeight
+                : AppMetrics.listRowHeight
         }
 
         let previous = Set(selectedIDs)
@@ -748,8 +770,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func updateDetail(for selection: ManagerSelection) {
         guard let item = selection.singleItem else {
-            detailTextLabel?.stringValue = ""
-            detailTextLabel?.isHidden = true
+            detailTextView?.string = ""
+            detailTextScrollView?.isHidden = true
             detailImageView?.isHidden = true
             detailImageView?.image = nil
             detailMetaLabel?.stringValue = ""
@@ -761,8 +783,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
 
         detailPlaceholderLabel?.isHidden = true
-        detailTextLabel?.isHidden = false
-        detailTextLabel?.stringValue = item.previewText
+        detailTextScrollView?.isHidden = false
+        detailTextView?.string = item.previewText
             ?? PopupFormatting.placeholderTitle(for: item.primaryType)
         detailMetaLabel?.stringValue = PopupFormatting.subtitle(for: item, now: now())
 
@@ -967,6 +989,33 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         return true
     }
 
+    func tableView(_ tableView: NSTableView, isGroupRow row: Int) -> Bool {
+        guard tableView === sidebarTable, row >= 0, row < sidebarRows.count else {
+            return false
+        }
+        if case .header = sidebarRows[row] {
+            return true
+        }
+        return false
+    }
+
+    func tableView(_ tableView: NSTableView, heightOfRow row: Int) -> CGFloat {
+        guard tableView === sidebarTable, row >= 0, row < sidebarRows.count else {
+            return tableView.rowHeight
+        }
+        if case .header = sidebarRows[row] {
+            return AppMetrics.sidebarGroupRowHeight
+        }
+        return AppMetrics.sidebarRowHeight
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        guard tableView === sidebarTable || tableView === itemTable else {
+            return nil
+        }
+        return HoverRowView()
+    }
+
     func tableView(
         _ tableView: NSTableView,
         viewFor tableColumn: NSTableColumn?,
@@ -984,7 +1033,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             switch sidebarRows[row] {
             case .category(let category):
                 let count = ManagerFilter.counts(allItems)[category] ?? 0
-                cell.configure(title: category.title, count: count)
+                cell.configure(
+                    title: category.title,
+                    count: count,
+                    symbolName: AppIcon.categorySymbol(for: category)
+                )
             case .header(let title):
                 cell.configure(title: title, count: nil, isHeader: true)
             case .collection(let collection):
@@ -993,14 +1046,14 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
                         result += 1
                     }
                 }
-                cell.configure(title: collection.name, count: count)
+                cell.configure(title: collection.name, count: count, symbolName: "folder")
             case .tag(let tag):
                 let count = allItems.reduce(into: 0) { result, item in
                     if item.tagIDs.contains(tag.id) {
                         result += 1
                     }
                 }
-                cell.configure(title: tag.name, count: count)
+                cell.configure(title: tag.name, count: count, symbolName: "tag")
             }
             return cell
         }
@@ -1478,71 +1531,116 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     // MARK: - UI construction
 
-    private func makeContentView() -> NSView {
-        let root = NSView()
+    private func makeSplitViewController() -> NSSplitViewController {
+        let split = NSSplitViewController()
+        split.splitView.dividerStyle = .thin
 
-        let sidebar = makeSidebar()
-        let center = makeCenter()
-        let detail = makeDetail()
+        let sidebarController = NSViewController()
+        sidebarController.view = makeSidebar()
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarController)
+        sidebarItem.canCollapse = true
+        sidebarItem.minimumThickness = AppMetrics.sidebarMinimumWidth
+        sidebarItem.maximumThickness = AppMetrics.sidebarMaximumWidth
+        split.addSplitViewItem(sidebarItem)
 
-        let leftSeparator = makeSeparator()
-        let rightSeparator = makeSeparator()
+        let centerController = NSViewController()
+        centerController.view = makeCenter()
+        let centerItem = NSSplitViewItem(viewController: centerController)
+        centerItem.minimumThickness = 420
+        split.addSplitViewItem(centerItem)
 
-        for view in [sidebar, leftSeparator, center, rightSeparator, detail] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            root.addSubview(view)
-        }
+        let detailController = NSViewController()
+        detailController.view = makeDetail()
+        let detailItem = NSSplitViewItem(viewController: detailController)
+        detailItem.canCollapse = true
+        detailItem.minimumThickness = AppMetrics.detailMinimumWidth
+        detailItem.maximumThickness = 420
+        split.addSplitViewItem(detailItem)
 
-        NSLayoutConstraint.activate([
-            sidebar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
-            sidebar.topAnchor.constraint(equalTo: root.topAnchor),
-            sidebar.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            sidebar.widthAnchor.constraint(equalToConstant: 180),
-
-            leftSeparator.leadingAnchor.constraint(equalTo: sidebar.trailingAnchor),
-            leftSeparator.topAnchor.constraint(equalTo: root.topAnchor),
-            leftSeparator.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            leftSeparator.widthAnchor.constraint(equalToConstant: 1),
-
-            center.leadingAnchor.constraint(equalTo: leftSeparator.trailingAnchor),
-            center.topAnchor.constraint(equalTo: root.topAnchor),
-            center.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-
-            rightSeparator.leadingAnchor.constraint(equalTo: center.trailingAnchor),
-            rightSeparator.topAnchor.constraint(equalTo: root.topAnchor),
-            rightSeparator.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            rightSeparator.widthAnchor.constraint(equalToConstant: 1),
-
-            detail.leadingAnchor.constraint(equalTo: rightSeparator.trailingAnchor),
-            detail.trailingAnchor.constraint(equalTo: root.trailingAnchor),
-            detail.topAnchor.constraint(equalTo: root.topAnchor),
-            detail.bottomAnchor.constraint(equalTo: root.bottomAnchor),
-            detail.widthAnchor.constraint(equalToConstant: 300)
-        ])
-
-        return root
+        return split
     }
 
-    private func makeSeparator() -> NSView {
-        return DrawnSeparatorView()
+    private func makeToolbar() -> NSToolbar {
+        let toolbar = NSToolbar(identifier: Self.toolbarIdentifier)
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        return toolbar
+    }
+
+    private func shouldHandleKeyEvent(_ event: NSEvent) -> Bool {
+        guard let responder = window?.firstResponder else {
+            return true
+        }
+        if responder is NSTextView {
+            return false
+        }
+        return true
+    }
+
+    @objc private func toggleSidebarAction() {
+        splitViewController?.toggleSidebar(nil)
+    }
+
+    // MARK: - NSToolbarDelegate
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [Self.toggleSidebarIdentifier, .flexibleSpace]
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [Self.toggleSidebarIdentifier, .flexibleSpace]
+    }
+
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
+        guard itemIdentifier == Self.toggleSidebarIdentifier else {
+            return nil
+        }
+
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        item.label = "Toggle Sidebar"
+        item.paletteLabel = "Toggle Sidebar"
+        item.toolTip = "Show or hide the sidebar"
+        item.target = self
+        item.action = #selector(toggleSidebarAction)
+
+        if let image = AppIcon.symbol("sidebar.left", description: "Toggle Sidebar") {
+            item.image = image
+        } else {
+            let button = NSButton(title: "Sidebar", target: self, action: #selector(toggleSidebarAction))
+            button.bezelStyle = .texturedRounded
+            item.view = button
+        }
+        return item
     }
 
     private func makeSidebar() -> NSView {
-        let container = NSView()
+        let container = NSVisualEffectView()
+        container.material = .sidebar
+        container.blendingMode = .behindWindow
+        container.state = .active
 
         let title = NSTextField(labelWithString: "Library")
-        title.font = NSFont.boldSystemFont(ofSize: 12)
-        title.textColor = .secondaryLabelColor
+        title.font = AppTypography.subheadline
+        title.textColor = AppColors.secondaryLabel
         title.translatesAutoresizingMaskIntoConstraints = false
 
         let table = NSTableView()
         table.headerView = nil
-        table.rowHeight = 28
+        table.rowHeight = AppMetrics.sidebarRowHeight
         table.backgroundColor = .clear
+        table.usesAlternatingRowBackgroundColors = false
         table.focusRingType = .none
         table.allowsEmptySelection = false
         table.delegate = self
         table.dataSource = self
+        if #available(macOS 11.0, *) {
+            table.style = .sourceList
+        }
         table.setAccessibilityLabel("Library")
         table.setAccessibilityIdentifier("manager.sidebar")
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("sidebar")))
@@ -1563,14 +1661,14 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         container.addSubview(scrollView)
 
         NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: container.topAnchor, constant: 12),
-            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -12),
+            title.topAnchor.constraint(equalTo: container.topAnchor, constant: AppSpacing.medium),
+            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: AppSpacing.large),
+            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -AppSpacing.medium),
 
-            scrollView.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 8),
+            scrollView.topAnchor.constraint(equalTo: title.bottomAnchor, constant: AppSpacing.small),
             scrollView.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 6),
             scrollView.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
-            scrollView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -8)
+            scrollView.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -AppSpacing.small)
         ])
 
         sidebarTable = table
@@ -1587,13 +1685,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             action: #selector(viewModeChanged)
         )
         segmented.selectedSegment = 0
-        segmented.segmentStyle = .texturedRounded
+        segmented.segmentStyle = .rounded
         segmented.setAccessibilityLabel("View mode")
         segmented.setAccessibilityIdentifier("manager.viewMode")
 
         let countLabel = NSTextField(labelWithString: "0 items")
-        countLabel.font = NSFont.systemFont(ofSize: 11)
-        countLabel.textColor = .secondaryLabelColor
+        countLabel.font = AppTypography.footnote
+        countLabel.textColor = AppColors.secondaryLabel
 
         let searchField = NSSearchField()
         searchField.placeholderString = "Search history"
@@ -1714,10 +1812,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let table = NSTableView()
         table.headerView = nil
-        table.rowHeight = 46
+        table.rowHeight = AppMetrics.listRowHeight
         table.menu = contextMenu
         table.intercellSpacing = .zero
         table.backgroundColor = .clear
+        table.usesAlternatingRowBackgroundColors = false
         table.allowsMultipleSelection = true
         table.allowsEmptySelection = true
         table.focusRingType = .none
@@ -1725,6 +1824,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         table.dataSource = self
         table.target = self
         table.doubleAction = #selector(copyTapped)
+        if #available(macOS 11.0, *) {
+            table.style = .plain
+        }
         table.setAccessibilityLabel("Clipboard history")
         table.setAccessibilityIdentifier("manager.list")
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
@@ -1739,10 +1841,18 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         listScroll.scrollerStyle = .overlay
 
         let layout = NSCollectionViewFlowLayout()
-        layout.itemSize = NSSize(width: 170, height: 100)
-        layout.minimumInteritemSpacing = 10
-        layout.minimumLineSpacing = 10
-        layout.sectionInset = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+        layout.itemSize = NSSize(
+            width: AppMetrics.gridItemWidth,
+            height: AppMetrics.gridItemHeight
+        )
+        layout.minimumInteritemSpacing = AppSpacing.small
+        layout.minimumLineSpacing = AppSpacing.small
+        layout.sectionInset = NSEdgeInsets(
+            top: AppSpacing.medium,
+            left: AppSpacing.large,
+            bottom: AppSpacing.medium,
+            right: AppSpacing.large
+        )
 
         let collection = NSCollectionView()
         collection.collectionViewLayout = layout
@@ -1769,8 +1879,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let statusLabel = NSTextField(labelWithString: "")
         statusLabel.alignment = .center
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.font = NSFont.systemFont(ofSize: 12)
+        statusLabel.textColor = AppColors.secondaryLabel
+        statusLabel.font = AppTypography.callout
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
         statusLabel.setAccessibilityLabel("Status")
@@ -1832,24 +1942,23 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         let container = NSView()
 
         let title = NSTextField(labelWithString: "Preview")
-        title.font = NSFont.boldSystemFont(ofSize: 12)
-        title.textColor = .secondaryLabelColor
+        title.font = AppTypography.headline
+        title.textColor = AppColors.secondaryLabel
         detailTitleLabel = title
         title.setAccessibilityIdentifier("manager.detailTitle")
 
         let meta = NSTextField(labelWithString: "")
-        meta.font = NSFont.systemFont(ofSize: 10)
-        meta.textColor = .secondaryLabelColor
+        meta.font = AppTypography.footnote
+        meta.textColor = AppColors.secondaryLabel
         meta.lineBreakMode = .byTruncatingTail
         detailMetaLabel = meta
 
-        let text = NSTextField(wrappingLabelWithString: "")
-        text.font = NSFont.systemFont(ofSize: 12)
-        text.maximumNumberOfLines = 14
-        text.isHidden = true
-        detailTextLabel = text
-        text.setAccessibilityLabel("Preview")
-        text.setAccessibilityIdentifier("manager.preview")
+        let (textScroll, textView) = NativeViewFactory.detailTextView()
+        textScroll.isHidden = true
+        detailTextScrollView = textScroll
+        detailTextView = textView
+        textView.setAccessibilityLabel("Preview")
+        textView.setAccessibilityIdentifier("manager.preview")
 
         let imageView = NSImageView()
         imageView.imageScaling = .scaleProportionallyDown
@@ -1859,39 +1968,45 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         imageView.setAccessibilityIdentifier("manager.previewImage")
 
         let placeholder = NSTextField(wrappingLabelWithString: "Select an item to preview.")
-        placeholder.font = NSFont.systemFont(ofSize: 12)
-        placeholder.textColor = .secondaryLabelColor
+        placeholder.font = AppTypography.callout
+        placeholder.textColor = AppColors.secondaryLabel
         placeholder.alignment = .center
         detailPlaceholderLabel = placeholder
 
-        for view in [title, meta, text, imageView, placeholder] {
+        for view in [title, meta, textScroll, imageView, placeholder] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
 
         NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: container.topAnchor, constant: 14),
-            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 14),
-            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -14),
+            title.topAnchor.constraint(equalTo: container.topAnchor, constant: AppSpacing.large),
+            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: AppSpacing.large),
+            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -AppSpacing.large),
 
-            meta.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 4),
+            meta.topAnchor.constraint(equalTo: title.bottomAnchor, constant: AppSpacing.tight),
             meta.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             meta.trailingAnchor.constraint(equalTo: title.trailingAnchor),
 
-            imageView.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: 10),
+            imageView.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: AppSpacing.medium),
             imageView.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: title.trailingAnchor),
-            imageView.heightAnchor.constraint(equalToConstant: 160),
+            imageView.heightAnchor.constraint(equalToConstant: AppMetrics.previewImageHeight),
 
-            text.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: 10),
-            text.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            text.trailingAnchor.constraint(equalTo: title.trailingAnchor),
-            text.bottomAnchor.constraint(lessThanOrEqualTo: container.bottomAnchor, constant: -14),
+            textScroll.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: AppSpacing.medium),
+            textScroll.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            textScroll.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            textScroll.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -AppSpacing.large),
 
             placeholder.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             placeholder.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            placeholder.leadingAnchor.constraint(greaterThanOrEqualTo: container.leadingAnchor, constant: 20),
-            placeholder.trailingAnchor.constraint(lessThanOrEqualTo: container.trailingAnchor, constant: -20)
+            placeholder.leadingAnchor.constraint(
+                greaterThanOrEqualTo: container.leadingAnchor,
+                constant: AppSpacing.extraLarge
+            ),
+            placeholder.trailingAnchor.constraint(
+                lessThanOrEqualTo: container.trailingAnchor,
+                constant: -AppSpacing.extraLarge
+            )
         ])
 
         return container
@@ -1901,7 +2016,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         let button = NSButton(title: title, target: self, action: action)
         button.bezelStyle = .rounded
         button.controlSize = .small
-        button.font = NSFont.systemFont(ofSize: 11)
+        button.font = AppTypography.subheadline
         return button
     }
 
@@ -2480,6 +2595,7 @@ extension ManagerWindowController: NSSearchFieldDelegate {
 
 private final class ManagerShortcutWindow: NSWindow {
     var onKeyDown: ((NSEvent) -> Bool)?
+    var onCopy: (() -> Void)?
 
     override func keyDown(with event: NSEvent) {
         if onKeyDown?(event) == true {
@@ -2487,9 +2603,14 @@ private final class ManagerShortcutWindow: NSWindow {
         }
         super.keyDown(with: event)
     }
+
+    @objc func copy(_ sender: Any?) {
+        onCopy?()
+    }
 }
 
 private final class ManagerSidebarCell: NSTableCellView {
+    private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let countLabel = NSTextField(labelWithString: "")
 
@@ -2497,21 +2618,34 @@ private final class ManagerSidebarCell: NSTableCellView {
         super.init(frame: .zero)
         self.identifier = identifier
 
-        titleLabel.font = NSFont.systemFont(ofSize: 12)
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.isHidden = true
+        if #available(macOS 10.14, *) {
+            iconView.contentTintColor = AppColors.secondaryLabel
+        }
+
+        titleLabel.font = AppTypography.body
+        titleLabel.textColor = AppColors.label
         titleLabel.lineBreakMode = .byTruncatingTail
-        countLabel.font = NSFont.systemFont(ofSize: 10)
-        countLabel.textColor = .secondaryLabelColor
+
+        countLabel.font = AppTypography.footnote
+        countLabel.textColor = AppColors.secondaryLabel
         countLabel.alignment = .right
 
-        for view in [titleLabel, countLabel] {
+        for view in [iconView, titleLabel, countLabel] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
 
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.small),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 16),
+            iconView.heightAnchor.constraint(equalToConstant: 16),
+
+            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
+            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.small),
             countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 6)
         ])
@@ -2521,58 +2655,94 @@ private final class ManagerSidebarCell: NSTableCellView {
         fatalError("ManagerSidebarCell does not support NSCoder")
     }
 
-    func configure(title: String, count: Int?, isHeader: Bool = false) {
+    func configure(
+        title: String,
+        count: Int?,
+        isHeader: Bool = false,
+        symbolName: String? = nil
+    ) {
         titleLabel.stringValue = title
-        titleLabel.font = isHeader
-            ? NSFont.boldSystemFont(ofSize: 11)
-            : NSFont.systemFont(ofSize: 12)
-        titleLabel.textColor = isHeader ? .secondaryLabelColor : .labelColor
+        titleLabel.font = isHeader ? AppTypography.headline : AppTypography.body
+        titleLabel.textColor = isHeader ? AppColors.secondaryLabel : AppColors.label
+
+        if !isHeader,
+           let symbolName = symbolName,
+           let image = AppIcon.symbol(symbolName, description: title) {
+            iconView.image = image
+            iconView.isHidden = false
+        } else {
+            iconView.image = nil
+            iconView.isHidden = true
+        }
+
         countLabel.stringValue = count.map { "\($0)" } ?? ""
+        setAccessibilityLabel(
+            count.map { "\(title), \($0) items" } ?? title
+        )
     }
 }
 
 private final class ManagerItemCell: NSTableCellView {
-    private let badgeLabel = NSTextField(labelWithString: "")
+    private let badgeView = ContentTypeBadgeView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
-    private let pinLabel = NSTextField(labelWithString: "●")
+    private let pinImageView = NSImageView()
+    private let pinFallbackLabel = NSTextField(labelWithString: "●")
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
 
-        badgeLabel.font = NSFont.userFixedPitchFont(ofSize: 10)
-        badgeLabel.textColor = .secondaryLabelColor
-        titleLabel.font = NSFont.systemFont(ofSize: 13)
+        titleLabel.font = AppTypography.itemTitle
+        titleLabel.textColor = AppColors.label
         titleLabel.lineBreakMode = .byTruncatingTail
-        subtitleLabel.font = NSFont.systemFont(ofSize: 11)
-        subtitleLabel.textColor = .secondaryLabelColor
-        subtitleLabel.lineBreakMode = .byTruncatingTail
-        pinLabel.font = NSFont.systemFont(ofSize: 9)
-        pinLabel.textColor = .systemBlue
-        pinLabel.alignment = .right
 
-        for view in [badgeLabel, titleLabel, subtitleLabel, pinLabel] {
+        subtitleLabel.font = AppTypography.itemSubtitle
+        subtitleLabel.textColor = AppColors.secondaryLabel
+        subtitleLabel.lineBreakMode = .byTruncatingTail
+
+        pinImageView.imageScaling = .scaleProportionallyDown
+        pinImageView.isHidden = true
+        if let pin = AppIcon.symbol("pin.fill", description: "Pinned") {
+            pin.isTemplate = true
+            pinImageView.image = pin
+            if #available(macOS 10.14, *) {
+                pinImageView.contentTintColor = AppColors.accent
+            }
+        }
+
+        pinFallbackLabel.font = AppTypography.smallCaption
+        pinFallbackLabel.textColor = AppColors.accent
+        pinFallbackLabel.alignment = .right
+        pinFallbackLabel.isHidden = true
+
+        for view in [badgeView, titleLabel, subtitleLabel, pinImageView, pinFallbackLabel] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
 
         NSLayoutConstraint.activate([
-            badgeLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
-            badgeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            badgeLabel.widthAnchor.constraint(equalToConstant: 32),
+            badgeView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.large),
+            badgeView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badgeView.widthAnchor.constraint(equalToConstant: 28),
+            badgeView.heightAnchor.constraint(equalToConstant: 22),
 
-            titleLabel.leadingAnchor.constraint(equalTo: badgeLabel.trailingAnchor, constant: 10),
+            titleLabel.leadingAnchor.constraint(equalTo: badgeView.trailingAnchor, constant: 10),
             titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
-            titleLabel.trailingAnchor.constraint(equalTo: pinLabel.leadingAnchor, constant: -8),
+            titleLabel.trailingAnchor.constraint(equalTo: pinImageView.leadingAnchor, constant: -8),
 
             subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
-            subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
+            subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
 
-            pinLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
-            pinLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pinLabel.widthAnchor.constraint(equalToConstant: 10)
+            pinImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
+            pinImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinImageView.widthAnchor.constraint(equalToConstant: 14),
+            pinImageView.heightAnchor.constraint(equalToConstant: 14),
+
+            pinFallbackLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
+            pinFallbackLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinFallbackLabel.widthAnchor.constraint(equalToConstant: 10)
         ])
     }
 
@@ -2581,24 +2751,17 @@ private final class ManagerItemCell: NSTableCellView {
     }
 
     func configure(with viewModel: PopupItemViewModel) {
-        badgeLabel.stringValue = viewModel.typeBadge
+        badgeView.configure(
+            contentType: viewModel.item.primaryType,
+            fallbackText: viewModel.typeBadge,
+            accessibleText: viewModel.typeBadge
+        )
         titleLabel.stringValue = viewModel.title
         subtitleLabel.stringValue = viewModel.subtitle
-        pinLabel.isHidden = !viewModel.isPinned
+
+        let hasSymbol = pinImageView.image != nil
+        pinImageView.isHidden = !viewModel.isPinned || !hasSymbol
+        pinFallbackLabel.isHidden = !viewModel.isPinned || hasSymbol
         setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
-    }
-}
-
-
-private final class DrawnSeparatorView: NSView {
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.gridColor.setFill()
-        bounds.fill()
-    }
-
-    @available(macOS 10.14, *)
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        needsDisplay = true
     }
 }

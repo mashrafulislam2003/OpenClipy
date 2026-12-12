@@ -51,6 +51,19 @@ private final class FakePopupPaste: ClipboardPasting {
     func requestAccessibilityPermission() {}
 }
 
+private final class FakePopupActions: PopupItemActioning {
+    private(set) var pinned: [(isPinned: Bool, itemID: UUID)] = []
+    private(set) var removed: [UUID] = []
+
+    func setPinned(_ isPinned: Bool, for itemID: UUID) throws {
+        pinned.append((isPinned, itemID))
+    }
+
+    func remove(itemID: UUID) throws {
+        removed.append(itemID)
+    }
+}
+
 private final class FakeItemWriter: ClipboardItemWriting {
     private(set) var written: [ClipboardItem] = []
     var error: Error?
@@ -68,6 +81,7 @@ final class QuickPopupControllerTests: XCTestCase {
     private var writer: FakeItemWriter!
     private var searchService: FakePopupSearch!
     private var pasteService: FakePopupPaste!
+    private var itemActions: FakePopupActions!
     private var settings: FakePopupSettings!
     private var logger: RecordingLogger!
     private var controller: QuickPopupController!
@@ -96,6 +110,7 @@ final class QuickPopupControllerTests: XCTestCase {
         writer = FakeItemWriter()
         searchService = FakePopupSearch()
         pasteService = FakePopupPaste()
+        itemActions = FakePopupActions()
         settings = FakePopupSettings()
         logger = RecordingLogger()
         let directory = FileManager.default.temporaryDirectory
@@ -108,6 +123,7 @@ final class QuickPopupControllerTests: XCTestCase {
             history: history,
             search: searchService,
             paste: pasteService,
+            actions: itemActions,
             writer: writer,
             attachments: store,
             logger: logger,
@@ -126,6 +142,7 @@ final class QuickPopupControllerTests: XCTestCase {
         writer = nil
         searchService = nil
         pasteService = nil
+        itemActions = nil
         settings = nil
         logger = nil
         try super.tearDownWithError()
@@ -289,6 +306,45 @@ final class QuickPopupControllerTests: XCTestCase {
         XCTAssertEqual(pasteService.pasted.count, 1)
         XCTAssertEqual(pasteService.pasted.first?.item.previewText, "search paste")
         XCTAssertFalse(controller.isVisible)
+    }
+
+    func testPinShortcutTogglesSelectedItem() throws {
+        let item = makeItem("pin me")
+        history.items = [item]
+        controller.show()
+        controller.reloadSynchronously()
+
+        let panel = try XCTUnwrap(controller.windowForTesting as? QuickPopupPanel)
+        let commandP = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: panel.windowNumber,
+            context: nil,
+            characters: "p",
+            charactersIgnoringModifiers: "p",
+            isARepeat: false,
+            keyCode: 35
+        ))
+
+        panel.keyDown(with: commandP)
+
+        XCTAssertEqual(itemActions.pinned.count, 1)
+        XCTAssertEqual(itemActions.pinned.first?.isPinned, true)
+        XCTAssertEqual(itemActions.pinned.first?.itemID, item.id)
+        XCTAssertEqual(controller.statusMessage, "Pinned")
+    }
+
+    func testTogglePinSelectionUnpinsPinnedItem() {
+        history.items = [makeItem("pinned item", pinned: true)]
+        controller.show()
+        controller.reloadSynchronously()
+
+        controller.togglePinSelection()
+
+        XCTAssertEqual(itemActions.pinned.count, 1)
+        XCTAssertEqual(itemActions.pinned.first?.isPinned, false)
     }
 
     func testPasteClosesPopupEvenWhenStayOpenIsConfigured() {

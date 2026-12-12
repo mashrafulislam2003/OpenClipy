@@ -67,7 +67,14 @@ locally: no account, no sync, and no network code.
 |---|---|
 | ![Settings window](docs/images/settings.png) | ![Popup in dark appearance](docs/images/popup-dark.png) |
 
-Light and dark appearance use standard AppKit semantic colors.
+Light and dark appearance use standard AppKit semantic colors. The interface uses
+native AppKit controls throughout: an `NSSplitViewController` manager with a
+source-list sidebar and toolbar, a compact popup with hover and selection states,
+and a six-pane Settings window. Accessibility labels, keyboard navigation and the
+system Reduce Motion preference are respected.
+
+> The screenshots above show an earlier build; the current interface uses the
+> native split-view manager and redesigned Settings window.
 
 ## Features
 
@@ -194,8 +201,10 @@ the “OC” status item to open the manager, settings or quit.
 | Delete | `⌘⌫` |
 | Close popup | `Esc` |
 
-Shortcuts are editable in **Settings → Shortcuts**. Settings also cover
-monitoring, history limits, exclusions, popup behavior and secret filtering.
+Shortcuts are editable in **Settings → Keyboard Shortcuts**. Settings panes also
+cover General, Appearance, Clipboard History, Privacy & Security and read-only
+Advanced diagnostics. A standard application menu provides Settings (`⌘,`) and
+standard text-editing shortcuts.
 
 ## Where data lives
 

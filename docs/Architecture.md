@@ -993,7 +993,9 @@ shortcut exists yet.
 | `UI/Popup/QuickPopupController.swift` | Window construction, list data source, selection, previews, loading/empty/error states, restore, dismissal |
 | `UI/Popup/PopupLayout.swift` | Pure geometry: centered horizontally, inset from the top of the active screen |
 | `UI/Popup/PopupFormatting.swift` | View models, type badges, titles, subtitles and relative timestamps |
-| `UI/Popup/PopupHistoryProviding.swift` | Narrow history contract used by the popup |
+| `UI/Popup/PopupHistoryProviding.swift` | Narrow history contract and item actions (pin/delete) used by the popup |
+| `UI/Design/DesignSystem.swift` | Semantic spacing, typography, colors, metrics, guarded icons, motion and accessibility helpers |
+| `UI/Design/NativeComponents.swift` | Hover row, content-type badge, empty state and detail text view |
 | `Clipboard/PasteboardWriter.swift` | Restores inline text and attachment data to `NSPasteboard` |
 
 ### 25.2 Window behavior
@@ -1013,9 +1015,10 @@ shortcut exists yet.
 - Loads the most recent 100 entries off the main thread with a generation guard,
   then reloads on main. A `historyChanged` subscription refreshes the list while
   visible.
-- Rows show a type badge (TXT/RTF/HTM/IMG/URL/FIL/CLR), up to 80 characters of
-  preview (newlines flattened), a subtitle (pin state, type, relative time,
-  source app) and a pin indicator.
+- Rows use a native content-type badge (SF Symbol on macOS 11+, text badge
+  fallback), up to 80 characters of preview (newlines flattened), a subtitle
+  (pin state, type, relative time, source app), a pin indicator and hover/focus
+  states through `HoverRowView`.
 - Relative times use `DateComponentsFormatter` because
   `RelativeDateTimeFormatter` requires macOS 10.15.
 - The preview area shows the text preview (or a type placeholder) and metadata.
@@ -1031,6 +1034,9 @@ shortcut exists yet.
 |---|---|
 | ↑ / ↓ | Move selection (NSTableView) |
 | Return / Enter | Paste the selected item into the previous app and close |
+| ⌘C | Copy the selected item to the clipboard (context menu and shortcut) |
+| ⌘P | Pin or unpin the selected item |
+| Delete (context menu) | Confirm, then remove the item from history |
 | Double-click | Restore the selected item to the clipboard and close |
 | Escape | Close without changing the clipboard |
 
@@ -1095,11 +1101,13 @@ unimplemented by rule.
 
 ### 26.2 Layout
 
-- Fixed 180 pt sidebar, flexible center, fixed 300 pt detail pane, 1 pt
-  separators. The center adapts to window resizing; minimum window 860×480.
-- Sidebar lists All Items, Pinned and the seven content types with live counts.
-- Header: List/Grid segmented control, item count, Copy, Pin/Unpin, Delete,
-  Clear….
+- `NSSplitViewController` with a collapsible sidebar (180–300 pt), flexible
+  center and collapsible detail pane (240–420 pt); native dividers replace the
+  former fixed separators. An `NSToolbar` provides a sidebar toggle.
+- Sidebar is a source-list `NSTableView` over an `NSVisualEffectView` (sidebar
+  material) with SF Symbol category icons and native group rows on macOS 11+.
+- Content accessory bar: search, date/app filters, List/Grid segmented control,
+  item count, Copy, Pin/Unpin, Delete, Clear…, and Organize.
 - List and grid share the same filtered data and selection; switching modes
   preserves selected identifiers.
 
@@ -1112,15 +1120,16 @@ pinned.
 
 ### 26.4 Views
 
-- **List:** single-column table, row height 46, badge + truncated title +
-  subtitle + pin dot, multiple selection.
-- **Grid:** `NSCollectionViewFlowLayout`, 170×100 cards with badge, two-line
-  title, subtitle and a 160 px thumbnail for image entries. Thumbnails load
-  asynchronously from the attachment store through a 120-entry cache; stale
-  callbacks are ignored by comparing the represented item identifier.
-- **Detail:** text preview (or type placeholder), metadata line
-  (pin · type · relative time · source) and a 160 pt image preview. Multi-select
-  shows “N items selected”; no selection shows a hint.
+- **List:** single-column table, row height 46 (38 compact), native content-type
+  badge + truncated title + subtitle + pin symbol, hover rows, multiple selection.
+- **Grid:** `NSCollectionViewFlowLayout`, 180×112 cards with a dynamic
+  appearance-aware card background, selection accent, hover state, two-line title,
+  subtitle and a 48 pt thumbnail for image entries. Thumbnails load asynchronously
+  from the attachment store through a 120-entry cache; stale callbacks are ignored
+  by comparing the represented item identifier.
+- **Detail:** selectable text preview in a scroll view (or type placeholder),
+  metadata line (pin · type · relative time · source) and a bounded image
+  preview. Multi-select shows “N items selected”; no selection shows a hint.
 
 ### 26.5 Actions
 
@@ -1589,10 +1598,14 @@ to defaults on read.
 
 ### 33.4 Settings window
 
-Tabs: General (monitoring), History (limits + clear), Exclusions (content types and
-bundle identifiers), Popup (limit, close-after-copy, compact rows), Shortcuts
-(recorders). Apply validates, persists, applies shortcuts and refreshes controls.
-Errors are shown in the footer and never close the window.
+Panes, switched by a native segmented control: General (monitoring, popup limit
+and close behavior), Appearance (compact rows, system appearance note), Clipboard
+History (limits + clear), Keyboard Shortcuts (recorders), Privacy & Security
+(sensitive filtering, content-type and bundle exclusions, Accessibility status)
+and Advanced (version, storage location, read-only diagnostics). All pane views
+stay in the content hierarchy so accessibility identifiers are always
+discoverable; each pane scrolls. Apply validates, persists, applies shortcuts and
+refreshes controls. Errors are shown in the footer and never close the window.
 
 ### 33.5 Explicitly not implemented
 

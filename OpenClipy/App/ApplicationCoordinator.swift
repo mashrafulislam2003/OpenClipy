@@ -5,6 +5,7 @@ final class ApplicationCoordinator {
     private let menuBarController: MenuBarController
     private let managerWindowController: ManagerWindowController
     private let popupController: QuickPopupController
+    private let mainMenuController = MainMenuController()
     private var settingsWindowController: SettingsWindowController?
     private var monitoringSubscription: EventSubscription?
 
@@ -33,6 +34,7 @@ final class ApplicationCoordinator {
             history: environment.history,
             search: environment.search,
             paste: environment.paste,
+            actions: environment.history,
             writer: environment.clipboardWriter,
             attachments: environment.storage.attachments,
             logger: environment.logger,
@@ -63,6 +65,16 @@ final class ApplicationCoordinator {
             NSApp.terminate(nil)
         }
         menuBarController.install()
+        mainMenuController.onShowPopup = { [weak self] in
+            self?.showPopup()
+        }
+        mainMenuController.onShowManager = { [weak self] in
+            self?.showManager()
+        }
+        mainMenuController.onShowSettings = { [weak self] in
+            self?.showSettings()
+        }
+        mainMenuController.install()
         monitoringSubscription = environment.events.subscribe { [weak self] event in
             guard event == .configurationChanged else {
                 return
@@ -96,6 +108,7 @@ final class ApplicationCoordinator {
         settingsWindowController = nil
         popupController.hide()
         menuBarController.uninstall()
+        mainMenuController.uninstall()
         managerWindowController.close()
     }
 

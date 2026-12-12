@@ -135,6 +135,44 @@ final class AccessibilitySmokeTests: XCTestCase {
         manager.close()
     }
 
+    func testManagerUsesNativeSplitViewAndToolbar() {
+        let manager = ManagerWindowController(
+            history: history,
+            writer: AccessibilityWriter(),
+            attachments: attachments,
+            logger: RecordingLogger(),
+            loadQueue: .main
+        )
+
+        let split = manager.window?.contentViewController as? NSSplitViewController
+        XCTAssertNotNil(split)
+        XCTAssertEqual(split?.splitViewItems.count, 3)
+        XCTAssertNotNil(manager.window?.toolbar)
+
+        manager.close()
+    }
+
+    func testSettingsExposesAllPanes() {
+        let controller = SettingsWindowController(settings: AccessibilitySettings())
+        let root = controller.window?.contentView
+
+        for identifier in [
+            "settings.generalPane",
+            "settings.appearancePane",
+            "settings.historyPane",
+            "settings.shortcutsPane",
+            "settings.privacyPane",
+            "settings.advancedPane"
+        ] {
+            XCTAssertNotNil(find(identifier, in: root), "Missing \(identifier)")
+        }
+
+        let sectionControl = find("settings.tabs", in: root) as? NSSegmentedControl
+        XCTAssertEqual(sectionControl?.segmentCount, 6)
+
+        controller.close()
+    }
+
     func testSettingsExposesAccessibilityIdentifiers() {
         let settings = AccessibilitySettings()
         let controller = SettingsWindowController(settings: settings)

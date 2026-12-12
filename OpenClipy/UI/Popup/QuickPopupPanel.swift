@@ -5,6 +5,7 @@ final class QuickPopupPanel: NSPanel {
     var onCancel: (() -> Void)?
     var onCopyShortcut: (() -> Void)?
     var onSearchShortcut: (() -> Void)?
+    var onPinShortcut: (() -> Void)?
 
     override var canBecomeKey: Bool {
         true
@@ -24,6 +25,9 @@ final class QuickPopupPanel: NSPanel {
             case "f":
                 onSearchShortcut?()
                 return
+            case "p":
+                onPinShortcut?()
+                return
             default:
                 break
             }
@@ -41,5 +45,9 @@ final class QuickPopupPanel: NSPanel {
 
     override func cancelOperation(_ sender: Any?) {
         onCancel?()
+    }
+
+    @objc func copy(_ sender: Any?) {
+        onCopyShortcut?()
     }
 }

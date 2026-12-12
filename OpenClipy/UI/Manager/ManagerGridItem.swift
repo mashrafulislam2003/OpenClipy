@@ -4,7 +4,7 @@ final class ManagerGridItem: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("ManagerGridItem")
 
     private let cardView = GridCardView()
-    private let badgeLabel = NSTextField(labelWithString: "")
+    private let badgeView = ContentTypeBadgeView()
     private let titleLabel = NSTextField(wrappingLabelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
     private let thumbnailView = NSImageView()
@@ -14,25 +14,23 @@ final class ManagerGridItem: NSCollectionViewItem {
     override func loadView() {
         view = NSView()
 
-        badgeLabel.font = NSFont.userFixedPitchFont(ofSize: 9)
-        badgeLabel.textColor = .secondaryLabelColor
-
-        titleLabel.font = NSFont.systemFont(ofSize: 12)
+        titleLabel.font = AppTypography.itemSubtitle
+        titleLabel.textColor = AppColors.label
         titleLabel.maximumNumberOfLines = 2
         titleLabel.lineBreakMode = .byTruncatingTail
 
-        subtitleLabel.font = NSFont.systemFont(ofSize: 9)
-        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.font = AppTypography.footnote
+        subtitleLabel.textColor = AppColors.secondaryLabel
         subtitleLabel.lineBreakMode = .byTruncatingTail
 
         thumbnailView.imageScaling = .scaleProportionallyUpOrDown
         thumbnailView.isHidden = true
 
-        for subview in [cardView, badgeLabel, titleLabel, subtitleLabel, thumbnailView] {
+        for subview in [cardView, badgeView, titleLabel, subtitleLabel, thumbnailView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
         }
         view.addSubview(cardView)
-        cardView.addSubview(badgeLabel)
+        cardView.addSubview(badgeView)
         cardView.addSubview(titleLabel)
         cardView.addSubview(subtitleLabel)
         cardView.addSubview(thumbnailView)
@@ -43,22 +41,27 @@ final class ManagerGridItem: NSCollectionViewItem {
             cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            badgeLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 8),
-            badgeLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 8),
+            badgeView.topAnchor.constraint(equalTo: cardView.topAnchor, constant: AppSpacing.small),
+            badgeView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: AppSpacing.small),
+            badgeView.widthAnchor.constraint(equalToConstant: 24),
+            badgeView.heightAnchor.constraint(equalToConstant: 20),
 
-            thumbnailView.topAnchor.constraint(equalTo: badgeLabel.bottomAnchor, constant: 4),
-            thumbnailView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 8),
-            thumbnailView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -8),
-            thumbnailView.heightAnchor.constraint(equalToConstant: 46),
+            thumbnailView.topAnchor.constraint(equalTo: badgeView.bottomAnchor, constant: AppSpacing.tight),
+            thumbnailView.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: AppSpacing.small),
+            thumbnailView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -AppSpacing.small),
+            thumbnailView.heightAnchor.constraint(equalToConstant: 48),
 
-            titleLabel.topAnchor.constraint(equalTo: thumbnailView.bottomAnchor, constant: 4),
-            titleLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 8),
-            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -8),
+            titleLabel.topAnchor.constraint(equalTo: thumbnailView.bottomAnchor, constant: AppSpacing.tight),
+            titleLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: AppSpacing.small),
+            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -AppSpacing.small),
 
             subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
             subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
             subtitleLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-            subtitleLabel.bottomAnchor.constraint(lessThanOrEqualTo: cardView.bottomAnchor, constant: -6)
+            subtitleLabel.bottomAnchor.constraint(
+                lessThanOrEqualTo: cardView.bottomAnchor,
+                constant: -AppSpacing.small
+            )
         ])
     }
 
@@ -73,11 +76,16 @@ final class ManagerGridItem: NSCollectionViewItem {
         cache: ManagerThumbnailCache
     ) {
         itemID = viewModel.id
-        badgeLabel.stringValue = viewModel.typeBadge
+        badgeView.configure(
+            contentType: viewModel.item.primaryType,
+            fallbackText: viewModel.typeBadge,
+            accessibleText: viewModel.typeBadge
+        )
         titleLabel.stringValue = viewModel.title
         subtitleLabel.stringValue = viewModel.subtitle
         thumbnailView.image = nil
         thumbnailView.isHidden = true
+        view.setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
 
         cache.image(for: viewModel.item) { [weak self] id, image in
             guard let self = self, self.itemID == id, let image = image else {
@@ -96,18 +104,46 @@ private final class GridCardView: NSView {
         }
     }
 
+    private var isHovered = false
+    private var trackingArea: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea = trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isHovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isHovered = false
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let lineWidth: CGFloat = isSelected ? 2 : 1
         let path = NSBezierPath(
             roundedRect: bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2),
-            xRadius: 8,
-            yRadius: 8
+            xRadius: AppMetrics.cardCornerRadius,
+            yRadius: AppMetrics.cardCornerRadius
         )
 
-        NSColor.controlBackgroundColor.setFill()
+        (isHovered ? AppColors.hoverFill : AppColors.contentBackground).setFill()
         path.fill()
 
-        (isSelected ? NSColor.systemBlue : NSColor.gridColor).setStroke()
+        (isSelected ? AppColors.accent : AppColors.separator).setStroke()
         path.lineWidth = lineWidth
         path.stroke()
     }

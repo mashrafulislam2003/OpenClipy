@@ -16,10 +16,13 @@ final class MenuBarController {
         }
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.title = "OC"
+        item.button?.image = AppIcon.statusItemImage()
+        item.button?.imagePosition = .imageOnly
         item.button?.setAccessibilityLabel("OpenClipy menu")
 
         let menu = NSMenu()
+        menu.addItem(makeItem(title: "About OpenClipy", action: #selector(about), keyEquivalent: ""))
+        menu.addItem(.separator())
         let monitoringItem = makeItem(
             title: "Pause Monitoring",
             action: #selector(toggleMonitoring),
@@ -55,6 +58,10 @@ final class MenuBarController {
 
     func setMonitoringEnabled(_ enabled: Bool) {
         monitoringItem?.title = enabled ? "Pause Monitoring" : "Resume Monitoring"
+    }
+
+    @objc private func about() {
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 
     @objc private func toggleMonitoring() {
