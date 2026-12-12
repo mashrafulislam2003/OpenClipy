@@ -41,6 +41,11 @@ enum ClipboardMonitoringState: String, Equatable {
 
 protocol ClipboardMonitoringDelegate: AnyObject {
     func clipboardMonitor(_ monitor: ClipboardMonitoring, didCapture item: ClipboardSnapshotItem)
+    func clipboardMonitor(_ monitor: ClipboardMonitoring, didFailWith error: AppError)
+}
+
+extension ClipboardMonitoringDelegate {
+    func clipboardMonitor(_ monitor: ClipboardMonitoring, didFailWith error: AppError) {}
 }
 
 protocol ClipboardMonitoring: AnyObject {

@@ -463,9 +463,9 @@ configuration, logging, errors and inter-module events exist.
 
 | Protocol | Module | Purpose | Concrete implementation |
 |---|---|---|---|
-| `ClipboardReading` | Clipboard | Read change count and a pasteboard snapshot | None yet (phase 5) |
+| `ClipboardReading` | Clipboard | Read change count and a pasteboard snapshot | `GeneralPasteboardReader` (phase 5) |
 | `ClipboardWriting` | Clipboard | Write representations back to the pasteboard | None yet |
-| `ClipboardMonitoring` | Clipboard | Start/pause/stop change detection, delegate callbacks | None yet (phase 5) |
+| `ClipboardMonitoring` | Clipboard | Start/pause/stop change detection, delegate callbacks | `PasteboardMonitor` (phase 5) |
 | `HistoryRepository` | History | Persist and query entries | None yet (phase 5) |
 | `HistoryServicing` | History | Record snapshots, list, pin, remove | None yet (phase 6) |
 | `AttachmentStoring` | Storage | Store/load/remove binary attachments | None yet (phase 8) |
@@ -569,8 +569,7 @@ infrastructure. Tests and future phases can inject any conforming type instead.
 
 ### 20.9 Explicitly not implemented
 
-- Pasteboard reading, writing, polling or type enumeration.
-- Change-count tracking, deduplication or fingerprinting.
+- Pasteboard writing (restore) — see §21 for the reading and monitoring engine.
 - SQLite schema, queries, migrations or attachment I/O.
 - Retention cleanup execution (policy validation only; pin semantics remain
   blocked by Q-07).
@@ -594,3 +593,143 @@ infrastructure. Tests and future phases can inject any conforming type instead.
 TDR-001 (Swift/AppKit), TDR-002 (10.13 target), TDR-003 (no Swift concurrency),
 TDR-007 (storage abstraction), TDR-015 (availability discipline). See
 [`TECH_DECISIONS.md`](TECH_DECISIONS.md).
+
+## 21. Phase 05 implementation record — clipboard monitoring engine
+
+Implements change detection, capture, type detection and consecutive-duplicate
+suppression. Restoring content, persistence and UI remain unimplemented.
+
+### 21.1 Components
+
+| File | Role |
+|---|---|
+| `Clipboard/PasteboardReader.swift` | `GeneralPasteboardReader`: reads `NSPasteboard` items into a sorted snapshot; records the frontmost application as the source |
+| `Clipboard/PasteboardMonitor.swift` | `PasteboardMonitor`: timer-driven change detection, pause/resume/stop, capture dispatch, error reporting |
+| `Clipboard/ClipboardFingerprint.swift` | SHA-256 fingerprint over sorted representations (CommonCrypto) |
+| `Clipboard/ClipboardTypeDetector.swift` | Maps pasteboard type identifiers to `ClipboardContentType`; derives preview text |
+| `Clipboard/ClipboardDuplicateDetector.swift` | Recent-fingerprint ring used to suppress repeated captures |
+
+### 21.2 Change detection
+
+- The monitor polls `NSPasteboard.changeCount` on a `Timer` scheduled on the main
+  run loop in `.common` mode. Default interval: **0.5 s**, with a 20% tolerance.
+  The value is a candidate from [`TECHNICAL_RESEARCH.md`](TECHNICAL_RESEARCH.md);
+  Q-06 remains open, so it is not a permanent product decision.
+- `start(interval:)` records the current change count as a **baseline**, so
+  content already on the clipboard at launch is not captured.
+- A change is processed only when the count differs from the last processed value.
+  The same count is never read twice.
+- `poll()` is internal and used by tests; it returns `false` when no change is
+  pending or the monitor is not running.
+
+### 21.3 Change-count semantics discovered during implementation
+
+Measured on macOS 13.7.8 (`NSPasteboard` named pasteboard and the general board):
+
+- `clearContents()` increments `changeCount`.
+- Writing after `clearContents()` does **not** increment it again.
+
+Consequences:
+
+- A writer must clear first; the monitor sees one change per copy operation.
+- Our own restores will later increment the count; **own-write suppression is not
+  implemented yet** and belongs to the restore/paste phase (Roadmap phase 12).
+  Until then, a restore performed by this app would be captured as a new change.
+
+### 21.4 Threading
+
+| Work | Queue |
+|---|---|
+| Timer tick, `changeCount` read, state transitions, duplicate check | Main thread (state is main-confined) |
+| Pasteboard payload read, fingerprint computation | `captureQueue` (serial, utility QoS) |
+| Capture/failure delivery | `delegateQueue` (`.main` by default) |
+
+The delegate is `weak`. Stopping or pausing while a capture is in flight discards
+the result because the completion re-checks state on the main thread. All public
+methods hop to the main thread when called elsewhere.
+
+### 21.5 Capture model
+
+- All pasteboard items in one copy are merged into a **single snapshot**; the first
+  occurrence of a pasteboard type wins.
+- Empty or unreadable representation data is skipped; a snapshot with no
+  representations is treated as an empty clipboard and ignored.
+- Representations are sorted by type identifier so fingerprints and tests are
+  deterministic.
+- The source application is taken from `NSWorkspace.frontmostApplication` at read
+  time (bundle identifier and localized name), and is injectable for tests.
+
+### 21.6 Type detection
+
+Priority order (highest first): file URL → URL → HTML → RTF → PNG/TIFF → color →
+plain text. Unknown types return `nil`. Preview text comes from the plain-text
+representation, truncated to 200 characters **by `Character`**, not by byte.
+
+The taxonomy is not decided by this detector: it maps to content types only, and
+categories remain blocked by Q-09.
+
+### 21.7 Duplicate detection
+
+- Fingerprint: SHA-256 over `type + 0x00 + data + 0x00` for each sorted
+  representation. `CryptoKit` is macOS 10.15+, so CommonCrypto is used (available
+  at the deployment floor).
+- Order-independent and type-sensitive; an empty snapshot has a stable digest.
+- `RecentClipboardDuplicateDetector` keeps a small ring. Default capacity is
+  **1**, so only consecutive identical content is suppressed (re-copying the same
+  text does not create an immediate repeat). Larger capacities are supported for
+  tuning but are not used by default.
+- History-level deduplication (collapsing repeats across the timeline and moving
+  an entry to the top) is **not** implemented; that is Phase 06 and uses the same
+  fingerprint.
+
+### 21.8 Pause, resume and stop
+
+| Transition | Effect |
+|---|---|
+| `start` | Baseline current count; schedule timer; state `.running` |
+| `pause` | Invalidate timer; state `.paused`; no captures |
+| `resume` | Re-baseline current count (content copied while paused is **not** captured); reschedule timer; state `.running` |
+| `stop` | Invalidate timer; clear baseline; state `.stopped` |
+
+`start` is ignored unless stopped; `pause` only applies while running; `resume`
+only applies while paused; `stop` is idempotent.
+
+### 21.9 Errors, empty and unsupported content
+
+- A read failure is logged as `capture_failed` (operation identifier only) and
+  reported through `clipboardMonitor(_:didFailWith:)`; monitoring keeps running
+  and later changes are still captured.
+- Empty clipboards, unsupported types and unreadable representations are ignored
+  without raising an error; a failed snapshot does not mark content as a duplicate.
+- Logging never includes clipboard payloads: events carry representation counts,
+  interval durations and reason identifiers.
+
+### 21.10 Wiring
+
+`ApplicationEnvironment` now constructs `GeneralPasteboardReader` and
+`PasteboardMonitor`. Monitoring is **not started automatically**: there is no
+history consumer yet, so capture would be discarded. Phase 06 starts it once a
+history service exists and can persist entries.
+
+### 21.11 Verification performed
+
+- All sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 36 runtime checks: fingerprint determinism and
+  sensitivity, type priority, preview truncation, duplicate suppression, baseline
+  behaviour, capture delivery, same-count suppression, pause/resume semantics,
+  failure reporting and recovery, and real reads/writes against a named
+  `NSPasteboard` (single type, multiple representations, empty board).
+- The app launches and terminates cleanly with the engine wired into the
+  environment but stopped.
+- XCTest and `xcodebuild` still cannot run on this machine (no Xcode).
+
+### 21.12 Known limitations
+
+1. Polling observes clipboard **state**, not events: multiple copies between two
+   ticks collapse to the last one. Interval tuning is part of Q-06.
+2. Own-write suppression is absent until the restore phase.
+3. macOS 10.13 runtime behaviour of timers, `NSPasteboard` off-main reads and
+   `NSWorkspace` lookups remains unverified.
+4. The monitor reads payloads on a background queue per TDR-004; Apple does not
+   document `NSPasteboard` thread safety, so this remains a tracked risk (TR-04).
+5. No content size limits yet (Q-05); a very large image is read fully into memory.

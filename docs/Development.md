@@ -69,7 +69,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/UI/Manager/` | Manager window controller (placeholder content) |
 | `OpenClipy/Support/` | `AppInfo` (bundle metadata) |
 | `OpenClipy/Resources/` | `Info.plist` |
-| `OpenClipy/Clipboard/` | Content types, item/representation models, reading/writing/monitoring protocols |
+| `OpenClipy/Clipboard/` | Content types, item/representation models, pasteboard reader, change-count monitor, fingerprint, type detector, duplicate detector |
 | `OpenClipy/History/` | Repository/service protocols, retention policy |
 | `OpenClipy/Storage/` | Storage location resolution, attachment protocol |
 | `OpenClipy/Organization/` | Category value type, classifier protocol |
@@ -161,9 +161,13 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: nine unit-test files for content types, items, retention,
-  storage location, event bus, preferences, configuration, logging and errors,
-  plus the hosted bundle-configuration test. XCTest requires Xcode.
+- Current coverage: thirteen unit-test files (content types, items, retention,
+  storage location, event bus, preferences, configuration, logging, errors,
+  fingerprints, type detection, duplicate detection, monitor behaviour) and two
+  integration tests (bundle configuration, real named-pasteboard reads).
+- NSPasteboard tests use a private named pasteboard, never the general clipboard.
+  Note that `clearContents()` — not the following write — increments
+  `changeCount`. XCTest requires Xcode.
 - Run with `./scripts/test.sh` or ⌘U. XCTest ships with Xcode; it is not part of
   the standalone Command Line Tools, so tests cannot run without Xcode.
 - New behavior requires tests for deterministic logic. Manual integration testing
