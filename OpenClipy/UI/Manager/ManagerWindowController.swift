@@ -37,6 +37,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private let quickActions: QuickActionProviding?
     private let historySettings: HistorySettingsProviding?
     private let shortcuts: ShortcutConfiguring?
+    private let settings: SettingsReading?
     private var pasteTargetBundleIdentifier: String?
     private var workspaceObserver: NSObjectProtocol?
     private var collections: [ClipboardCollection] = []
@@ -78,7 +79,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         paste: ClipboardPasting? = nil,
         quickActions: QuickActionProviding? = nil,
         historySettings: HistorySettingsProviding? = nil,
-        shortcuts: ShortcutConfiguring? = nil
+        shortcuts: ShortcutConfiguring? = nil,
+        settings: SettingsReading? = nil
     ) {
         self.history = history
         self.organization = organization
@@ -87,6 +89,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.quickActions = quickActions
         self.historySettings = historySettings
         self.shortcuts = shortcuts
+        self.settings = settings
         self.writer = writer
         self.logger = logger
         self.events = events
@@ -214,6 +217,10 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     private func applyFilterPreservingSelection() {
+        if let settings = settings {
+            itemTable?.rowHeight = settings.current().compactRows ? 38 : 46
+        }
+
         let previous = Set(selectedIDs)
         var base = ManagerFilter.items(allItems, in: category)
         if let collectionFilter = collectionFilter {
@@ -265,6 +272,10 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     var displayedItemIDs: [UUID] {
         filteredItems.map { $0.id }
+    }
+
+    var listRowHeight: CGFloat {
+        itemTable?.rowHeight ?? 0
     }
 
     var displayedCategory: ManagerCategory {

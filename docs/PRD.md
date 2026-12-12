@@ -157,11 +157,11 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 |---|---|---|
 | FR-SET-01 | Configure history limits and retention. | C — editable from manager, persisted, applied immediately (0006) |
 | FR-SET-02 | Configure the popup shortcut. | C — manager keyboard shortcuts sheet (0007) |
-| FR-SET-03 | Control monitoring: pause/resume and exclusions. | C |
-| FR-SET-04 | Choose appearance (system/light/dark, density). | U |
+| FR-SET-03 | Control monitoring: pause/resume and exclusions. | C — Settings window; capture pipeline filters exclusions (0008) |
+| FR-SET-04 | Choose appearance (system/light/dark, density). | Partial — compact rows implemented; themes open (0008) |
 | FR-SET-05 | Inspect storage location and maintenance actions. | U |
 | FR-SET-06 | Show version/about and diagnostics that never include clipboard payloads. | C |
-| FR-SET-07 | Launch at login, menu-bar presence. | U |
+| FR-SET-07 | Launch at login, menu-bar presence. | U — monitoring-on-launch implemented; login-item helper pending |
 | FR-SET-08 | Provide empty, loading, permission, paused, error and first-run states. | C |
 | FR-A11Y-01 | All core actions reachable by keyboard, with VoiceOver labels and logical focus order. | C |
 | FR-A11Y-02 | Sufficient contrast and usable truncation at small laptop sizes. | C |

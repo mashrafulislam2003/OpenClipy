@@ -32,7 +32,7 @@ be approved by the product owner first — they are listed in
 | 16 | Pinned items | Organization | Complete — pin state, retention exemption, UI indicators and actions implemented |
 | 17 | Collections | Organization | In progress — CRUD, membership, filtering and manager UI implemented; manual QA pending |
 | 18 | Tags | Organization | In progress — CRUD, normalisation, membership, filtering and manager UI implemented; manual QA pending |
-| 19 | Settings window scaffolding | Organization | Planned — not started |
+| 19 | Settings window scaffolding | Organization | Complete — Settings window with general, history, exclusions, popup and shortcut tabs; launch-at-login pending |
 | 20 | RTF and HTML representations | Format breadth | In progress — processing implemented; storage and restore pending |
 | 21 | File and folder references | Format breadth | In progress — processing implemented; storage and restore pending |
 | 22 | Color representations | Format breadth | In progress — processing implemented; storage and restore pending |

@@ -12,6 +12,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private let loadQueue: DispatchQueue
     private let previewQueue: DispatchQueue
     private let itemLimit: Int
+    private let settings: SettingsReading?
 
     private var panel: QuickPopupPanel?
     private var tableView: NSTableView?
@@ -47,7 +48,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         now: @escaping () -> Date = Date.init,
         loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.load", qos: .userInitiated),
         previewQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.preview", qos: .utility),
-        itemLimit: Int = 100
+        itemLimit: Int = 100,
+        settings: SettingsReading? = nil
     ) {
         self.history = history
         self.searchService = search
@@ -60,6 +62,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.loadQueue = loadQueue
         self.previewQueue = previewQueue
         self.itemLimit = itemLimit
+        self.settings = settings
     }
 
     deinit {
@@ -166,21 +169,35 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         reloadSynchronously()
     }
 
+    private var currentItemLimit: Int {
+        settings?.current().popupItemLimit ?? itemLimit
+    }
+
+    private var closesAfterSelection: Bool {
+        settings?.current().popupClosesAfterSelection ?? true
+    }
+
+    private func applyAppearanceSettings() {
+        tableView?.rowHeight = settings?.current().compactRows == true ? 38 : 46
+    }
+
     private func makeQuery() -> SearchQuery {
         SearchQuery(text: searchField?.stringValue ?? "")
     }
 
     private func loadItems(for query: SearchQuery) -> Result<[ClipboardItem], AppError> {
         do {
+            let limit = currentItemLimit
+
             if !query.trimmedText.isEmpty, let searchService = searchService {
-                return .success(try searchService.search(query, limit: itemLimit))
+                return .success(try searchService.search(query, limit: limit))
             }
 
-            let recent = try history.recentItems(limit: itemLimit)
+            let recent = try history.recentItems(limit: limit)
             if query.trimmedText.isEmpty {
                 return .success(recent)
             }
-            return .success(SearchMatcher.search(recent, query: query, limit: itemLimit))
+            return .success(SearchMatcher.search(recent, query: query, limit: limit))
         } catch let error as AppError {
             return .failure(error)
         } catch {
@@ -247,7 +264,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                     values: ["representations": .count(record.item.representations.count)]
                 )
             )
-            hide()
+            if closesAfterSelection {
+                hide()
+            } else {
+                showStatus("Pasted")
+            }
         } catch let error as AppError {
             showError(error)
         } catch {
@@ -281,7 +302,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                     values: ["representations": .count(record.item.representations.count)]
                 )
             )
-            hide()
+            if closesAfterSelection {
+                hide()
+            } else {
+                showStatus("Copied to clipboard")
+            }
         } catch let error as AppError {
             showError(error)
         } catch {
@@ -304,6 +329,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
 
         setLoading(false)
+        applyAppearanceSettings()
         tableView?.reloadData()
 
         if items.isEmpty {

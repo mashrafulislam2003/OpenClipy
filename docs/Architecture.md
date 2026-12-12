@@ -1546,3 +1546,66 @@ Decision: [`decisions/0007-shortcuts.md`](decisions/0007-shortcuts.md).
 - Real Carbon registration and actual key delivery cannot be exercised in this
   environment; the registrar is compile-verified.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 33. Phase 17 implementation record — settings and preferences
+
+Adds a unified, validated, persisted settings system and a native Settings
+window. Decision:
+[`decisions/0008-settings-system.md`](decisions/0008-settings-system.md).
+
+### 33.1 Components
+
+| File | Role |
+|---|---|
+| `Support/AppSettings.swift` | Settings model, capture exclusions, validation errors, history-clearing protocol |
+| `Support/SettingsService.swift` | Preferences read/write, validation, history policy application, configuration events, `HistorySettingsProviding` conformance |
+| `UI/Settings/SettingsWindowController.swift` | Tabbed Settings window with Apply, validation status, exclusions list, shortcuts |
+| `History/HistoryCapturePipeline.swift` | Skips excluded bundle identifiers and content types before recording |
+| `UI/Popup/QuickPopupController.swift` | Honors popup item limit, close-after-copy and compact rows |
+| `UI/Manager/ManagerWindowController.swift` | Honors compact rows |
+| `App/ApplicationCoordinator.swift` | Starts/stops monitoring on configuration changes, opens Settings |
+| `App/ApplicationEnvironment.swift` | Builds the settings service and applies saved limits at launch |
+
+### 33.2 Settings model
+
+`monitoringEnabled`, `maximumHistoryItems`, `retentionDays`,
+`excludedBundleIdentifiers`, `excludedContentTypes`, `popupItemLimit`,
+`popupClosesAfterSelection`, `compactRows`. Defaults: monitoring on, 500 items,
+7 days, 100 popup items, close after copy on, compact rows off.
+
+Validation ranges: items 1–10,000; days 1–365; popup 1–500; bundle identifiers
+must be non-empty without whitespace or commas. Invalid persisted values fall back
+to defaults on read.
+
+### 33.3 Persistence and application
+
+- `UserDefaults` via `Preferences`; history keys are shared with the manager
+  history dialog (which now writes through the same service).
+- Validation runs before any write; history policy is applied after persisting;
+  `configurationChanged` is published for monitoring synchronization.
+- The capture pipeline reads exclusions per capture, so changes apply immediately.
+- On launch, the saved retention policy is applied after the history service is
+  created; monitoring starts only if enabled.
+
+### 33.4 Settings window
+
+Tabs: General (monitoring), History (limits + clear), Exclusions (content types and
+bundle identifiers), Popup (limit, close-after-copy, compact rows), Shortcuts
+(recorders). Apply validates, persists, applies shortcuts and refreshes controls.
+Errors are shown in the footer and never close the window.
+
+### 33.5 Explicitly not implemented
+
+- Launch at login: requires a login-item helper (TDR-012), still pending.
+- Appearance themes beyond compact rows; storage-location editing; export/import.
+- Per-app shortcut scopes and syncing settings across devices.
+
+### 33.6 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 16 settings checks: defaults, persistence, policy
+  application, exclusions, validation errors, Settings window apply/clear/show,
+  bundle and content-type capture exclusions, popup item limit and stay-open
+  behavior.
+- The app launches with settings wired.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

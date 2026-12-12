@@ -25,6 +25,11 @@ final class ShortcutRecorderButton: NSButton {
         true
     }
 
+    func updateHotKey(_ hotKey: HotKey) {
+        self.hotKey = hotKey
+        title = hotKey.displayString
+    }
+
     @objc private func startRecording() {
         isRecording = true
         title = "Press shortcut…"

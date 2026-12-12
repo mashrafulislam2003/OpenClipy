@@ -12,7 +12,7 @@ final class ApplicationEnvironment {
     let search: ClipboardSearching
     let organization: ClipboardOrganizationService
     let quickActions: QuickActionProviding
-    let historySettings: HistorySettingsProviding
+    let settings: SettingsService
     let shortcuts: GlobalShortcutService
     let storage: StorageStack
     let history: ClipboardHistoryService
@@ -29,7 +29,7 @@ final class ApplicationEnvironment {
         search: ClipboardSearching,
         organization: ClipboardOrganizationService,
         quickActions: QuickActionProviding,
-        historySettings: HistorySettingsProviding,
+        settings: SettingsService,
         shortcuts: GlobalShortcutService,
         storage: StorageStack,
         history: ClipboardHistoryService,
@@ -46,7 +46,7 @@ final class ApplicationEnvironment {
         self.search = search
         self.organization = organization
         self.quickActions = quickActions
-        self.historySettings = historySettings
+        self.settings = settings
         self.shortcuts = shortcuts
         self.storage = storage
         self.history = history
@@ -95,17 +95,18 @@ final class ApplicationEnvironment {
             logger: logger
         )
 
-        let historySettings = HistorySettingsService(
+        let settings = SettingsService(
             preferences: preferences,
             history: history,
             events: events
         )
-        try? history.applyRetentionPolicy(historySettings.currentSettings().retentionPolicy)
+        try? history.applyRetentionPolicy(settings.current().retentionPolicy)
 
         let capturePipeline = HistoryCapturePipeline(
             monitor: clipboardMonitor,
             history: history,
-            logger: logger
+            logger: logger,
+            exclusions: settings
         )
 
         return ApplicationEnvironment(
@@ -119,7 +120,7 @@ final class ApplicationEnvironment {
             search: search,
             organization: organization,
             quickActions: quickActions,
-            historySettings: historySettings,
+            settings: settings,
             shortcuts: shortcuts,
             storage: storage,
             history: history,

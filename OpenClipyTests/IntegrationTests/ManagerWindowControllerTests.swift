@@ -127,6 +127,14 @@ private final class FakeQuickActions: QuickActionProviding {
     }
 }
 
+private final class FakeDisplaySettings: SettingsReading {
+    var value = AppSettings.default
+
+    func current() -> AppSettings {
+        value
+    }
+}
+
 private final class FakeShortcutConfiguration: ShortcutConfiguring {
     var hotKeys: [ShortcutAction: HotKey] = [
         .showPopup: ShortcutAction.showPopup.defaultHotKey,
@@ -202,6 +210,7 @@ final class ManagerWindowControllerTests: XCTestCase {
     private var quickActions: FakeQuickActions!
     private var historySettings: FakeHistorySettings!
     private var shortcutConfiguration: FakeShortcutConfiguration!
+    private var displaySettings: FakeDisplaySettings!
     private var controller: ManagerWindowController!
     private var directory: URL!
 
@@ -244,6 +253,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         quickActions = FakeQuickActions()
         historySettings = FakeHistorySettings()
         shortcutConfiguration = FakeShortcutConfiguration()
+        displaySettings = FakeDisplaySettings()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyManager-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -259,7 +269,8 @@ final class ManagerWindowControllerTests: XCTestCase {
             paste: pasteService,
             quickActions: quickActions,
             historySettings: historySettings,
-            shortcuts: shortcutConfiguration
+            shortcuts: shortcutConfiguration,
+            settings: displaySettings
         )
     }
 
@@ -272,6 +283,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         quickActions = nil
         historySettings = nil
         shortcutConfiguration = nil
+        displaySettings = nil
         if let directory = directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -553,6 +565,18 @@ final class ManagerWindowControllerTests: XCTestCase {
         ))
 
         XCTAssertFalse(controller.handleKeyEvent(event))
+    }
+
+    func testCompactRowsAreApplied() {
+        history.items = [makeItem("one")]
+        displaySettings.value.compactRows = true
+        controller.reloadSynchronously()
+
+        XCTAssertEqual(controller.listRowHeight, 38)
+
+        displaySettings.value.compactRows = false
+        controller.reloadSynchronously()
+        XCTAssertEqual(controller.listRowHeight, 46)
     }
 
     func testViewModeSwitchPreservesItems() {

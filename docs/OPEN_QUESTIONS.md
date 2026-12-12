@@ -22,7 +22,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | **Closed** — pins exempt from age and count |
 | Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
 | Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | **Mostly resolved** — system taxonomy (0003) and collections/tags (0004) approved; custom categories open |
-| Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | **Partially resolved** — editable history limits approved (0006); full settings structure open |
+| Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | **Mostly resolved** — Settings window, monitoring, history, exclusions, popup and shortcuts approved (0008); launch at login and themes open |
 | Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
 | Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
 | Q-13 | MVP scope, acceptance criteria and the 10.13 fallback | All implementation phases | Open |
@@ -221,6 +221,11 @@ only custom categories remain open.
 limit and retention days are user-editable from the manager Organize menu and
 persisted in preferences (decision 0006). Launch at login, appearance and the
 full settings window remain open.
+
+**Partial decision (approved by the Phase 17 task, 2026-12-12):** a native
+Settings window with General, History, Exclusions, Popup and Shortcuts tabs,
+persisted and validated (decision 0008). Launch at login, full appearance themes
+and storage-location editing remain open.
 
 **Context:** Menu-bar utility behavior is assumed but not finalized; settings
 groups and the light/dark/custom appearance model are proposed only

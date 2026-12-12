@@ -24,6 +24,14 @@ private final class FakePopupSearch: ClipboardSearching {
     }
 }
 
+private final class FakePopupSettings: SettingsReading {
+    var value = AppSettings.default
+
+    func current() -> AppSettings {
+        value
+    }
+}
+
 private final class FakePopupPaste: ClipboardPasting {
     var restored: [ClipboardItem] = []
     var pasted: [(item: ClipboardItem, target: String?)] = []
@@ -60,6 +68,7 @@ final class QuickPopupControllerTests: XCTestCase {
     private var writer: FakeItemWriter!
     private var searchService: FakePopupSearch!
     private var pasteService: FakePopupPaste!
+    private var settings: FakePopupSettings!
     private var logger: RecordingLogger!
     private var controller: QuickPopupController!
 
@@ -87,6 +96,7 @@ final class QuickPopupControllerTests: XCTestCase {
         writer = FakeItemWriter()
         searchService = FakePopupSearch()
         pasteService = FakePopupPaste()
+        settings = FakePopupSettings()
         logger = RecordingLogger()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyPopup-\(UUID().uuidString)", isDirectory: true)
@@ -101,7 +111,8 @@ final class QuickPopupControllerTests: XCTestCase {
             writer: writer,
             attachments: store,
             logger: logger,
-            loadQueue: .main
+            loadQueue: .main,
+            settings: settings
         )
         addTeardownBlock {
             try? FileManager.default.removeItem(at: directory)
@@ -115,6 +126,7 @@ final class QuickPopupControllerTests: XCTestCase {
         writer = nil
         searchService = nil
         pasteService = nil
+        settings = nil
         logger = nil
         try super.tearDownWithError()
     }
@@ -244,6 +256,29 @@ final class QuickPopupControllerTests: XCTestCase {
 
         XCTAssertTrue(controller.isVisible)
         XCTAssertTrue(controller.statusMessage?.contains("Permission denied") == true)
+    }
+
+    func testPopupRespectsConfiguredItemLimit() {
+        history.items = [makeItem("one"), makeItem("two"), makeItem("three")]
+        settings.value.popupItemLimit = 2
+
+        controller.show()
+        controller.reloadSynchronously()
+
+        XCTAssertEqual(controller.displayedItemCount, 2)
+    }
+
+    func testPopupStaysOpenWhenCloseAfterCopyIsDisabled() {
+        history.items = [makeItem("stay open")]
+        settings.value.popupClosesAfterSelection = false
+
+        controller.show()
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+        controller.restoreSelection()
+
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertEqual(controller.statusMessage, "Copied to clipboard")
     }
 
     func testSelectingOutOfRangeIsIgnored() {

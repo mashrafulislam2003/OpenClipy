@@ -4,6 +4,7 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
     private let monitor: ClipboardMonitoring
     private let history: ClipboardHistoryService
     private let logger: Logging
+    private let exclusions: CaptureExclusionsProviding?
     private let queue = DispatchQueue(label: "org.openclipy.history.capture", qos: .utility)
 
     private(set) var isRunning = false
@@ -11,11 +12,13 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
     init(
         monitor: ClipboardMonitoring,
         history: ClipboardHistoryService,
-        logger: Logging
+        logger: Logging,
+        exclusions: CaptureExclusionsProviding? = nil
     ) {
         self.monitor = monitor
         self.history = history
         self.logger = logger
+        self.exclusions = exclusions
     }
 
     func start(interval: TimeInterval = 0.5) {
@@ -50,6 +53,17 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
         _ monitor: ClipboardMonitoring,
         didCapture item: ClipboardSnapshotItem
     ) {
+        if isExcluded(item) {
+            logger.log(
+                LogEvent(
+                    category: "history",
+                    name: "capture_excluded",
+                    values: ["reason": .identifier("exclusion")]
+                )
+            )
+            return
+        }
+
         queue.async { [weak self] in
             guard let self = self else {
                 return
@@ -68,6 +82,24 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
                 )
             }
         }
+    }
+
+    private func isExcluded(_ item: ClipboardSnapshotItem) -> Bool {
+        guard let exclusions = exclusions?.currentExclusions() else {
+            return false
+        }
+
+        if let bundleIdentifier = item.source.bundleIdentifier,
+           exclusions.bundleIdentifiers.contains(bundleIdentifier) {
+            return true
+        }
+
+        if let type = ClipboardTypeDetector().type(for: item),
+           exclusions.contentTypes.contains(type) {
+            return true
+        }
+
+        return false
     }
 
     func clipboardMonitor(

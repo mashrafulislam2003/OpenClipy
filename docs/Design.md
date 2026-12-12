@@ -18,7 +18,10 @@
 > color utilities, local quick actions and editable history limits are
 > implemented (decision 0006); the full settings window is still pending.
 > Global shortcuts default to `⌥⌘V` (popup) and `⌥⌘M` (manager) and are
-> customizable from the manager (decision 0007).
+> customizable from the manager (decision 0007). A native Settings window now
+> covers general monitoring, history limits, exclusions, popup behavior and
+> shortcuts (decision 0008); launch-at-login and full appearance themes remain
+> open.
 
 ## 1. Product experience
 

@@ -3,6 +3,7 @@ import AppKit
 final class MenuBarController {
     var onOpenPopup: (() -> Void)?
     var onOpenManager: (() -> Void)?
+    var onOpenSettings: (() -> Void)?
     var onQuit: (() -> Void)?
 
     private var statusItem: NSStatusItem?
@@ -19,6 +20,7 @@ final class MenuBarController {
         let menu = NSMenu()
         menu.addItem(makeItem(title: "Open Clipboard Popup", action: #selector(openPopup), keyEquivalent: ""))
         menu.addItem(makeItem(title: "Open OpenClipy", action: #selector(openManager), keyEquivalent: ""))
+        menu.addItem(makeItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(makeItem(title: "Quit OpenClipy", action: #selector(quit), keyEquivalent: "q"))
         item.menu = menu
@@ -47,6 +49,10 @@ final class MenuBarController {
 
     @objc private func openManager() {
         onOpenManager?()
+    }
+
+    @objc private func openSettings() {
+        onOpenSettings?()
     }
 
     @objc private func quit() {
