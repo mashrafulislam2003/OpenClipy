@@ -70,7 +70,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/Support/` | `AppInfo` (bundle metadata) |
 | `OpenClipy/Resources/` | `Info.plist` |
 | `OpenClipy/Clipboard/` | Content types and models, pasteboard reader, change-count monitor, fingerprint, type detection, format processors, thumbnails, processing service |
-| `OpenClipy/History/` | Repository/service protocols, retention policy |
+| `OpenClipy/History/` | History store/service protocols, history service, retention policy and manager, capture pipeline |
 | `OpenClipy/Storage/` | Storage location, SQLite connection, migrations, history repository, attachment store, maintenance, bootstrapper |
 | `OpenClipy/Organization/` | Category value type, classifier protocol |
 | `OpenClipy/Search/` | Query value type, search protocol |
@@ -161,12 +161,13 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: twenty-three unit-test files (models, retention, storage
-  location, event bus, preferences, configuration, logging, errors, fingerprints,
-  type detection, duplicate detection, monitor behaviour, format processing,
-  thumbnails, URL/file/color parsing, orchestration, SQLite behaviour, migrations,
-  repository CRUD, attachments, maintenance) and four integration tests (bundle
-  configuration, pasteboard reads, processing pipelines, storage lifecycle).
+- Current coverage: twenty-five unit-test files (models, retention rules,
+  storage location, event bus, preferences, configuration, logging, errors,
+  fingerprints, type detection, duplicate detection, monitor behaviour, format
+  processing, thumbnails, URL/file/color parsing, orchestration, SQLite behaviour,
+  migrations, repository CRUD, attachments, maintenance, history service) and
+  five integration tests (bundle configuration, pasteboard reads, processing
+  pipelines, storage lifecycle, automatic capture).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

@@ -11,10 +11,16 @@ struct RetentionPolicy: Equatable {
 
     let maximumItemCount: Int
     let maximumAge: TimeInterval
+    let exemptPinnedItems: Bool
 
-    init(maximumItemCount: Int, maximumAge: TimeInterval) {
+    init(
+        maximumItemCount: Int,
+        maximumAge: TimeInterval,
+        exemptPinnedItems: Bool = true
+    ) {
         self.maximumItemCount = maximumItemCount
         self.maximumAge = maximumAge
+        self.exemptPinnedItems = exemptPinnedItems
     }
 
     var isValid: Bool {

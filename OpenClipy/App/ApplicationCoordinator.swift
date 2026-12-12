@@ -1,15 +1,18 @@
 import AppKit
 
 final class ApplicationCoordinator {
+    private let environment: ApplicationEnvironment
     private let menuBarController: MenuBarController
     private let managerWindowController: ManagerWindowController
 
     private(set) var isRunning = false
 
     init(
+        environment: ApplicationEnvironment,
         menuBarController: MenuBarController = MenuBarController(),
         managerWindowController: ManagerWindowController = ManagerWindowController()
     ) {
+        self.environment = environment
         self.menuBarController = menuBarController
         self.managerWindowController = managerWindowController
     }
@@ -27,6 +30,7 @@ final class ApplicationCoordinator {
             NSApp.terminate(nil)
         }
         menuBarController.install()
+        environment.capturePipeline.start()
     }
 
     func stop() {
@@ -35,6 +39,7 @@ final class ApplicationCoordinator {
         }
 
         isRunning = false
+        environment.capturePipeline.stop()
         menuBarController.uninstall()
         managerWindowController.close()
     }

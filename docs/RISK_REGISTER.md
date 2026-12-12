@@ -21,7 +21,7 @@ roles; the project currently has one maintainer.
 | R-01 | Compatibility | No available Xcode/SDK can still target macOS 10.13 | High | High | **Critical** | Engineering | Open |
 | R-02 | Product | Pasteboard fidelity is worse in practice than the content-type goal implies (proprietary, transient or lazily-provided types) | High | Medium | **High** | Engineering | Open |
 | R-03 | Performance | Idle CPU, memory or popup latency is unacceptable on older Intel hardware | Medium | High | **High** | Engineering | Open |
-| R-04 | Data safety | Retention cleanup runs with an unapproved interpretation of pin/limit semantics and deletes user data | High (while unresolved) | High | **Critical** | Product + Engineering | Open (Q-07) |
+| R-04 | Data safety | Retention cleanup runs with an unapproved interpretation of pin/limit semantics and deletes user data | Medium | High | **High** | Product + Engineering | Mitigated — Q-07 approved; policy implemented and tested |
 | R-05 | Data safety | Database corruption or failed migration makes history unreadable or destroys it | Low | High | **High** | Engineering | Open |
 | R-06 | Permissions | Auto-paste requires Accessibility; users deny or cannot grant it, and the flow appears broken | Medium | Medium | Medium | Product | Open (Q-04) |
 | R-07 | Privacy | Clipboard payload leaks into logs, crash reports, diagnostics, fixtures or backups | Medium | High | **High** | Engineering | Open |
@@ -71,9 +71,10 @@ performance claim before Q-15 targets are set and measured.
 
 ### R-04 — Retention semantics
 
-**Mitigation:** block destructive cleanup work until Q-07 is approved; implement
-`RetentionManager` with injectable policy; test both interpretations in staging;
-never ship cleanup that runs unattended before the policy is signed off.
+**Mitigation (implemented):** Q-07 was approved on 2026-12-12 (pins exempt from
+age and count). `RetentionManager` is injectable and covered by tests, including
+pinned-item cases. Residual risk is misconfiguration of user-editable limits,
+which remains a settings-phase concern.
 
 ### R-05 — Storage integrity
 

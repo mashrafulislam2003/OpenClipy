@@ -571,8 +571,8 @@ infrastructure. Tests and future phases can inject any conforming type instead.
 
 - Pasteboard writing (restore) — see §21 for the reading and monitoring engine.
 - SQLite schema, queries, migrations or attachment I/O.
-- Retention cleanup execution (policy validation only; pin semantics remain
-  blocked by Q-07).
+- Retention cleanup execution at the time of Phase 04 (implemented in Phase 08;
+  see §24).
 - Classification rules, search normalization or queries.
 - Global shortcut registration, popup presentation or settings UI.
 - Permission prompts or synthetic paste.
@@ -871,10 +871,10 @@ representation ownership. Deletes cascade.
 
 ### 23.4 Explicitly not implemented
 
-- Retention and cleanup policy (Q-07), export/import and encryption (Q-08),
-  persisted thumbnails, collections/tags APIs, and multi-instance coordination.
-- Wiring storage into `ApplicationEnvironment` or the capture pipeline; that
-  belongs to the history service phase.
+- Retention policy at the time of Phase 07 (implemented in Phase 08; see §24).
+- Export/import and encryption (Q-08), persisted thumbnails, collections/tags
+  APIs, and multi-instance coordination.
+- Wiring storage into `ApplicationEnvironment` (done in Phase 08, §24).
 
 ### 23.5 Verification
 
@@ -882,3 +882,99 @@ Sources compile for `x86_64-apple-macos10.13`; a scratch harness passed 31
 storage checks including migrations, CRUD, rollback, cascade, corruption,
 attachments and persistence across reopen. XCTest and `xcodebuild` remain
 unverified because Xcode is not installed.
+
+## 24. Phase 08 implementation record — history management
+
+Connects monitoring, processing and storage into an automatic history, and
+implements the approved retention rule. No UI consumes the history yet.
+
+### 24.1 Components
+
+| File | Role |
+|---|---|
+| `History/HistoryStore.swift` | Synchronous repository contract used by services (`insert`, `update`, `fetch`, `fetchByFingerprint`, `fetchAll`, `fetchRecent`, `delete`, `delete(ids:)`, `deleteAll`, `count`) |
+| `History/SQLiteHistoryRepository.swift` | Now also conforms to `HistoryStore`; adds fingerprint lookup, bulk fetch and batch delete |
+| `History/RetentionManager.swift` | Pure decision function: which entries exceed the policy at a given time |
+| `History/ClipboardHistoryService.swift` | Records snapshots, deduplicates by fingerprint, stores inline text or attachments, pins, removes, clears and enforces retention |
+| `History/HistoryCapturePipeline.swift` | Bridges monitor events to the history service on a utility queue |
+| `App/ApplicationEnvironment.swift` | Opens storage at launch and wires the pipeline; monitoring now starts automatically |
+
+### 24.2 Capture path
+
+```text
+PasteboardMonitor (main) → HistoryCapturePipeline (utility queue)
+    → ClipboardHistoryService.record
+        → fingerprint lookup → insert or bump existing entry
+        → retention cleanup → orphan attachment sweep
+        → historyChanged event
+```
+
+- New content is processed once, converted to representations and stored.
+- Plain text, URL and file-URL data are stored inline; RTF, HTML, images and
+  colors are stored as content-addressed attachments so original bytes are
+  preserved.
+- Recording happens off the main thread; the monitor itself still polls on main.
+
+### 24.3 Deduplication and ordering
+
+- Fingerprint is the SHA-256 of sorted representations.
+- A repeat of known content does not create a second row: the existing entry is
+  updated with a new `capturedAt`, which moves it to the top. Pinning, category and
+  representations are preserved.
+- Ordering is `captured_at DESC, id DESC`; ties are deterministic.
+- Consecutive repeats are already suppressed by the monitor, so they usually never
+  reach the service.
+
+### 24.4 Retention (approved decision)
+
+Decision record:
+[`decisions/0001-pinned-item-retention.md`](decisions/0001-pinned-item-retention.md).
+
+- Unpinned entries older than 7 days are removed.
+- Unpinned entries beyond the 500 newest are removed.
+- Pinned entries are exempt from both rules and do not count toward the cap.
+- Cleanup runs after each capture and via `ClipboardHistoryService.cleanup()`.
+- Removal is transactional and followed by an orphan attachment sweep.
+- Invalid policies are ignored (no deletion) rather than guessing.
+
+### 24.5 Retrieval, pinning, deletion and clearing
+
+- `recentItems(limit:)`, `count()`, `setPinned(_:for:)`, `remove(id:)`,
+  `clearAll()` are available synchronously and through `HistoryServicing`
+  completion APIs.
+- `remove` and `clearAll` sweep now-unreferenced attachment files.
+- `clearAll` deletes every entry and every attachment file within the store.
+
+### 24.6 Wiring and startup behaviour
+
+`ApplicationEnvironment.live()` now opens the storage stack (creating directories
+and migrating), builds the history service with the configuration's retention
+policy, and constructs the capture pipeline. `ApplicationCoordinator.start()`
+starts the pipeline after the menu bar is installed; `stop()` stops it. A failure
+to open storage terminates startup with a logged bootstrap error rather than
+running without persistence.
+
+### 24.7 Explicitly not implemented
+
+- Popup or manager UI, settings for limits, search, categories, collections/tags
+  APIs, export/import, encryption.
+- A background cleanup timer; cleanup is event-driven.
+- Own-write suppression for restores (restore is not implemented yet).
+
+### 24.8 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 28 history checks end-to-end: inline and attachment
+  storage, dedupe bumps, recency ordering, pin state, remove/clear attachment
+  sweeps, count and age retention with both pin policies, and automatic capture
+  through the monitor → pipeline → storage path.
+- The app launches with storage and the pipeline wired.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+### 24.9 Known limitations
+
+- Retention evaluates all entries after each capture; at the 500-item scale this
+  is acceptable but should be revisited if the cap grows.
+- The polling interval remains the 0.5 s candidate (Q-06 open).
+- No UI indicates monitoring or storage state yet.
+- Storage growth from pinned items is unbounded by design until settings exist.

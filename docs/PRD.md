@@ -114,7 +114,7 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 |---|---|---|
 | FR-HIS-01 | Persist history locally in SQLite with a versioned schema and sequential migrations. | C |
 | FR-HIS-02 | Store binary payloads as files outside the database, written atomically. | C |
-| FR-HIS-03 | Default limits: 500 items and 7 days; cleanup performed by a dedicated, testable policy. | C (defaults), U (precedence/pins) |
+| FR-HIS-03 | Default limits: 500 items and 7 days; cleanup performed by a dedicated, testable policy. Pinned entries are exempt from both limits (Q-07 closed 2026-12-12). | C |
 | FR-HIS-04 | Deduplicate by content fingerprint; ordering by recency with stable behaviour for repeats. | C |
 | FR-HIS-05 | Show what is stored, where, and how to delete it. | C |
 | FR-HIS-06 | Survive database/attachment failures without silently deleting user data. | C |

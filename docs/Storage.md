@@ -1,7 +1,8 @@
 # Storage
 
-**Status:** implemented in Phase 07. Database, migrations, repository and
-attachment store exist; no history service or UI consumes them yet.
+**Status:** implemented in Phases 07–08. Database, migrations, repository,
+attachment store and the history service that enforces retention exist; no UI
+consumes them yet.
 
 All clipboard data stays local. Storage lives under the application-support
 directory resolved at runtime (never a hard-coded home path):
@@ -83,9 +84,11 @@ UUIDs are stored as text, dates as Unix seconds (`REAL`), booleans as integers.
 - Paths from the database are re-validated on read/remove: absolute paths,
   empty paths and traversal outside the base directory are rejected.
 - Missing files produce `attachment_missing`; removal is idempotent.
-- Attachments are **not** deleted when an entry is deleted. Orphan removal is an
-  explicit maintenance operation that requires the caller to supply the set of
-  referenced paths — no implicit cleanup policy is implemented (Q-07).
+- Deleting an entry does not delete its attachment bytes at the storage layer.
+  `ClipboardHistoryService.remove`/`clearAll` and retention cleanup ask
+  `StorageMaintenanceService` to remove files that are no longer referenced by any
+  remaining entry, so shared content addressed files are never removed while
+  another entry still points at them.
 
 ## Integrity and failure handling
 
@@ -109,9 +112,17 @@ UUIDs are stored as text, dates as Unix seconds (`REAL`), booleans as integers.
   files and return what was removed.
 - `totalStorageSizeInBytes()` — recursive size of the storage directory.
 
-Retention limits (500 items, 7 days) are **not** enforced here. Their cleanup
-semantics, including pin behaviour, remain open (Q-07), and implementation belongs
-to a later retention phase.
+Retention is enforced by `ClipboardHistoryService`, not by this service. The
+approved rule (decision
+[0001](decisions/0001-pinned-item-retention.md)) is:
+
+- 500-item cap applied to **unpinned** entries only;
+- 7-day age limit applied to **unpinned** entries only;
+- pinned entries are never removed by cleanup and do not count toward the cap;
+- cleanup runs after each capture and can be invoked explicitly.
+
+The maintenance service itself stays policy-free: it only removes exactly the
+paths the caller marks as unreferenced.
 
 ## Backup, export and encryption
 
@@ -124,17 +135,19 @@ to a later retention phase.
 ## Verification
 
 - Sources compile for `x86_64-apple-macos10.13`.
-- A scratch harness passed 31 runtime checks: migrations, CRUD, ordering, limits,
-  updates, corruption reporting, duplicate rejection, transactions, foreign-key
-  cascades, attachment round-trips, dedupe, traversal rejection, orphan removal,
-  size accounting and persistence across reopen.
+- A scratch harness passed 31 storage checks plus 28 history checks: migrations,
+  CRUD, ordering, updates, corruption reporting, duplicate rejection,
+  transactions, foreign-key cascades, attachment round-trips, dedupe, traversal
+  rejection, orphan removal, size accounting, persistence across reopen, dedupe
+  bumps, retention with pinned exemptions, and the automatic capture pipeline.
 - XCTest and `xcodebuild` remain unverified on this machine (no Xcode).
 - macOS 10.13 runtime behaviour — including its system SQLite version and WAL
   support — is still unverified (V-04).
 
 ## Known limitations
 
-- No retention/cleanup policy yet (Q-07).
+- Retention is fixed at the approved defaults; user-editable limits are not
+  implemented (settings phase).
 - No export/import or encryption (Q-08).
 - Thumbnails are not persisted.
 - No attachment size limits (Q-05); a very large payload is written in full.

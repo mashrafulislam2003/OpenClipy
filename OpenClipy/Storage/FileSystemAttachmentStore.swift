@@ -1,6 +1,6 @@
 import Foundation
 
-final class FileSystemAttachmentStore: AttachmentStoring {
+final class FileSystemAttachmentStore: AttachmentStoring, SynchronousAttachmentStoring {
     private let location: ApplicationStorageLocation
     private let fileManager: FileManager
     private let workQueue: DispatchQueue

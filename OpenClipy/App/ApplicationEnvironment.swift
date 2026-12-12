@@ -7,7 +7,9 @@ final class ApplicationEnvironment {
     let events: EventBus
     let clipboardReader: ClipboardReading
     let clipboardMonitor: ClipboardMonitoring
-    let clipboardProcessing: ClipboardContentProcessingService
+    let storage: StorageStack
+    let history: ClipboardHistoryService
+    let capturePipeline: HistoryCapturePipeline
 
     init(
         configuration: AppConfiguration,
@@ -15,15 +17,19 @@ final class ApplicationEnvironment {
         preferences: Preferences,
         clipboardReader: ClipboardReading,
         clipboardMonitor: ClipboardMonitoring,
-        clipboardProcessing: ClipboardContentProcessingService,
-        events: EventBus = EventBus()
+        storage: StorageStack,
+        history: ClipboardHistoryService,
+        capturePipeline: HistoryCapturePipeline,
+        events: EventBus
     ) {
         self.configuration = configuration
         self.logger = logger
         self.preferences = preferences
         self.clipboardReader = clipboardReader
         self.clipboardMonitor = clipboardMonitor
-        self.clipboardProcessing = clipboardProcessing
+        self.storage = storage
+        self.history = history
+        self.capturePipeline = capturePipeline
         self.events = events
     }
 
@@ -35,9 +41,30 @@ final class ApplicationEnvironment {
         let configuration = try AppConfiguration.live(bundle: bundle, fileManager: fileManager)
         let logger = OSLogLogger(subsystem: configuration.bundleIdentifier)
         let preferences = UserDefaultsPreferences(defaults: defaults)
+        let events = EventBus()
+
         let clipboardReader = GeneralPasteboardReader()
         let clipboardMonitor = PasteboardMonitor(reader: clipboardReader, logger: logger)
-        let clipboardProcessing = ClipboardContentProcessingService()
+
+        let storage = try StorageBootstrapper.open(
+            location: configuration.storageLocation,
+            fileManager: fileManager
+        )
+
+        let history = ClipboardHistoryService(
+            store: storage.repository,
+            attachments: storage.attachments,
+            maintenance: storage.maintenance,
+            retention: RetentionManager(policy: configuration.retentionPolicy),
+            events: events,
+            logger: logger
+        )
+
+        let capturePipeline = HistoryCapturePipeline(
+            monitor: clipboardMonitor,
+            history: history,
+            logger: logger
+        )
 
         return ApplicationEnvironment(
             configuration: configuration,
@@ -45,7 +72,10 @@ final class ApplicationEnvironment {
             preferences: preferences,
             clipboardReader: clipboardReader,
             clipboardMonitor: clipboardMonitor,
-            clipboardProcessing: clipboardProcessing
+            storage: storage,
+            history: history,
+            capturePipeline: capturePipeline,
+            events: events
         )
     }
 }

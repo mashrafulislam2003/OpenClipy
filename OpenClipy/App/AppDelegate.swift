@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             )
 
-            let coordinator = ApplicationCoordinator()
+            let coordinator = ApplicationCoordinator(environment: environment)
             coordinator.start()
             self.coordinator = coordinator
 

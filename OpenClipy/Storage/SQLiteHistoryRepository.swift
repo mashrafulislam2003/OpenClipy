@@ -1,6 +1,6 @@
 import Foundation
 
-final class SQLiteHistoryRepository: HistoryRepository {
+final class SQLiteHistoryRepository: HistoryRepository, HistoryStore {
     private let database: SQLiteDatabase
     private let workQueue: DispatchQueue
     private let callbackQueue: DispatchQueue
@@ -91,6 +91,40 @@ final class SQLiteHistoryRepository: HistoryRepository {
         return entry.withRepresentations(representations)
     }
 
+    func fetchByFingerprint(_ fingerprint: String) throws -> ClipboardItem? {
+        let entries = try database.query(
+            """
+            SELECT * FROM entries
+            WHERE content_fingerprint = ?
+            ORDER BY captured_at DESC
+            LIMIT 1
+            """,
+            [.text(fingerprint)]
+        ) { statement in
+            try self.mapEntry(statement)
+        }
+
+        guard let entry = entries.first else {
+            return nil
+        }
+
+        let representations = try fetchRepresentations(for: [entry.id])[entry.id] ?? []
+        return entry.withRepresentations(representations)
+    }
+
+    func fetchAll() throws -> [ClipboardItem] {
+        let entries = try database.query(
+            "SELECT * FROM entries ORDER BY captured_at DESC, id DESC"
+        ) { statement in
+            try self.mapEntry(statement)
+        }
+
+        let representations = try fetchRepresentations(for: entries.map { $0.id })
+        return entries.map { entry in
+            entry.withRepresentations(representations[entry.id] ?? [])
+        }
+    }
+
     func fetchRecent(limit: Int) throws -> [ClipboardItem] {
         guard limit > 0 else {
             return []
@@ -114,6 +148,20 @@ final class SQLiteHistoryRepository: HistoryRepository {
             "DELETE FROM entries WHERE id = ?",
             [.text(id.uuidString)]
         )
+    }
+
+    func delete(ids: [UUID]) throws {
+        guard !ids.isEmpty else {
+            return
+        }
+
+        try database.transaction {
+            let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
+            try database.execute(
+                "DELETE FROM entries WHERE id IN (\(placeholders))",
+                ids.map { SQLiteValue.text($0.uuidString) }
+            )
+        }
     }
 
     func deleteAll() throws {

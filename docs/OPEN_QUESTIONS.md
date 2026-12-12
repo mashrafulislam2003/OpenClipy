@@ -19,7 +19,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | Open |
 | Q-05 | Content fidelity and payload size limits | Capture limits, attachment policy | Open |
 | Q-06 | Monitoring interval, exclusions and sensitive-type handling | Capture policy (phases 3, 26) | Open |
-| Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | Open |
+| Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | **Closed** — pins exempt from age and count |
 | Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
 | Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | Open |
 | Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | Open |
@@ -138,6 +138,10 @@ exclusions by bundle identifier; never claim complete secret detection.
 
 ## Q-07 — Retention precedence and pinned-item semantics
 
+**Decision (approved by the product owner, 2026-12-12):** pinned items are exempt
+from both age and count cleanup; the 500-item cap applies to unpinned entries
+only. Record: [`decisions/0001-pinned-item-retention.md`](decisions/0001-pinned-item-retention.md).
+
 **Context:** Defaults are 500 items / 7 days. Undecided: delete on either limit or
 both; whether pins bypass age cleanup; whether pins count toward the cap; whether
 limits are user-editable.
@@ -148,11 +152,11 @@ limits are user-editable.
 - C. Pins exempt from age, still counted toward the cap.
 - D. No pin exemptions; pins only affect ordering.
 
-**Recommendation (non-binding):** A or C, because users treat pins as "keep".
-Decide before writing cleanup code.
+**Outcome:** implemented in `RetentionManager` and enforced by the history
+service on capture and on explicit cleanup. Risk R-04 is mitigated.
 
-**Impact if unresolved:** risk R-04; destructive cleanup cannot ship; US-011/US-016
-untestable.
+**Impact if unresolved:** (historical) risk R-04; destructive cleanup could not
+ship; US-011/US-016 untestable.
 
 ## Q-08 — Backup, export/import and encryption
 

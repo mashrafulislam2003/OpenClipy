@@ -19,10 +19,10 @@ be approved by the product owner first — they are listed in
 | 3 | Pasteboard change detection and type enumeration prototype | Validation | In progress — engine implemented; 10.13 runtime validation blocked |
 | 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | In progress — models, protocols and content processing implemented; capture pipeline and storage not started |
 | 5 | SQLite persistence layer and schema migrations | Core capture & storage | In progress — database, migrations, CRUD and attachments implemented; history service wiring pending |
-| 6 | Text and URL capture | Core capture & storage | Planned — not started |
-| 7 | Deduplication and history ordering | Core capture & storage | Planned — not started |
+| 6 | Text and URL capture | Core capture & storage | In progress — capture, processing and storage pipeline implemented; UI pending |
+| 7 | Deduplication and history ordering | Core capture & storage | In progress — fingerprint dedupe and recency ordering implemented |
 | 8 | Attachment store for images and large payloads | Core capture & storage | In progress — attachment store implemented; capture integration pending |
-| 9 | Retention framework with configurable policy | Core capture & storage | Planned — not started |
+| 9 | Retention framework with configurable policy | Core capture & storage | In progress — approved pin-exempt 500-item/7-day policy implemented; user-editable settings pending |
 | 10 | Global hotkey manager | Primary experience | Planned — not started |
 | 11 | Quick Popup shell | Primary experience | Planned — not started |
 | 12 | Restore-to-clipboard behavior | Primary experience | Planned — not started |
