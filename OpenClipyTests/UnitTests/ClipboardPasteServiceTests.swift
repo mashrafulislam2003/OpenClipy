@@ -168,6 +168,50 @@ final class ClipboardPasteServiceTests: XCTestCase {
         XCTAssertEqual(permission.requestCount, 1)
     }
 
+    func testCommandShortcutsTriggerCopyAndSearchCallbacks() throws {
+        let panel = QuickPopupPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        var copied = 0
+        var searched = 0
+        panel.onCopyShortcut = { copied += 1 }
+        panel.onSearchShortcut = { searched += 1 }
+
+        let commandC = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "c",
+            charactersIgnoringModifiers: "c",
+            isARepeat: false,
+            keyCode: 8
+        ))
+        panel.keyDown(with: commandC)
+        XCTAssertEqual(copied, 1)
+
+        let commandF = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "f",
+            charactersIgnoringModifiers: "f",
+            isARepeat: false,
+            keyCode: 3
+        ))
+        panel.keyDown(with: commandF)
+        XCTAssertEqual(searched, 1)
+        XCTAssertEqual(copied, 1)
+    }
+
     func testOptionReturnTriggersPasteAndPlainReturnTriggersCopy() throws {
         let panel = QuickPopupPanel(
             contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),

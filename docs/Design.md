@@ -17,6 +17,8 @@
 > categories remain unimplemented. Plain-text editing, code language labels,
 > color utilities, local quick actions and editable history limits are
 > implemented (decision 0006); the full settings window is still pending.
+> Global shortcuts default to `⌥⌘V` (popup) and `⌥⌘M` (manager) and are
+> customizable from the manager (decision 0007).
 
 ## 1. Product experience
 

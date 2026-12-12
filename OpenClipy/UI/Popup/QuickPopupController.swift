@@ -255,6 +255,13 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
     }
 
+    private func focusSearch() {
+        guard let searchField = searchField else {
+            return
+        }
+        panel?.makeFirstResponder(searchField)
+    }
+
     private func capturePasteTarget() {
         guard let application = NSWorkspace.shared.frontmostApplication,
               let bundleIdentifier = application.bundleIdentifier,
@@ -550,6 +557,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.onConfirm = { [weak self] in self?.restoreSelection() }
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
+        panel.onCopyShortcut = { [weak self] in self?.restoreSelection() }
+        panel.onSearchShortcut = { [weak self] in self?.focusSearch() }
         panel.contentView = makeContentView()
 
         self.panel = panel

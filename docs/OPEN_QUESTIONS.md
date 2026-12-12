@@ -26,7 +26,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
 | Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
 | Q-13 | MVP scope, acceptance criteria and the 10.13 fallback | All implementation phases | Open |
-| Q-14 | Default shortcut and shortcut customization | Hotkey + settings (phase 10) | Open |
+| Q-14 | Default shortcut and shortcut customization | Hotkey + settings (phase 10) | **Closed** — ⌥⌘V popup, ⌥⌘M manager, user-editable |
 | Q-15 | Numeric performance and quality targets | Performance claims, exit criteria | Open |
 | Q-16 | Localization and first-release accessibility scope | UI text, QA matrix | Open |
 | Q-17 | Universal Clipboard capture behavior | Capture policy, privacy | Open |
@@ -285,6 +285,10 @@ covers what happens if the 10.13 toolchain proves impossible (R-01).
 
 ## Q-14 — Default shortcut and shortcut customization
 
+**Decision (approved by the Phase 16 task, 2026-12-12):** `⌥⌘V` opens the popup
+and `⌥⌘M` the manager; both are configurable and persisted. Record:
+[`decisions/0007-shortcuts.md`](decisions/0007-shortcuts.md).
+
 **Context:** ⌘⇧V is only a candidate and conflicts are common (Clipy uses ⇧⌘V for
 its main menu; system shortcuts vary).
 
@@ -296,7 +300,8 @@ its main menu; system shortcuts vary).
 **Recommendation (non-binding):** A with a first-run conflict check and a clear
 fallback to the menu bar.
 
-**Impact if unresolved:** phase 10 blocked; US-024/US-034 blocked.
+**Outcome:** implemented with Carbon hotkeys, a recorder sheet, conflict handling
+and menu-bar fallback.
 
 ## Q-15 — Numeric performance and quality targets
 

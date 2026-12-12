@@ -134,6 +134,10 @@
 		A20000000000000000000114 /* ColorUtilitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000114 /* ColorUtilitiesTests.swift */; };
 		A20000000000000000000115 /* QuickActionServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000115 /* QuickActionServiceTests.swift */; };
 		A20000000000000000000116 /* HistorySettingsServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000116 /* HistorySettingsServiceTests.swift */; };
+		A20000000000000000000117 /* GlobalShortcutService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000117 /* GlobalShortcutService.swift */; };
+		A20000000000000000000118 /* CarbonHotKeyRegistrar.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000118 /* CarbonHotKeyRegistrar.swift */; };
+		A20000000000000000000119 /* ShortcutRecorderButton.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000119 /* ShortcutRecorderButton.swift */; };
+		A20000000000000000000120 /* GlobalShortcutServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000120 /* GlobalShortcutServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -284,6 +288,10 @@
 		A10000000000000000000114 /* ColorUtilitiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorUtilitiesTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000115 /* QuickActionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000116 /* HistorySettingsServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySettingsServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000117 /* GlobalShortcutService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcutService.swift; sourceTree = "<group>"; };
+		A10000000000000000000118 /* CarbonHotKeyRegistrar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CarbonHotKeyRegistrar.swift; sourceTree = "<group>"; };
+		A10000000000000000000119 /* ShortcutRecorderButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRecorderButton.swift; sourceTree = "<group>"; };
+		A10000000000000000000120 /* GlobalShortcutServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlobalShortcutServiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -503,6 +511,8 @@
 		A00000000000000000000013 /* Hotkeys */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000117 /* GlobalShortcutService.swift */,
+				A10000000000000000000118 /* CarbonHotKeyRegistrar.swift */,
 				A10000000000000000000012 /* HotKey.swift */,
 			);
 			path = Hotkeys;
@@ -531,6 +541,7 @@
 		A00000000000000000000016 /* Components */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000119 /* ShortcutRecorderButton.swift */,
 			);
 			path = Components;
 			sourceTree = "<group>";
@@ -547,6 +558,7 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000120 /* GlobalShortcutServiceTests.swift */,
 				A10000000000000000000113 /* CodeLanguageDetectorTests.swift */,
 				A10000000000000000000114 /* ColorUtilitiesTests.swift */,
 				A10000000000000000000115 /* QuickActionServiceTests.swift */,
@@ -711,6 +723,9 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000117 /* GlobalShortcutService.swift in Sources */,
+				A20000000000000000000118 /* CarbonHotKeyRegistrar.swift in Sources */,
+				A20000000000000000000119 /* ShortcutRecorderButton.swift in Sources */,
 				A20000000000000000000109 /* CodeLanguageDetector.swift in Sources */,
 				A20000000000000000000110 /* ColorUtilities.swift in Sources */,
 				A20000000000000000000111 /* QuickActionService.swift in Sources */,
@@ -790,6 +805,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000120 /* GlobalShortcutServiceTests.swift in Sources */,
 				A20000000000000000000113 /* CodeLanguageDetectorTests.swift in Sources */,
 				A20000000000000000000114 /* ColorUtilitiesTests.swift in Sources */,
 				A20000000000000000000115 /* QuickActionServiceTests.swift in Sources */,

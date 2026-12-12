@@ -36,6 +36,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private let attachments: SynchronousAttachmentStoring
     private let quickActions: QuickActionProviding?
     private let historySettings: HistorySettingsProviding?
+    private let shortcuts: ShortcutConfiguring?
     private var pasteTargetBundleIdentifier: String?
     private var workspaceObserver: NSObjectProtocol?
     private var collections: [ClipboardCollection] = []
@@ -76,7 +77,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         organization: ManagerOrganizationProviding? = nil,
         paste: ClipboardPasting? = nil,
         quickActions: QuickActionProviding? = nil,
-        historySettings: HistorySettingsProviding? = nil
+        historySettings: HistorySettingsProviding? = nil,
+        shortcuts: ShortcutConfiguring? = nil
     ) {
         self.history = history
         self.organization = organization
@@ -84,6 +86,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.attachments = attachments
         self.quickActions = quickActions
         self.historySettings = historySettings
+        self.shortcuts = shortcuts
         self.writer = writer
         self.logger = logger
         self.events = events
@@ -91,7 +94,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.loadQueue = loadQueue
         self.thumbnailCache = ManagerThumbnailCache(attachments: attachments)
 
-        let window = NSWindow(
+        let window = ManagerShortcutWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_200, height: 700),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
@@ -107,6 +110,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         window.delegate = self
         window.contentView = makeContentView()
+        window.onKeyDown = { [weak self] event in
+            self?.handleKeyEvent(event) ?? false
+        }
 
         workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification,
@@ -1082,6 +1088,116 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         updateSelectionUI()
     }
 
+    func handleKeyEvent(_ event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command),
+           let characters = event.charactersIgnoringModifiers?.lowercased() {
+            switch characters {
+            case "c":
+                guard makeSelection().canCopy else {
+                    return false
+                }
+                copySelection()
+                return true
+            case "p":
+                guard makeSelection().canModify else {
+                    return false
+                }
+                togglePinForSelection()
+                return true
+            case "f":
+                window?.makeFirstResponder(searchField)
+                return true
+            default:
+                break
+            }
+        }
+
+        if event.keyCode == 51 || event.keyCode == 117 {
+            guard makeSelection().canModify else {
+                return false
+            }
+            deleteSelection()
+            return true
+        }
+
+        return false
+    }
+
+    func applyShortcuts(popup: HotKey, manager: HotKey) throws {
+        guard let shortcuts = shortcuts else {
+            throw AppError.featureUnavailable(feature: "shortcuts")
+        }
+
+        try shortcuts.updateShortcut(popup, for: .showPopup)
+        try shortcuts.updateShortcut(manager, for: .showManager)
+        showTransientStatus("Shortcuts updated")
+    }
+
+    @objc private func shortcutsTapped() {
+        guard let shortcuts = shortcuts else {
+            showErrorStatus(.featureUnavailable(feature: "shortcuts"))
+            return
+        }
+
+        let popupRecorder = ShortcutRecorderButton(hotKey: shortcuts.currentHotKey(for: .showPopup))
+        let managerRecorder = ShortcutRecorderButton(hotKey: shortcuts.currentHotKey(for: .showManager))
+
+        guard let window = window else {
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Keyboard Shortcuts"
+        alert.informativeText = "Click a shortcut, then press a new combination. Escape cancels recording."
+        alert.alertStyle = .informational
+
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 360, height: 76))
+
+        let popupLabel = NSTextField(labelWithString: ShortcutAction.showPopup.title)
+        popupLabel.frame = NSRect(x: 0, y: 46, width: 190, height: 20)
+        popupRecorder.frame = NSRect(x: 196, y: 42, width: 160, height: 26)
+
+        let managerLabel = NSTextField(labelWithString: ShortcutAction.showManager.title)
+        managerLabel.frame = NSRect(x: 0, y: 10, width: 190, height: 20)
+        managerRecorder.frame = NSRect(x: 196, y: 6, width: 160, height: 26)
+
+        for view in [popupLabel, popupRecorder, managerLabel, managerRecorder] {
+            container.addSubview(view)
+        }
+
+        alert.accessoryView = container
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: "Reset")
+
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self = self else {
+                return
+            }
+
+            switch response {
+            case .alertFirstButtonReturn:
+                self.performQuickAction {
+                    try self.applyShortcuts(
+                        popup: popupRecorder.hotKey,
+                        manager: managerRecorder.hotKey
+                    )
+                }
+            case .alertThirdButtonReturn:
+                do {
+                    try shortcuts.resetShortcuts()
+                    self.showTransientStatus("Shortcuts reset")
+                } catch let error as AppError {
+                    self.showErrorStatus(error)
+                } catch {
+                    self.showErrorStatus(.featureUnavailable(feature: "shortcuts"))
+                }
+            default:
+                break
+            }
+        }
+    }
+
     func editTextForSelection(_ text: String) throws {
         guard let item = makeSelection().singleItem else {
             throw AppError.featureUnavailable(feature: "text_editing")
@@ -1509,6 +1625,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         )
         settingsItem.target = self
         organizeButton.menu?.addItem(settingsItem)
+        let shortcutsItem = NSMenuItem(
+            title: "Keyboard Shortcuts…",
+            action: #selector(shortcutsTapped),
+            keyEquivalent: ""
+        )
+        shortcutsItem.target = self
+        organizeButton.menu?.addItem(shortcutsItem)
 
         let header = NSView()
         for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, organizeButton, searchField, datePopUp, applicationPopUp] {
@@ -2306,6 +2429,17 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 extension ManagerWindowController: NSSearchFieldDelegate {
     func controlTextDidChange(_ notification: Notification) {
         scheduleSearch()
+    }
+}
+
+private final class ManagerShortcutWindow: NSWindow {
+    var onKeyDown: ((NSEvent) -> Bool)?
+
+    override func keyDown(with event: NSEvent) {
+        if onKeyDown?(event) == true {
+            return
+        }
+        super.keyDown(with: event)
     }
 }
 

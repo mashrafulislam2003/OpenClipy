@@ -13,6 +13,7 @@ final class ApplicationEnvironment {
     let organization: ClipboardOrganizationService
     let quickActions: QuickActionProviding
     let historySettings: HistorySettingsProviding
+    let shortcuts: GlobalShortcutService
     let storage: StorageStack
     let history: ClipboardHistoryService
     let capturePipeline: HistoryCapturePipeline
@@ -29,6 +30,7 @@ final class ApplicationEnvironment {
         organization: ClipboardOrganizationService,
         quickActions: QuickActionProviding,
         historySettings: HistorySettingsProviding,
+        shortcuts: GlobalShortcutService,
         storage: StorageStack,
         history: ClipboardHistoryService,
         capturePipeline: HistoryCapturePipeline,
@@ -45,6 +47,7 @@ final class ApplicationEnvironment {
         self.organization = organization
         self.quickActions = quickActions
         self.historySettings = historySettings
+        self.shortcuts = shortcuts
         self.storage = storage
         self.history = history
         self.capturePipeline = capturePipeline
@@ -76,6 +79,12 @@ final class ApplicationEnvironment {
         let search = ClipboardSearchService(store: storage.repository)
         let organization = ClipboardOrganizationService(store: storage.repository, events: events)
         let quickActions = QuickActionService(attachments: storage.attachments)
+        let shortcuts = GlobalShortcutService(
+            registrar: CarbonHotKeyRegistrar(),
+            preferences: preferences,
+            logger: logger,
+            events: events
+        )
 
         let history = ClipboardHistoryService(
             store: storage.repository,
@@ -111,6 +120,7 @@ final class ApplicationEnvironment {
             organization: organization,
             quickActions: quickActions,
             historySettings: historySettings,
+            shortcuts: shortcuts,
             storage: storage,
             history: history,
             capturePipeline: capturePipeline,

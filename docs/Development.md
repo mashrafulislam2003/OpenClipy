@@ -74,7 +74,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/Storage/` | Storage location, SQLite connection, migrations, history repository, attachment store, maintenance, bootstrapper |
 | `OpenClipy/Organization/` | System categories, classifier, collections, tags and organization service |
 | `OpenClipy/Search/` | Query and filter types, matcher, search service and candidate protocol |
-| `OpenClipy/Hotkeys/` | Hotkey value type, registration protocol |
+| `OpenClipy/Hotkeys/` | Hotkey model and display, Carbon registrar, shortcut service |
 | `OpenClipy/UI/Popup/` | Popup panel, controller, layout, formatting, history protocol |
 | `OpenClipy/UI/Settings/`, `Components/` | Empty folders reserved for their phases |
 | `OpenClipy/Support/` | Configuration, preferences, logging, errors, event bus |
@@ -161,7 +161,7 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: 39 unit-test files and 13 integration tests covering models, storage, migrations, attachments, monitoring, processing, history, search, categorization, organization, popup, manager, paste, restoration, code languages, colors, quick actions and history settings.
+- Current coverage: 40 unit-test files and 13 integration tests covering models, storage, migrations, attachments, monitoring, processing, history, search, categorization, organization, popup, manager, paste, restoration, advanced features and global shortcuts.
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

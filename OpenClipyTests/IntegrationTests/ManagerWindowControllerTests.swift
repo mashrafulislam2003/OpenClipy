@@ -127,6 +127,31 @@ private final class FakeQuickActions: QuickActionProviding {
     }
 }
 
+private final class FakeShortcutConfiguration: ShortcutConfiguring {
+    var hotKeys: [ShortcutAction: HotKey] = [
+        .showPopup: ShortcutAction.showPopup.defaultHotKey,
+        .showManager: ShortcutAction.showManager.defaultHotKey
+    ]
+    private(set) var updates: [(HotKey, ShortcutAction)] = []
+    var error: Error?
+
+    func currentHotKey(for action: ShortcutAction) -> HotKey {
+        hotKeys[action] ?? action.defaultHotKey
+    }
+
+    func updateShortcut(_ hotKey: HotKey, for action: ShortcutAction) throws {
+        if let error = error {
+            throw error
+        }
+        updates.append((hotKey, action))
+        hotKeys[action] = hotKey
+    }
+
+    func resetShortcuts() throws {
+        updates.removeAll()
+    }
+}
+
 private final class FakeHistorySettings: HistorySettingsProviding {
     var settings: HistorySettings = .default
 
@@ -176,6 +201,7 @@ final class ManagerWindowControllerTests: XCTestCase {
     private var pasteService: FakeManagerPaste!
     private var quickActions: FakeQuickActions!
     private var historySettings: FakeHistorySettings!
+    private var shortcutConfiguration: FakeShortcutConfiguration!
     private var controller: ManagerWindowController!
     private var directory: URL!
 
@@ -217,6 +243,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         pasteService = FakeManagerPaste()
         quickActions = FakeQuickActions()
         historySettings = FakeHistorySettings()
+        shortcutConfiguration = FakeShortcutConfiguration()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyManager-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -231,7 +258,8 @@ final class ManagerWindowControllerTests: XCTestCase {
             loadQueue: .main,
             paste: pasteService,
             quickActions: quickActions,
-            historySettings: historySettings
+            historySettings: historySettings,
+            shortcuts: shortcutConfiguration
         )
     }
 
@@ -243,6 +271,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         pasteService = nil
         quickActions = nil
         historySettings = nil
+        shortcutConfiguration = nil
         if let directory = directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -449,6 +478,81 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(historySettings.settings.maximumItemCount, 50)
         XCTAssertEqual(historySettings.settings.maximumAgeDays, 2)
+    }
+
+    func testApplyShortcutsForwardsToService() throws {
+        let popupKey = HotKey(keyCode: 11, modifiers: HotKey.command | HotKey.option)
+        let managerKey = HotKey(keyCode: 46, modifiers: HotKey.command | HotKey.shift)
+
+        try controller.applyShortcuts(popup: popupKey, manager: managerKey)
+
+        XCTAssertEqual(shortcutConfiguration.updates.count, 2)
+        XCTAssertEqual(shortcutConfiguration.updates[0].0, popupKey)
+        XCTAssertEqual(shortcutConfiguration.updates[0].1, .showPopup)
+        XCTAssertEqual(shortcutConfiguration.updates[1].1, .showManager)
+    }
+
+    func testCommandCCopiesSelection() throws {
+        history.items = [makeItem("copy me")]
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "c",
+            charactersIgnoringModifiers: "c",
+            isARepeat: false,
+            keyCode: 8
+        ))
+
+        XCTAssertTrue(controller.handleKeyEvent(event))
+        XCTAssertEqual(writer.written.first?.previewText, "copy me")
+    }
+
+    func testCommandPTogglesPin() throws {
+        history.items = [makeItem("pin me")]
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [.command],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "p",
+            charactersIgnoringModifiers: "p",
+            isARepeat: false,
+            keyCode: 35
+        ))
+
+        XCTAssertTrue(controller.handleKeyEvent(event))
+        XCTAssertEqual(history.items.first?.isPinned, true)
+    }
+
+    func testDeleteWithNoSelectionIsNotHandled() throws {
+        controller.reloadSynchronously()
+
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: String(UnicodeScalar(127)!),
+            charactersIgnoringModifiers: String(UnicodeScalar(127)!),
+            isARepeat: false,
+            keyCode: 51
+        ))
+
+        XCTAssertFalse(controller.handleKeyEvent(event))
     }
 
     func testViewModeSwitchPreservesItems() {

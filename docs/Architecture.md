@@ -1499,3 +1499,50 @@ retention policy immediately with cleanup, and re-applied at launch by
   manager edit, copy-as-text, color copy and image copy.
 - The app launches with the new services wired.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 32. Phase 16 implementation record — global shortcuts
+
+Adds Carbon global hotkeys, default bindings, customization and in-app shortcuts.
+Decision: [`decisions/0007-shortcuts.md`](decisions/0007-shortcuts.md).
+
+### 32.1 Components
+
+| File | Role |
+|---|---|
+| `Hotkeys/GlobalShortcutService.swift` | Action model, defaults, preferences persistence, registration orchestration, conflicts, rollback |
+| `Hotkeys/CarbonHotKeyRegistrar.swift` | `RegisterEventHotKey` bridge with a single event handler and action mapping |
+| `Hotkeys/HotKey.swift` | Key/modifier model plus display strings and key names |
+| `UI/Components/ShortcutRecorderButton.swift` | Click-to-record control for the shortcuts sheet |
+| `App/ApplicationEnvironment.swift` | Builds the service from preferences and the Carbon registrar |
+| `App/ApplicationCoordinator.swift` | Registers shortcuts at start, routes actions, unregisters at stop |
+| Manager | Keyboard Shortcuts sheet, `⌘C`/`⌘P`/`⌘F`/Delete handling |
+| Popup | `⌘C`, `⌘F` alongside arrows, `↩`, `⌥↩`, `esc` |
+
+### 32.2 Behavior
+
+- Defaults: `⌥⌘V` popup, `⌥⌘M` manager; editable and persisted in preferences.
+- Registration at launch returns a failure map; failures are logged and never
+  crash the app. The menu bar remains a fallback.
+- Updates validate modifiers and duplicates, unregister the previous binding,
+  register the new one, and restore the previous binding if registration fails.
+- Reset restores defaults through the same validated update path.
+- Shortcut changes publish `configurationChanged`.
+
+### 32.3 Explicitly not implemented
+
+- Per-app shortcut scopes, global mouse gestures, media keys.
+- System-wide event taps or any Accessibility requirement for shortcuts.
+- Shortcut import/export or conflict detection against third-party apps beyond
+  what the system registration API reports.
+- A standalone settings window (the manager sheet covers approved scope).
+
+### 32.4 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 21 hotkey checks: defaults and display strings,
+  registration, action delivery, persistence, duplicate and modifier rejection,
+  registrar conflict reporting, rollback, reset, unregister, manager shortcut
+  application, `⌘C`/`⌘P` handling and popup `⌘C`/`⌘F`.
+- Real Carbon registration and actual key delivery cannot be exercised in this
+  environment; the registrar is compile-verified.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

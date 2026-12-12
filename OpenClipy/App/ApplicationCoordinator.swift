@@ -23,7 +23,8 @@ final class ApplicationCoordinator {
             organization: environment.organization,
             paste: environment.paste,
             quickActions: environment.quickActions,
-            historySettings: environment.historySettings
+            historySettings: environment.historySettings,
+            shortcuts: environment.shortcuts
         )
         self.popupController = QuickPopupController(
             history: environment.history,
@@ -53,6 +54,14 @@ final class ApplicationCoordinator {
         }
         menuBarController.install()
         environment.capturePipeline.start()
+        _ = environment.shortcuts.registerAll { [weak self] action in
+            switch action {
+            case .showPopup:
+                self?.showPopup()
+            case .showManager:
+                self?.showManager()
+            }
+        }
     }
 
     func stop() {
@@ -61,6 +70,7 @@ final class ApplicationCoordinator {
         }
 
         isRunning = false
+        environment.shortcuts.unregisterAll()
         environment.capturePipeline.stop()
         popupController.hide()
         menuBarController.uninstall()
