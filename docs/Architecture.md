@@ -829,3 +829,56 @@ queue; callers must not invoke it on the main thread with large images.
   never copied.
 - OCR is unavailable on macOS 10.13 (Vision requires 10.15).
 - No OCR, language detection, syntax highlighting or content size limits.
+
+## 23. Phase 07 implementation record — local database and storage
+
+Adds SQLite persistence and file-based attachments. No history service, retention
+policy or UI uses them yet. Full operational detail:
+[`Storage.md`](Storage.md).
+
+### 23.1 Components
+
+- `SQLiteDatabase`: one connection per file, serial queue, `SQLITE_OPEN_FULLMUTEX`,
+  2 s busy timeout, foreign keys on, WAL, `synchronous = NORMAL`, reentrant
+  transactions with rollback.
+- `MigrationRunner` + `StorageMigrations`: `PRAGMA user_version`, ascending
+  transactional migrations, rejection of newer or duplicate versions.
+- `SQLiteHistoryRepository`: insert, update, fetch, fetchRecent, delete,
+  deleteAll, count for entries and representations; completion APIs conform to
+  `HistoryRepository`.
+- `FileSystemAttachmentStore`: SHA-256 content-addressed files, atomic writes,
+  dedupe, traversal-safe path resolution.
+- `StorageMaintenanceService`: attachment listing, explicit orphan removal and
+  storage-size reporting.
+- `StorageBootstrapper` / `StorageStack`: directory creation, database open and
+  migration in one call.
+
+### 23.2 Schema
+
+Version 1 creates `entries`, `representations` (unique per entry and pasteboard
+type, with sort order), `categories`, `collections`, `entry_collections`, `tags`
+and `entry_tags`, plus indexes on capture time, fingerprint, pin state and
+representation ownership. Deletes cascade.
+
+### 23.3 Integrity rules
+
+- Entry writes and representation replacement are transactional.
+- Corrupt rows raise `decode_entry`/`decode_representation`; data is never
+  silently dropped.
+- Deleting an entry never deletes attachments implicitly; orphan removal is
+  explicit and caller-supplied.
+- A database newer than the app is refused rather than migrated.
+
+### 23.4 Explicitly not implemented
+
+- Retention and cleanup policy (Q-07), export/import and encryption (Q-08),
+  persisted thumbnails, collections/tags APIs, and multi-instance coordination.
+- Wiring storage into `ApplicationEnvironment` or the capture pipeline; that
+  belongs to the history service phase.
+
+### 23.5 Verification
+
+Sources compile for `x86_64-apple-macos10.13`; a scratch harness passed 31
+storage checks including migrations, CRUD, rollback, cascade, corruption,
+attachments and persistence across reopen. XCTest and `xcodebuild` remain
+unverified because Xcode is not installed.

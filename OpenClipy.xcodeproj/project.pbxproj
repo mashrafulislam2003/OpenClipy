@@ -67,6 +67,19 @@
 		A20000000000000000000047 /* ClipboardContentProcessorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000047 /* ClipboardContentProcessorTests.swift */; };
 		A20000000000000000000048 /* ClipboardProcessingServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000048 /* ClipboardProcessingServiceTests.swift */; };
 		A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */; };
+		A20000000000000000000050 /* ContentHasher.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000050 /* ContentHasher.swift */; };
+		A20000000000000000000051 /* SQLiteDatabase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000051 /* SQLiteDatabase.swift */; };
+		A20000000000000000000052 /* StorageMigrations.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000052 /* StorageMigrations.swift */; };
+		A20000000000000000000053 /* SQLiteHistoryRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000053 /* SQLiteHistoryRepository.swift */; };
+		A20000000000000000000054 /* FileSystemAttachmentStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000054 /* FileSystemAttachmentStore.swift */; };
+		A20000000000000000000055 /* StorageMaintenanceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000055 /* StorageMaintenanceService.swift */; };
+		A20000000000000000000056 /* StorageBootstrapper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000056 /* StorageBootstrapper.swift */; };
+		A20000000000000000000057 /* SQLiteDatabaseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000057 /* SQLiteDatabaseTests.swift */; };
+		A20000000000000000000058 /* MigrationRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000058 /* MigrationRunnerTests.swift */; };
+		A20000000000000000000059 /* SQLiteHistoryRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000059 /* SQLiteHistoryRepositoryTests.swift */; };
+		A20000000000000000000060 /* FileSystemAttachmentStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000060 /* FileSystemAttachmentStoreTests.swift */; };
+		A20000000000000000000061 /* StorageMaintenanceServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000061 /* StorageMaintenanceServiceTests.swift */; };
+		A20000000000000000000062 /* StorageIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000062 /* StorageIntegrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -150,6 +163,19 @@
 		A10000000000000000000047 /* ClipboardContentProcessorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentProcessorTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000048 /* ClipboardProcessingServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardProcessingServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardProcessorIntegrationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000050 /* ContentHasher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentHasher.swift; sourceTree = "<group>"; };
+		A10000000000000000000051 /* SQLiteDatabase.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDatabase.swift; sourceTree = "<group>"; };
+		A10000000000000000000052 /* StorageMigrations.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageMigrations.swift; sourceTree = "<group>"; };
+		A10000000000000000000053 /* SQLiteHistoryRepository.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteHistoryRepository.swift; sourceTree = "<group>"; };
+		A10000000000000000000054 /* FileSystemAttachmentStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSystemAttachmentStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000055 /* StorageMaintenanceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageMaintenanceService.swift; sourceTree = "<group>"; };
+		A10000000000000000000056 /* StorageBootstrapper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageBootstrapper.swift; sourceTree = "<group>"; };
+		A10000000000000000000057 /* SQLiteDatabaseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteDatabaseTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000058 /* MigrationRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MigrationRunnerTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000059 /* SQLiteHistoryRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteHistoryRepositoryTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000060 /* FileSystemAttachmentStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSystemAttachmentStoreTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000061 /* StorageMaintenanceServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageMaintenanceServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000062 /* StorageIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -260,6 +286,7 @@
 		A00000000000000000000009 /* Support */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000050 /* ContentHasher.swift */,
 				A10000000000000000000014 /* AppError.swift */,
 				A10000000000000000000015 /* AppConfiguration.swift */,
 				A10000000000000000000016 /* Logging.swift */,
@@ -328,6 +355,12 @@
 		A0000000000000000000000F /* Storage */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000051 /* SQLiteDatabase.swift */,
+				A10000000000000000000052 /* StorageMigrations.swift */,
+				A10000000000000000000053 /* SQLiteHistoryRepository.swift */,
+				A10000000000000000000054 /* FileSystemAttachmentStore.swift */,
+				A10000000000000000000055 /* StorageMaintenanceService.swift */,
+				A10000000000000000000056 /* StorageBootstrapper.swift */,
 				A10000000000000000000007 /* ApplicationStorageLocation.swift */,
 				A10000000000000000000008 /* StorageService.swift */,
 			);
@@ -376,6 +409,11 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000057 /* SQLiteDatabaseTests.swift */,
+				A10000000000000000000058 /* MigrationRunnerTests.swift */,
+				A10000000000000000000059 /* SQLiteHistoryRepositoryTests.swift */,
+				A10000000000000000000060 /* FileSystemAttachmentStoreTests.swift */,
+				A10000000000000000000061 /* StorageMaintenanceServiceTests.swift */,
 				A10000000000000000000044 /* ClipboardTextProcessingTests.swift */,
 				A10000000000000000000045 /* ClipboardImageProcessingTests.swift */,
 				A10000000000000000000046 /* ClipboardValueProcessingTests.swift */,
@@ -402,6 +440,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000062 /* StorageIntegrationTests.swift */,
 				A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */,
 				A10000000000000000000037 /* PasteboardReaderTests.swift */,
 				B00000000000000000000009 /* AppBundleConfigurationTests.swift */,
@@ -510,6 +549,13 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000050 /* ContentHasher.swift in Sources */,
+				A20000000000000000000051 /* SQLiteDatabase.swift in Sources */,
+				A20000000000000000000052 /* StorageMigrations.swift in Sources */,
+				A20000000000000000000053 /* SQLiteHistoryRepository.swift in Sources */,
+				A20000000000000000000054 /* FileSystemAttachmentStore.swift in Sources */,
+				A20000000000000000000055 /* StorageMaintenanceService.swift in Sources */,
+				A20000000000000000000056 /* StorageBootstrapper.swift in Sources */,
 				A20000000000000000000038 /* ClipboardProcessingModels.swift in Sources */,
 				A20000000000000000000039 /* ClipboardTextProcessors.swift in Sources */,
 				A20000000000000000000040 /* ClipboardImageProcessors.swift in Sources */,
@@ -552,6 +598,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000057 /* SQLiteDatabaseTests.swift in Sources */,
+				A20000000000000000000058 /* MigrationRunnerTests.swift in Sources */,
+				A20000000000000000000059 /* SQLiteHistoryRepositoryTests.swift in Sources */,
+				A20000000000000000000060 /* FileSystemAttachmentStoreTests.swift in Sources */,
+				A20000000000000000000061 /* StorageMaintenanceServiceTests.swift in Sources */,
 				A20000000000000000000044 /* ClipboardTextProcessingTests.swift in Sources */,
 				A20000000000000000000045 /* ClipboardImageProcessingTests.swift in Sources */,
 				A20000000000000000000046 /* ClipboardValueProcessingTests.swift in Sources */,
@@ -578,6 +629,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000062 /* StorageIntegrationTests.swift in Sources */,
 				A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */,
 				A20000000000000000000037 /* PasteboardReaderTests.swift in Sources */,
 				C0000000000000000000000A /* AppBundleConfigurationTests.swift in Sources */,

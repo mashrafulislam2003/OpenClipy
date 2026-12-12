@@ -71,7 +71,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/Resources/` | `Info.plist` |
 | `OpenClipy/Clipboard/` | Content types and models, pasteboard reader, change-count monitor, fingerprint, type detection, format processors, thumbnails, processing service |
 | `OpenClipy/History/` | Repository/service protocols, retention policy |
-| `OpenClipy/Storage/` | Storage location resolution, attachment protocol |
+| `OpenClipy/Storage/` | Storage location, SQLite connection, migrations, history repository, attachment store, maintenance, bootstrapper |
 | `OpenClipy/Organization/` | Category value type, classifier protocol |
 | `OpenClipy/Search/` | Query value type, search protocol |
 | `OpenClipy/Hotkeys/` | Hotkey value type, registration protocol |
@@ -161,15 +161,16 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: eighteen unit-test files (models, retention, storage location,
-  event bus, preferences, configuration, logging, errors, fingerprints, type
-  detection, duplicate detection, monitor behaviour, text/HTML/RTF processing,
-  image thumbnails, URL/file/color parsing, processor orchestration, dedupe) and
-  three integration tests (bundle configuration, pasteboard reads, full
-  processing pipelines).
+- Current coverage: twenty-three unit-test files (models, retention, storage
+  location, event bus, preferences, configuration, logging, errors, fingerprints,
+  type detection, duplicate detection, monitor behaviour, format processing,
+  thumbnails, URL/file/color parsing, orchestration, SQLite behaviour, migrations,
+  repository CRUD, attachments, maintenance) and four integration tests (bundle
+  configuration, pasteboard reads, processing pipelines, storage lifecycle).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
-  `changeCount`. XCTest requires Xcode.
+  `changeCount`. Database and attachment tests use temporary directories and
+  never touch the real Application Support data. XCTest requires Xcode.
 - Run with `./scripts/test.sh` or ⌘U. XCTest ships with Xcode; it is not part of
   the standalone Command Line Tools, so tests cannot run without Xcode.
 - New behavior requires tests for deterministic logic. Manual integration testing
