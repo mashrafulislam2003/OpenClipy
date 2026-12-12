@@ -181,6 +181,9 @@ Details: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 - **QA results:** [`docs/QA_REPORT.md`](docs/QA_REPORT.md)
 - **Security audit:** [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)
 - **Release process:** [`docs/Release.md`](docs/Release.md)
+- **Maintenance strategy:** [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
+- **Landing page draft:** [`docs/index.html`](docs/index.html)
+- **Release status page:** [`docs/release-notes.html`](docs/release-notes.html)
 - **Decisions:** [`docs/decisions/`](docs/decisions/)
 
 The local QA harness, privacy harness and performance harness pass, but XCTest

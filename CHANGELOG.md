@@ -34,6 +34,8 @@ pre-release state, not published downloads.
   test and unsigned packaging.
 - Packaging script that builds an ad-hoc-signed Intel DMG with the Swift runtime
   embedded and verifies installation/launch locally.
+- Draft static landing and release-status pages under `docs/`, plus a maintenance
+  and community strategy covering triage, reviews, security, releases and roadmap.
 
 ### Changed
 
