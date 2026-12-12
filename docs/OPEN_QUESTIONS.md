@@ -1,0 +1,337 @@
+# Open Questions — Decisions Requiring Approval
+
+**Document status:** Draft v0.1
+**Phase:** 01 — Product Discovery & Requirements
+**Date:** 2026-12-12
+
+Every item here is **unresolved**. Recommendations are engineering suggestions,
+not decisions; only the product owner can close a question. Implementation must
+not silently pick an answer ([`../Agents.md`](../Agents.md) §12).
+
+Status values: **Open** · **Blocked** (waiting on external validation) ·
+**Closed** (record the decision and link to a `docs/decisions/` record).
+
+| ID | Question | Blocks | Status |
+|---|---|---|---|
+| Q-01 | License and contribution terms | Public "open source" positioning, contribution intake | Open |
+| Q-02 | Search scope and indexing strategy | Search UI, MVP scope | Open |
+| Q-03 | Popup behavior and layout | Popup implementation (phase 11) | Open |
+| Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | Open |
+| Q-05 | Content fidelity and payload size limits | Capture limits, attachment policy | Open |
+| Q-06 | Monitoring interval, exclusions and sensitive-type handling | Capture policy (phases 3, 26) | Open |
+| Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | Open |
+| Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
+| Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | Open |
+| Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | Open |
+| Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
+| Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
+| Q-13 | MVP scope, acceptance criteria and the 10.13 fallback | All implementation phases | Open |
+| Q-14 | Default shortcut and shortcut customization | Hotkey + settings (phase 10) | Open |
+| Q-15 | Numeric performance and quality targets | Performance claims, exit criteria | Open |
+| Q-16 | Localization and first-release accessibility scope | UI text, QA matrix | Open |
+| Q-17 | Universal Clipboard capture behavior | Capture policy, privacy | Open |
+| Q-18 | Support channels and community configuration | Support docs, repository settings | Open |
+
+---
+
+## Q-01 — License and contribution terms
+
+**Context:** `LICENSE` is a pending notice; default copyright applies. Without a
+license the project is not open source in a legal sense and contributions cannot be
+accepted under clear terms. Competitors use MIT (Maccy, Clipy).
+
+**Options:**
+- A. Permissive (MIT/Apache-2.0) — maximum reuse, familiar to contributors.
+- B. Copyleft (GPL/AGPL) — derived work must remain open.
+- C. Source-available/custom terms — restricts commercial reuse.
+- D. Remain unlicensed — cannot honestly be called open source.
+
+**Recommendation (non-binding):** A permissive license, with an explicit
+contributor policy. Requires owner approval and legal sanity check.
+
+**Impact if unresolved:** README/LICENSE caveats stay; no external contributions;
+no distribution.
+
+## Q-02 — Search scope and indexing strategy
+
+**Context:** `Architecture.md` §9 lists candidate capabilities (instant text,
+fuzzy, filters, OCR, code-aware) but none are approved. SQLite FTS availability
+varies by macOS version and must be validated on 10.13.
+
+**Options:**
+- A. Literal substring search over text/preview at MVP scale (simple, proven).
+- B. SQLite FTS with tokenizer validation across supported OS versions.
+- C. Fuzzy matching and ranked relevance.
+- D. Add OCR and code-aware filtering (high cost, availability-gated).
+
+**Recommendation (non-binding):** A for the MVP, B as the next step, and treat
+C/D as separate approved increments.
+
+**Impact if unresolved:** the MVP must ship without text search (explicit fallback
+in `MVP_SCOPE.md`); the manager's usability drops significantly.
+
+## Q-03 — Popup behavior and layout
+
+**Context:** `Design.md` §4.1/§11 leaves size, placement, preview pane and
+dismissal undecided; `Architecture.md` §4.2 leaves `NSPanel` vs `NSPopover` open.
+
+**Options:**
+- A. `NSPanel`, centered near the active screen, fixed width, preview toggle.
+- B. `NSPanel` anchored to the pointer.
+- C. `NSPopover` anchored to the menu-bar item.
+- Each with dismissal variants (Escape only, outside click, focus loss).
+
+**Recommendation (non-binding):** Prototype A and B on 10.13–current before
+deciding; default to outside-click + Escape dismissal.
+
+**Impact if unresolved:** phase 11 cannot start; keyboard-first promise is
+underspecified.
+
+## Q-04 — Restore-only vs automatic paste
+
+**Context:** Two distinct operations exist (restore to clipboard; paste into the
+previous app). Automatic paste requires Accessibility permission and can fail in
+secure input contexts. `Design.md` §6 warns against surprising behavior.
+
+**Options:**
+- A. Restore-only by default; paste available as an explicit action.
+- B. Auto-paste by default; restore available as a modifier.
+- C. User-selectable default behavior.
+
+**Recommendation (non-binding):** A for the MVP, with C later; never prompt for
+Accessibility until the user requests paste.
+
+**Impact if unresolved:** phase 12 cannot start; US-026/US-027 stay ambiguous.
+
+## Q-05 — Content fidelity and payload size limits
+
+**Context:** The product intends broad format support, but "support" must define
+what is stored, restored and rejected. No limits are approved.
+
+**Options:**
+- A. Text 1 MB, images 25 MB, files referenced only (example shape, not a proposal
+  of exact numbers).
+- B. Higher limits with attachment streaming and disk-space checks.
+- C. No hard limits; rely on retention cleanup.
+
+**Recommendation (non-binding):** explicit per-type limits with clear user feedback
+and a documented rejection path; exact values to be set with measurement.
+
+**Impact if unresolved:** capture can fill disk or silently drop content; US-001,
+US-003 and NFR-DATA-01 stay untestable.
+
+## Q-06 — Monitoring interval, exclusions and sensitive content
+
+**Context:** A polling interval was suggested (0.5–1.0 s) but is not a requirement.
+Competitors ignore `TransientType`/`ConcealedType`/`AutoGeneratedType` and specific
+password-manager types; app exclusions need a defined mechanism.
+
+**Options:**
+- A. 500 ms default, user-adjustable; ignore-list seeded with standard types.
+- B. Adaptive interval based on activity.
+- C. Event-driven where the OS permits, polling otherwise.
+
+**Recommendation (non-binding):** A for the MVP, benchmarked on old hardware;
+exclusions by bundle identifier; never claim complete secret detection.
+
+**Impact if unresolved:** privacy behavior is undefined; phase 3 and 26 blocked.
+
+## Q-07 — Retention precedence and pinned-item semantics
+
+**Context:** Defaults are 500 items / 7 days. Undecided: delete on either limit or
+both; whether pins bypass age cleanup; whether pins count toward the cap; whether
+limits are user-editable.
+
+**Options:**
+- A. Delete when **either** limit is exceeded; pins exempt from both age and count.
+- B. Delete when **both** limits are exceeded; pins exempt from age only.
+- C. Pins exempt from age, still counted toward the cap.
+- D. No pin exemptions; pins only affect ordering.
+
+**Recommendation (non-binding):** A or C, because users treat pins as "keep".
+Decide before writing cleanup code.
+
+**Impact if unresolved:** risk R-04; destructive cleanup cannot ship; US-011/US-016
+untestable.
+
+## Q-08 — Backup, export/import and encryption
+
+**Context:** Users may want to move or back up history; SQLite may contain
+sensitive text. No encryption is promised.
+
+**Options:**
+- A. No export in the first release; document the data directory.
+- B. Plain JSON/archive export with explicit warnings.
+- C. Encrypted export and/or encrypted database.
+
+**Recommendation (non-binding):** A initially, then B with clear warnings; do not
+claim encryption unless implemented and tested (C requires its own decision).
+
+**Impact if unresolved:** settings storage section stays informational; support
+load for "how do I move my history".
+
+## Q-09 — Organization scope and category taxonomy
+
+**Context:** Categories are system-managed; collections and tags are user-managed.
+The final taxonomy, custom-category support, and collection/tag UX are open.
+
+**Options:**
+- A. Fixed taxonomy (Text, Rich Text, Image, Link, File, Code, Color); no custom
+  categories; collections and tags both present.
+- B. Fixed taxonomy plus user-created categories.
+- C. Collections only (skip tags) to reduce complexity.
+
+**Recommendation (non-binding):** A; validate tag usage in usability testing before
+expanding to B.
+
+**Impact if unresolved:** phases 15–18 cannot start; MVP ships pins + type filter.
+
+## Q-10 — Launch at login, menu-bar behavior, appearance and settings structure
+
+**Context:** Menu-bar utility behavior is assumed but not finalized; settings
+groups and the light/dark/custom appearance model are proposed only
+(`Design.md` §9, §11).
+
+**Options:**
+- A. Menu-bar only, launch at login optional, six settings groups as proposed,
+  system appearance only.
+- B. Menu-bar plus Dock icon option; explicit light/dark override.
+- C. Minimal settings (history, shortcut, privacy) and system appearance for the MVP.
+
+**Recommendation (non-binding):** C for the MVP, then A.
+
+**Impact if unresolved:** settings shell and first-run experience undefined.
+
+## Q-11 — Distribution, signing/notarization and updates
+
+**Context:** No channel is chosen. Maccy warns about impersonation sites; Clipy
+documents signing/Accessibility implications. Unsigned builds trigger Gatekeeper
+and repeated permission prompts.
+
+**Options:**
+- A. Developer ID signing + notarization, direct download, manual updates.
+- B. Mac App Store (sandbox constraints).
+- C. Homebrew cask distribution alongside direct download.
+
+**Recommendation (non-binding):** A before any public binary; decide updates
+separately; App Store only after sandbox validation.
+
+**Impact if unresolved:** no public release; R-15/R-06 worsen.
+
+## Q-12 — Project naming and trademark clearance
+
+**Context:** "OpenClipy" resembles an existing product name (Clipy) and the
+ClipMenu lineage. Naming validation was already flagged as open in `Agents.md` §12.
+
+**Options:**
+- A. Keep "OpenClipy" after a trademark search.
+- B. Rename before publishing binaries and marketing.
+- C. Keep the repository name but use a distinct product name.
+
+**Recommendation (non-binding):** perform the search now, before branding assets
+and domains are bought.
+
+**Impact if unresolved:** renamed artifacts, broken links and wasted branding work.
+
+## Q-13 — MVP scope, acceptance criteria and the 10.13 fallback
+
+**Context:** [`MVP_SCOPE.md`](MVP_SCOPE.md) proposes the first release. Q-13 also
+covers what happens if the 10.13 toolchain proves impossible (R-01).
+
+**Options:**
+- A. Approve the proposed MVP as written.
+- B. Approve a smaller MVP (text/URL only, popup only).
+- C. Approve a larger MVP (add collections/tags/format breadth).
+- D. If 10.13 is unachievable: raise the minimum to the oldest buildable version
+  and update the positioning, or pause until a toolchain is available.
+
+**Recommendation (non-binding):** A now; resolve D only after phase 1 evidence.
+
+**Impact if unresolved:** no implementation phase can start responsibly.
+
+## Q-14 — Default shortcut and shortcut customization
+
+**Context:** ⌘⇧V is only a candidate and conflicts are common (Clipy uses ⇧⌘V for
+its main menu; system shortcuts vary).
+
+**Options:**
+- A. ⌘⇧V default, configurable.
+- B. ⌥⌘V default, configurable.
+- C. No default; prompt on first launch.
+
+**Recommendation (non-binding):** A with a first-run conflict check and a clear
+fallback to the menu bar.
+
+**Impact if unresolved:** phase 10 blocked; US-024/US-034 blocked.
+
+## Q-15 — Numeric performance and quality targets
+
+**Context:** PRD §8 defines metrics without targets. Without numbers, exit criteria
+and marketing claims are subjective.
+
+**Options:**
+- A. Set budgets after phase 3 measurements (recommended ordering).
+- B. Adopt competitor-derived numbers now (no verified baseline).
+- C. Keep targets qualitative.
+
+**Recommendation (non-binding):** A — measure first, then approve budgets.
+
+**Impact if unresolved:** MVP exit criterion 5 is unverifiable; performance claims
+are unsubstantiated.
+
+## Q-16 — Localization and accessibility scope
+
+**Context:** Accessibility is a confirmed requirement; localization is not defined.
+VoiceOver coverage and language support affect UI structure and testing.
+
+**Options:**
+- A. English UI, full keyboard + VoiceOver labels for core flows.
+- B. English + one or two languages at launch.
+- C. String catalog prepared for localization but untranslated.
+
+**Recommendation (non-binding):** A with C's structure in place.
+
+**Impact if unresolved:** UI copy and QA scope unclear; accessibility regressions
+likely (R-18).
+
+## Q-17 — Universal Clipboard capture
+
+**Context:** Copies from other Apple devices may arrive via Universal Clipboard.
+Raycast saves them only after paste by default and offers explicit handling; Maccy
+documents an ignore type.
+
+**Options:**
+- A. Capture immediately like local copies.
+- B. Save only after the item is used (Raycast-like).
+- C. Ignore by default, with an opt-in.
+
+**Recommendation (non-binding):** C or B; do not surprise users with cross-device
+history.
+
+**Impact if unresolved:** privacy expectations and capture policy unclear.
+
+## Q-18 — Support channels and community configuration
+
+**Context:** SUPPORT.md states Discussions is not enabled; issue templates exist.
+Maintainer capacity is limited (R-11).
+
+**Options:**
+- A. Issues only.
+- B. Enable Discussions for questions, issues for defects.
+- C. Issues + a lightweight FAQ page.
+
+**Recommendation (non-binding):** A until there is review capacity; add B later.
+
+**Impact if unresolved:** support documentation promises nothing, which is
+acceptable short-term but should be revisited before public release.
+
+---
+
+## Closing a question
+
+1. Record the decision and rationale in `docs/decisions/NNNN-*.md`
+   ([`Architecture.md`](Architecture.md) §18).
+2. Update the affected documents (`PRD`, `MVP_SCOPE`, `USER_STORIES`, `Roadmap`).
+3. Change the status here to **Closed** with a link to the record.
+4. Do not close a question retroactively to match code that already assumed an
+   answer.
