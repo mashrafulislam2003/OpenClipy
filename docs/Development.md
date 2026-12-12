@@ -66,7 +66,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 |---|---|
 | `OpenClipy.xcodeproj` | Project, shared scheme `OpenClipy` |
 | `OpenClipy/App/` | Entry point, app delegate, coordinator, menu bar |
-| `OpenClipy/UI/Manager/` | Manager window controller (placeholder content) |
+| `OpenClipy/UI/Manager/` | Manager window, categories, selection, grid items, thumbnail cache |
 | `OpenClipy/Support/` | `AppInfo` (bundle metadata) |
 | `OpenClipy/Resources/` | `Info.plist` |
 | `OpenClipy/Clipboard/` | Content types and models, pasteboard reader, change-count monitor, fingerprint, type detection, format processors, thumbnails, processing service |
@@ -161,14 +161,14 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: twenty-seven unit-test files (models, retention rules,
+- Current coverage: twenty-nine unit-test files (models, retention rules,
   storage location, event bus, preferences, configuration, logging, errors,
   fingerprints, type detection, duplicate detection, monitor behaviour, format
   processing, thumbnails, URL/file/color parsing, orchestration, SQLite behaviour,
   migrations, repository CRUD, attachments, maintenance, history service, popup
-  layout and formatting) and seven integration tests (bundle configuration,
-  pasteboard reads and writes, processing pipelines, storage lifecycle, automatic
-  capture, popup controller behaviour).
+  layout and formatting, manager categories and selection) and eight integration
+  tests (bundle configuration, pasteboard reads and writes, processing pipelines,
+  storage lifecycle, automatic capture, popup controller, manager controller).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

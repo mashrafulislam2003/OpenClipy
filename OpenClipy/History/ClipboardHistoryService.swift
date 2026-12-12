@@ -97,6 +97,10 @@ final class ClipboardHistoryService: HistoryServicing {
         try store.fetchRecent(limit: limit)
     }
 
+    func allItems() throws -> [ClipboardItem] {
+        try store.fetchAll()
+    }
+
     func setPinned(_ isPinned: Bool, for id: UUID) throws {
         guard let existing = try store.fetch(id: id) else {
             throw AppError.storageFailure(operation: "entry_not_found")
@@ -121,6 +125,16 @@ final class ClipboardHistoryService: HistoryServicing {
 
     func remove(id: UUID) throws {
         try store.delete(id: id)
+        try removeOrphanedAttachments()
+        events?.publish(.historyChanged)
+    }
+
+    func remove(ids: [UUID]) throws {
+        guard !ids.isEmpty else {
+            return
+        }
+
+        try store.delete(ids: ids)
         try removeOrphanedAttachments()
         events?.publish(.historyChanged)
     }

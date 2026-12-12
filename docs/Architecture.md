@@ -1075,3 +1075,94 @@ and display the error description.
   hid it successfully.
 - The app launches and the menu bar exposes the popup command.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 26. Phase 10 implementation record — full manager window
+
+Replaces the placeholder manager with a three-pane AppKit window offering list
+and grid views, category navigation, previews and bulk actions. Search remains
+unimplemented by rule.
+
+### 26.1 Components
+
+| File | Role |
+|---|---|
+| `UI/Manager/ManagerWindowController.swift` | Window, sidebar, list, grid, detail pane, states, actions, loading |
+| `UI/Manager/ManagerCategory.swift` | Category enum, matching rules, filtering and counts |
+| `UI/Manager/ManagerSelection.swift` | Selection model: copy/modify eligibility, pin state, summary |
+| `UI/Manager/ManagerHistoryProviding.swift` | Manager-facing history contract |
+| `UI/Manager/ManagerThumbnailCache.swift` | Bounded (120) async thumbnail cache using ImageIO |
+| `UI/Manager/ManagerGridItem.swift` | Collection-view card with badge, title, subtitle and thumbnail |
+
+### 26.2 Layout
+
+- Fixed 180 pt sidebar, flexible center, fixed 300 pt detail pane, 1 pt
+  separators. The center adapts to window resizing; minimum window 860×480.
+- Sidebar lists All Items, Pinned and the seven content types with live counts.
+- Header: List/Grid segmented control, item count, Copy, Pin/Unpin, Delete,
+  Clear….
+- List and grid share the same filtered data and selection; switching modes
+  preserves selected identifiers.
+
+### 26.3 Categories
+
+Navigation is by approved content type plus pin state. Custom categories,
+collections and tags are **not** exposed: the taxonomy is undecided (Q-09) and
+only the schema exists. Items appear in their type category and in Pinned when
+pinned.
+
+### 26.4 Views
+
+- **List:** single-column table, row height 46, badge + truncated title +
+  subtitle + pin dot, multiple selection.
+- **Grid:** `NSCollectionViewFlowLayout`, 170×100 cards with badge, two-line
+  title, subtitle and a 160 px thumbnail for image entries. Thumbnails load
+  asynchronously from the attachment store through a 120-entry cache; stale
+  callbacks are ignored by comparing the represented item identifier.
+- **Detail:** text preview (or type placeholder), metadata line
+  (pin · type · relative time · source) and a 160 pt image preview. Multi-select
+  shows “N items selected”; no selection shows a hint.
+
+### 26.5 Actions
+
+| Action | Behavior |
+|---|---|
+| Copy | Enabled only for a single selection; writes through the shared pasteboard writer |
+| Pin / Unpin | Applies to the whole selection; target state is the inverse of “all pinned” |
+| Delete | Confirms, then bulk-deletes entries and sweeps orphaned attachments |
+| Clear… | Confirms, then deletes every entry and attachment, including pinned items |
+
+Destructive actions require confirmation through a sheet; tests exercise the
+non-confirming path. Transient outcomes (“Copied to clipboard”, “Deleted 2
+items”, “History cleared”) appear in the status area for two seconds.
+
+### 26.6 States and refresh
+
+- Loading, empty (per category), error and transient status states share one
+  centered status label with a spinner.
+- Data loads off the main thread with a generation guard; the list refreshes on
+  `historyChanged` while the window is visible.
+- Actions reload synchronously so the UI reflects storage immediately.
+
+### 26.7 Reuse and consistency
+
+The manager shares `PopupFormatting` (badges, titles, subtitles, relative time),
+`ThumbnailGenerator`, `GeneralPasteboardWriter`, `ClipboardHistoryService` and
+the `EventBus` with the popup, so wording and behavior stay aligned.
+
+### 26.8 Explicitly not implemented
+
+- Search (explicitly excluded from this phase; Q-02).
+- Custom categories, collection membership and tag editing (Q-09).
+- Drag and drop, bulk copy of multiple items, import/export (Q-08).
+- Dedicated keyboard shortcuts beyond standard table/collection navigation.
+- Accessibility audit and macOS 10.13 interaction testing.
+
+### 26.9 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 22 manager checks: loading, category filtering,
+  selection summaries, copy, multi-select restrictions, pin toggling, bulk
+  delete, clear, view-mode switching, empty/error states and a real window that
+  shows, reloads and closes.
+- The app launches with the manager wired to the menu bar.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

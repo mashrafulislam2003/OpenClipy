@@ -10,12 +10,17 @@ final class ApplicationCoordinator {
 
     init(
         environment: ApplicationEnvironment,
-        menuBarController: MenuBarController = MenuBarController(),
-        managerWindowController: ManagerWindowController = ManagerWindowController()
+        menuBarController: MenuBarController = MenuBarController()
     ) {
         self.environment = environment
         self.menuBarController = menuBarController
-        self.managerWindowController = managerWindowController
+        self.managerWindowController = ManagerWindowController(
+            history: environment.history,
+            writer: environment.clipboardWriter,
+            attachments: environment.storage.attachments,
+            logger: environment.logger,
+            events: environment.events
+        )
         self.popupController = QuickPopupController(
             history: environment.history,
             writer: environment.clipboardWriter,

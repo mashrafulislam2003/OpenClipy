@@ -26,7 +26,7 @@ be approved by the product owner first — they are listed in
 | 10 | Global hotkey manager | Primary experience | Planned — not started (popup currently opens from the menu bar) |
 | 11 | Quick Popup shell | Primary experience | In progress — panel, list, previews, keyboard navigation and restore implemented; shortcut and final placement pending |
 | 12 | Restore-to-clipboard behavior | Primary experience | In progress — restore implemented for popup; own-write suppression and paste behavior pending |
-| 13 | Full Manager window shell | Primary experience | Planned — not started |
+| 13 | Full Manager window shell | Primary experience | In progress — window, list/grid, previews, categories and bulk actions implemented; search and organization panes pending |
 | 14 | Keyboard navigation and accessibility baseline | Primary experience | Planned — not started |
 | 15 | Automatic category classifier | Organization | Planned — not started |
 | 16 | Pinned items | Organization | Planned — not started |

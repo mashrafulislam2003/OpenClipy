@@ -7,7 +7,9 @@
 > opened from the menu bar. There is no global shortcut yet (Phase 10) and no
 > search field (Q-02). Placement, size and dismissal are provisional pending Q-03.
 > Selecting an item restores it to the clipboard only; automatic paste is not
-> implemented (Q-04). The Full Manager remains a placeholder.
+> implemented (Q-04). The Full Manager now exists with list and grid modes,
+> content-type navigation, previews and bulk pin/delete/copy actions; search,
+> collections and tags are not implemented (Q-02, Q-09).
 
 ## 1. Product experience
 

@@ -97,6 +97,14 @@
 		A20000000000000000000077 /* PopupFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000077 /* PopupFormattingTests.swift */; };
 		A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000078 /* PasteboardWriterTests.swift */; };
 		A20000000000000000000079 /* QuickPopupControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000079 /* QuickPopupControllerTests.swift */; };
+		A20000000000000000000080 /* ManagerCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000080 /* ManagerCategory.swift */; };
+		A20000000000000000000081 /* ManagerSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000081 /* ManagerSelection.swift */; };
+		A20000000000000000000082 /* ManagerHistoryProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000082 /* ManagerHistoryProviding.swift */; };
+		A20000000000000000000083 /* ManagerThumbnailCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000083 /* ManagerThumbnailCache.swift */; };
+		A20000000000000000000084 /* ManagerGridItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000084 /* ManagerGridItem.swift */; };
+		A20000000000000000000085 /* ManagerCategoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000085 /* ManagerCategoryTests.swift */; };
+		A20000000000000000000086 /* ManagerSelectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000086 /* ManagerSelectionTests.swift */; };
+		A20000000000000000000087 /* ManagerWindowControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000087 /* ManagerWindowControllerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -210,6 +218,14 @@
 		A10000000000000000000077 /* PopupFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupFormattingTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000078 /* PasteboardWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardWriterTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000079 /* QuickPopupControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPopupControllerTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000080 /* ManagerCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerCategory.swift; sourceTree = "<group>"; };
+		A10000000000000000000081 /* ManagerSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerSelection.swift; sourceTree = "<group>"; };
+		A10000000000000000000082 /* ManagerHistoryProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerHistoryProviding.swift; sourceTree = "<group>"; };
+		A10000000000000000000083 /* ManagerThumbnailCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerThumbnailCache.swift; sourceTree = "<group>"; };
+		A10000000000000000000084 /* ManagerGridItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerGridItem.swift; sourceTree = "<group>"; };
+		A10000000000000000000085 /* ManagerCategoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerCategoryTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000086 /* ManagerSelectionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerSelectionTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000087 /* ManagerWindowControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerWindowControllerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -312,6 +328,11 @@
 		A00000000000000000000008 /* Manager */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000080 /* ManagerCategory.swift */,
+				A10000000000000000000081 /* ManagerSelection.swift */,
+				A10000000000000000000082 /* ManagerHistoryProviding.swift */,
+				A10000000000000000000083 /* ManagerThumbnailCache.swift */,
+				A10000000000000000000084 /* ManagerGridItem.swift */,
 				B00000000000000000000005 /* ManagerWindowController.swift */,
 			);
 			path = Manager;
@@ -453,6 +474,8 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000085 /* ManagerCategoryTests.swift */,
+				A10000000000000000000086 /* ManagerSelectionTests.swift */,
 				A10000000000000000000076 /* PopupLayoutTests.swift */,
 				A10000000000000000000077 /* PopupFormattingTests.swift */,
 				A10000000000000000000067 /* RetentionManagerTests.swift */,
@@ -488,6 +511,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000087 /* ManagerWindowControllerTests.swift */,
 				A10000000000000000000078 /* PasteboardWriterTests.swift */,
 				A10000000000000000000079 /* QuickPopupControllerTests.swift */,
 				A10000000000000000000069 /* HistoryCaptureIntegrationTests.swift */,
@@ -600,6 +624,11 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000080 /* ManagerCategory.swift in Sources */,
+				A20000000000000000000081 /* ManagerSelection.swift in Sources */,
+				A20000000000000000000082 /* ManagerHistoryProviding.swift in Sources */,
+				A20000000000000000000083 /* ManagerThumbnailCache.swift in Sources */,
+				A20000000000000000000084 /* ManagerGridItem.swift in Sources */,
 				A20000000000000000000070 /* PasteboardWriter.swift in Sources */,
 				A20000000000000000000071 /* QuickPopupPanel.swift in Sources */,
 				A20000000000000000000072 /* PopupLayout.swift in Sources */,
@@ -659,6 +688,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000085 /* ManagerCategoryTests.swift in Sources */,
+				A20000000000000000000086 /* ManagerSelectionTests.swift in Sources */,
 				A20000000000000000000076 /* PopupLayoutTests.swift in Sources */,
 				A20000000000000000000077 /* PopupFormattingTests.swift in Sources */,
 				A20000000000000000000067 /* RetentionManagerTests.swift in Sources */,
@@ -694,6 +725,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000087 /* ManagerWindowControllerTests.swift in Sources */,
 				A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */,
 				A20000000000000000000079 /* QuickPopupControllerTests.swift in Sources */,
 				A20000000000000000000069 /* HistoryCaptureIntegrationTests.swift in Sources */,
