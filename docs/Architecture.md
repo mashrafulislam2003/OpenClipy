@@ -1302,3 +1302,72 @@ correction and category-aware search. Decision:
   history assignment, uncategorized content, search by category, manual
   correction, invalid keys, re-copy persistence and manager category filtering.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 29. Phase 13 implementation record — pins, collections and tags
+
+Completes manual organization: collections and tags with membership, filtering,
+search integration and manager UI. Pins were already implemented and keep the
+retention behaviour from decision 0001. Decision:
+[`decisions/0004-organization-model.md`](decisions/0004-organization-model.md).
+
+### 29.1 Components
+
+| File | Role |
+|---|---|
+| `Organization/OrganizationModels.swift` | `ClipboardCollection`, `ClipboardTag` |
+| `Organization/OrganizationStore.swift` | Synchronous storage contract |
+| `Organization/ClipboardOrganizationService.swift` | Validation, duplicate checks, normalization, events |
+| `Storage/SQLiteHistoryRepository.swift` | Collection/tag CRUD, membership joins, item organization mapping |
+| `Clipboard/ClipboardItem.swift` | `collectionIDs` and `tagIDs` loaded with each entry |
+| `UI/Manager/ManagerOrganizationProviding.swift` | Manager-facing organization contract |
+| `UI/Manager/ManagerWindowController.swift` | Sidebar sections, filters, Organize menu, item context submenus, rename/delete prompts |
+| `UI/Manager/ManagerCategory.swift` | Sidebar row model including collection and tag rows |
+| `UI/Popup/PopupFormatting.swift` | Subtitle shows collection/tag counts |
+
+### 29.2 Semantics
+
+- Collections: unique names (case-insensitive), ≤60 characters, many-to-many.
+  Deleting a collection removes memberships only; items survive.
+- Tags: unique normalized names (case/diacritic folded), display casing kept,
+  many-to-many. Deleting a tag removes links only.
+- Assignment is manual toggling for the current selection; no automatic
+  collection/tag assignment.
+- Item fetches attach sorted collection and tag identifiers via join queries.
+- Organization mutations publish `historyChanged` so both surfaces refresh.
+
+### 29.3 UI
+
+- Manager sidebar gains Collections and Tags sections after the system
+  categories; each row shows a count and filters the list.
+- Header Organize menu creates collections and tags; sidebar context menu renames
+  and deletes them with prompts and confirmations.
+- Item context menu gains Add to Collection and Tags submenus with checkmarks and
+  bulk application.
+- Pinned items keep the pin dot; collection/tag counts appear in subtitles in both
+  the manager and the popup.
+- The window default grew to 1200×700 (minimum 1100×520) to fit the controls.
+
+### 29.4 Search integration
+
+- Manager filters by collection/tag in memory using the identifiers on items.
+- The search service and repository already accept `collectionIDs` and
+  `tagNames`; both are covered by tests. There is still no tag/collection picker
+  inside the search field UI; the sidebar provides filtering.
+
+### 29.5 Explicitly not implemented
+
+- Nested collections, manual ordering UI, collection sharing.
+- Tag colors (column reserved, always null), tag management outside the manager.
+- Automatic collection or tag assignment.
+- Organization controls in the popup (counts only).
+- Cross-device sync, import/export (Q-08).
+
+### 29.6 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 22 organization checks: validation, duplicates,
+  normalization, membership, item mapping, search by collection/tag, popup
+  counts, manager loading, filtering, bulk assignment, creation, rename, delete
+  and item preservation.
+- The app launches with the organization service wired.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

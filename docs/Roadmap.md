@@ -29,9 +29,9 @@ be approved by the product owner first — they are listed in
 | 13 | Full Manager window shell | Primary experience | In progress — window, list/grid, previews, categories and bulk actions implemented; search and organization panes pending |
 | 14 | Keyboard navigation and accessibility baseline | Primary experience | Planned — not started |
 | 15 | Automatic category classifier | Organization | In progress — deterministic classifier, manual correction and search integration implemented; custom categories pending |
-| 16 | Pinned items | Organization | Planned — not started |
-| 17 | Collections | Organization | Planned — not started |
-| 18 | Tags | Organization | Planned — not started |
+| 16 | Pinned items | Organization | Complete — pin state, retention exemption, UI indicators and actions implemented |
+| 17 | Collections | Organization | In progress — CRUD, membership, filtering and manager UI implemented; manual QA pending |
+| 18 | Tags | Organization | In progress — CRUD, normalisation, membership, filtering and manager UI implemented; manual QA pending |
 | 19 | Settings window scaffolding | Organization | Planned — not started |
 | 20 | RTF and HTML representations | Format breadth | In progress — processing implemented; storage and restore pending |
 | 21 | File and folder references | Format breadth | In progress — processing implemented; storage and restore pending |

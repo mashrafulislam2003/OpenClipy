@@ -21,7 +21,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-06 | Monitoring interval, exclusions and sensitive-type handling | Capture policy (phases 3, 26) | Open |
 | Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | **Closed** — pins exempt from age and count |
 | Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
-| Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | **Partially resolved** — system taxonomy approved (0003); custom categories, collections and tags open |
+| Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | **Mostly resolved** — system taxonomy (0003) and collections/tags (0004) approved; custom categories open |
 | Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | Open |
 | Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
 | Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
@@ -185,9 +185,13 @@ load for "how do I move my history".
 
 **Partial decision (approved by the Phase 12 task, 2026-12-12):** fixed system
 categories Text, Rich Text, HTML, Image, Link, File, Color, Code, Email and
-Phone, with automatic assignment and manual correction. Record:
-[`decisions/0003-category-taxonomy.md`](decisions/0003-category-taxonomy.md).
-Custom categories, collections and tags remain open.
+Phone, with automatic assignment and manual correction (decision 0003).
+Collections and tags were approved by the Phase 13 task (decision 0004):
+many-to-many membership, manual assignment, normalised unique tags, deletion
+keeps items. Records:
+[`decisions/0003-category-taxonomy.md`](decisions/0003-category-taxonomy.md),
+[`decisions/0004-organization-model.md`](decisions/0004-organization-model.md).
+Only custom categories remain open.
 
 **Context:** Categories are system-managed; collections and tags are user-managed.
 The final taxonomy, custom-category support, and collection/tag UX are open.
@@ -201,8 +205,8 @@ The final taxonomy, custom-category support, and collection/tag UX are open.
 **Recommendation (non-binding):** A; validate tag usage in usability testing before
 expanding to B.
 
-**Outcome:** automatic categorization is implemented; collection and tag UI is
-still blocked on the remaining part of this decision.
+**Outcome:** automatic categorization, collections and tags are implemented;
+only custom categories remain open.
 
 ## Q-10 — Launch at login, menu-bar behavior, appearance and settings structure
 

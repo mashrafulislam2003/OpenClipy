@@ -31,6 +31,14 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var applicationFilter: String?
     private var availableApplications: [(identifier: String, title: String)] = []
     private var searchWorkItem: DispatchWorkItem?
+    private let organization: ManagerOrganizationProviding?
+    private var collections: [ClipboardCollection] = []
+    private var tags: [ClipboardTag] = []
+    private var collectionFilter: UUID?
+    private var tagFilter: UUID?
+    private var sidebarRows: [ManagerSidebarRow] = ManagerCategory.allCases.map { .category($0) }
+    private var sidebarContextMenu: NSMenu?
+    private var contextSidebarRow: ManagerSidebarRow?
 
     private var sidebarTable: NSTableView?
     private var itemTable: NSTableView?
@@ -58,9 +66,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         logger: Logging,
         events: EventSubscribing? = nil,
         now: @escaping () -> Date = Date.init,
-        loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.manager.load", qos: .userInitiated)
+        loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.manager.load", qos: .userInitiated),
+        organization: ManagerOrganizationProviding? = nil
     ) {
         self.history = history
+        self.organization = organization
         self.writer = writer
         self.logger = logger
         self.events = events
@@ -69,13 +79,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.thumbnailCache = ManagerThumbnailCache(attachments: attachments)
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 1_000, height: 620),
+            contentRect: NSRect(x: 0, y: 0, width: 1_200, height: 700),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered,
             defer: false
         )
         window.title = "OpenClipy"
-        window.minSize = NSSize(width: 860, height: 480)
+        window.minSize = NSSize(width: 1_100, height: 520)
         window.setFrameAutosaveName("OpenClipyManagerWindow")
         window.center()
         window.isReleasedWhenClosed = false
@@ -160,6 +170,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         setLoading(false)
         updateApplicationOptions()
+        refreshOrganization()
         applyFilterPreservingSelection()
         updateSidebarCounts()
         updateState()
@@ -167,7 +178,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func applyFilterPreservingSelection() {
         let previous = Set(selectedIDs)
-        let base = ManagerFilter.items(allItems, in: category)
+        var base = ManagerFilter.items(allItems, in: category)
+        if let collectionFilter = collectionFilter {
+            base = base.filter { $0.collectionIDs.contains(collectionFilter) }
+        }
+        if let tagFilter = tagFilter {
+            base = base.filter { $0.tagIDs.contains(tagFilter) }
+        }
         let query = SearchQuery(
             text: searchField?.stringValue ?? "",
             filters: SearchFilters(
@@ -324,6 +341,104 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: workItem)
     }
 
+    @discardableResult
+    func createCollection(named name: String) throws -> ClipboardCollection {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "collections")
+        }
+        let collection = try organization.createCollection(named: name)
+        reloadSynchronously()
+        return collection
+    }
+
+    func renameCollection(_ id: UUID, to name: String) throws {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "collections")
+        }
+        try organization.renameCollection(id, to: name)
+        reloadSynchronously()
+    }
+
+    func deleteCollection(_ id: UUID) throws {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "collections")
+        }
+        try organization.deleteCollection(id)
+        reloadSynchronously()
+    }
+
+    @discardableResult
+    func createTag(named name: String) throws -> ClipboardTag {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "tags")
+        }
+        let tag = try organization.createTag(named: name)
+        reloadSynchronously()
+        return tag
+    }
+
+    func renameTag(_ id: UUID, to name: String) throws {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "tags")
+        }
+        try organization.renameTag(id, to: name)
+        reloadSynchronously()
+    }
+
+    func deleteTag(_ id: UUID) throws {
+        guard let organization = organization else {
+            throw AppError.featureUnavailable(feature: "tags")
+        }
+        try organization.deleteTag(id)
+        reloadSynchronously()
+    }
+
+    func toggleCollection(_ id: UUID) {
+        let selection = makeSelection()
+        guard let organization = organization, selection.canModify else {
+            return
+        }
+
+        let ids = selection.items.map { $0.id }
+        let allContain = selection.items.allSatisfy { $0.collectionIDs.contains(id) }
+
+        do {
+            if allContain {
+                try organization.removeItems(ids, fromCollection: id)
+            } else {
+                try organization.addItems(ids, toCollection: id)
+            }
+            reloadSynchronously()
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.storageFailure(operation: "update_collection"))
+        }
+    }
+
+    func toggleTag(_ id: UUID) {
+        let selection = makeSelection()
+        guard let organization = organization, selection.canModify else {
+            return
+        }
+
+        let ids = selection.items.map { $0.id }
+        let allContain = selection.items.allSatisfy { $0.tagIDs.contains(id) }
+
+        do {
+            if allContain {
+                try organization.unassignTag(id, fromItems: ids)
+            } else {
+                try organization.assignTag(id, toItems: ids)
+            }
+            reloadSynchronously()
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.storageFailure(operation: "update_tag"))
+        }
+    }
+
     func setCategoryForSelection(_ categoryKey: String?) {
         let ids = makeSelection().items.map { $0.id }
         guard !ids.isEmpty else {
@@ -343,17 +458,61 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     func selectCategory(_ category: ManagerCategory) {
-        guard self.category != category else {
-            return
-        }
         self.category = category
+        collectionFilter = nil
+        tagFilter = nil
         selectedIDs = []
-        sidebarTable?.selectRowIndexes(
-            IndexSet(integer: ManagerCategory.allCases.firstIndex(of: category) ?? 0),
-            byExtendingSelection: false
-        )
+        selectSidebarRow(.category(category))
         applyFilterPreservingSelection()
         updateState()
+    }
+
+    func selectCollection(_ collectionID: UUID?) {
+        collectionFilter = collectionID
+        tagFilter = nil
+        category = .all
+        selectedIDs = []
+
+        if let collectionID = collectionID,
+           let collection = collections.first(where: { $0.id == collectionID }) {
+            selectSidebarRow(.collection(collection))
+        } else {
+            selectSidebarRow(.category(.all))
+        }
+
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    func selectTag(_ tagID: UUID?) {
+        tagFilter = tagID
+        collectionFilter = nil
+        category = .all
+        selectedIDs = []
+
+        if let tagID = tagID, let tag = tags.first(where: { $0.id == tagID }) {
+            selectSidebarRow(.tag(tag))
+        } else {
+            selectSidebarRow(.category(.all))
+        }
+
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    var availableCollections: [ClipboardCollection] {
+        collections
+    }
+
+    var availableTags: [ClipboardTag] {
+        tags
+    }
+
+    private func selectSidebarRow(_ row: ManagerSidebarRow) {
+        guard let index = sidebarRows.firstIndex(of: row) else {
+            return
+        }
+        sidebarTable?.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
     }
 
     func setViewMode(_ mode: ManagerViewMode) {
@@ -571,8 +730,56 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func updateSidebarCounts() {
         sidebarTable?.reloadData()
-        let selectedIndex = ManagerCategory.allCases.firstIndex(of: category) ?? 0
-        sidebarTable?.selectRowIndexes(IndexSet(integer: selectedIndex), byExtendingSelection: false)
+        selectSidebarRow(currentSidebarRow())
+    }
+
+    private func currentSidebarRow() -> ManagerSidebarRow {
+        if let collectionFilter = collectionFilter,
+           let collection = collections.first(where: { $0.id == collectionFilter }) {
+            return .collection(collection)
+        }
+        if let tagFilter = tagFilter,
+           let tag = tags.first(where: { $0.id == tagFilter }) {
+            return .tag(tag)
+        }
+        return .category(category)
+    }
+
+    private func refreshOrganization() {
+        guard let organization = organization else {
+            collections = []
+            tags = []
+            rebuildSidebarRows()
+            return
+        }
+
+        do {
+            collections = try organization.collections()
+            tags = try organization.tags()
+        } catch let error as AppError {
+            collections = []
+            tags = []
+            showErrorStatus(error)
+        } catch {
+            collections = []
+            tags = []
+            showErrorStatus(.storageFailure(operation: "load_organization"))
+        }
+
+        rebuildSidebarRows()
+    }
+
+    private func rebuildSidebarRows() {
+        var rows: [ManagerSidebarRow] = ManagerCategory.allCases.map { .category($0) }
+        if !collections.isEmpty {
+            rows.append(.header("Collections"))
+            rows.append(contentsOf: collections.map { .collection($0) })
+        }
+        if !tags.isEmpty {
+            rows.append(.header("Tags"))
+            rows.append(contentsOf: tags.map { .tag($0) })
+        }
+        sidebarRows = rows
     }
 
     private func updateState() {
@@ -595,6 +802,12 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         let hasSearch = !(searchField?.stringValue.trimmingCharacters(in: .whitespaces) ?? "").isEmpty
         if hasSearch || dateFilter != nil || applicationFilter != nil {
             return "No items match your search or filters."
+        }
+        if collectionFilter != nil {
+            return "No items in this collection."
+        }
+        if tagFilter != nil {
+            return "No items with this tag."
         }
         return category == .all
             ? "No clipboard history yet.\nCopy something and it will appear here."
@@ -673,7 +886,17 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     // MARK: - Table data source
 
     func numberOfRows(in tableView: NSTableView) -> Int {
-        tableView === sidebarTable ? ManagerCategory.allCases.count : filteredItems.count
+        tableView === sidebarTable ? sidebarRows.count : filteredItems.count
+    }
+
+    func tableView(_ tableView: NSTableView, shouldSelectRow row: Int) -> Bool {
+        guard tableView === sidebarTable, row >= 0, row < sidebarRows.count else {
+            return true
+        }
+        if case .header = sidebarRows[row] {
+            return false
+        }
+        return true
     }
 
     func tableView(
@@ -682,12 +905,35 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         row: Int
     ) -> NSView? {
         if tableView === sidebarTable {
+            guard row < sidebarRows.count else {
+                return nil
+            }
+
             let identifier = NSUserInterfaceItemIdentifier("SidebarCell")
             let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? ManagerSidebarCell
                 ?? ManagerSidebarCell(identifier: identifier)
-            let category = ManagerCategory.allCases[row]
-            let count = ManagerFilter.counts(allItems)[category] ?? 0
-            cell.configure(title: category.title, count: count)
+
+            switch sidebarRows[row] {
+            case .category(let category):
+                let count = ManagerFilter.counts(allItems)[category] ?? 0
+                cell.configure(title: category.title, count: count)
+            case .header(let title):
+                cell.configure(title: title, count: nil, isHeader: true)
+            case .collection(let collection):
+                let count = allItems.reduce(into: 0) { result, item in
+                    if item.collectionIDs.contains(collection.id) {
+                        result += 1
+                    }
+                }
+                cell.configure(title: collection.name, count: count)
+            case .tag(let tag):
+                let count = allItems.reduce(into: 0) { result, item in
+                    if item.tagIDs.contains(tag.id) {
+                        result += 1
+                    }
+                }
+                cell.configure(title: tag.name, count: count)
+            }
             return cell
         }
 
@@ -709,14 +955,30 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         if table === sidebarTable {
             let index = table.selectedRow
-            guard index >= 0, index < ManagerCategory.allCases.count else {
+            guard index >= 0, index < sidebarRows.count else {
                 return
             }
-            let newCategory = ManagerCategory.allCases[index]
-            guard newCategory != category else {
+
+            switch sidebarRows[index] {
+            case .header:
                 return
+            case .category(let newCategory):
+                guard newCategory != category || collectionFilter != nil || tagFilter != nil else {
+                    return
+                }
+                category = newCategory
+                collectionFilter = nil
+                tagFilter = nil
+            case .collection(let collection):
+                category = .all
+                collectionFilter = collection.id
+                tagFilter = nil
+            case .tag(let tag):
+                category = .all
+                tagFilter = tag.id
+                collectionFilter = nil
             }
-            category = newCategory
+
             selectedIDs = []
             applyFilterPreservingSelection()
             updateState()
@@ -852,6 +1114,10 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         table.dataSource = self
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("sidebar")))
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        let sidebarMenu = NSMenu()
+        sidebarMenu.delegate = self
+        table.menu = sidebarMenu
+        sidebarContextMenu = sidebarMenu
 
         let scrollView = NSScrollView()
         scrollView.documentView = table
@@ -922,8 +1188,27 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         let deleteButton = makeActionButton(title: "Delete", action: #selector(deleteTapped))
         let clearButton = makeActionButton(title: "Clear…", action: #selector(clearTapped))
 
+        let organizeButton = NSPopUpButton(frame: .zero, pullsDown: true)
+        organizeButton.addItem(withTitle: "Organize")
+        organizeButton.controlSize = .small
+        organizeButton.bezelStyle = .rounded
+        let newCollectionItem = NSMenuItem(
+            title: "New Collection…",
+            action: #selector(newCollectionTapped),
+            keyEquivalent: ""
+        )
+        newCollectionItem.target = self
+        organizeButton.menu?.addItem(newCollectionItem)
+        let newTagItem = NSMenuItem(
+            title: "New Tag…",
+            action: #selector(newTagTapped),
+            keyEquivalent: ""
+        )
+        newTagItem.target = self
+        organizeButton.menu?.addItem(newTagItem)
+
         let header = NSView()
-        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, searchField, datePopUp, applicationPopUp] {
+        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, organizeButton, searchField, datePopUp, applicationPopUp] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
@@ -943,7 +1228,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             pinButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
             copyButton.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -8),
             copyButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
-            copyButton.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 12),
+
+            organizeButton.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor, constant: -8),
+            organizeButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
+            organizeButton.widthAnchor.constraint(equalToConstant: 94),
+            organizeButton.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 8),
 
             searchField.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
             searchField.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 58),
@@ -1169,6 +1458,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === sidebarContextMenu {
+            buildSidebarContextMenu(menu)
+            return
+        }
+
         selectItemUnderPointer()
         menu.removeAllItems()
 
@@ -1216,6 +1510,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         categoryItem.submenu = categoryMenu
         menu.addItem(categoryItem)
 
+        menu.addItem(makeCollectionsMenuItem())
+        menu.addItem(makeTagsMenuItem())
+
         menu.addItem(.separator())
 
         let clearItem = NSMenuItem(title: "Clear History…", action: #selector(clearTapped), keyEquivalent: "")
@@ -1242,6 +1539,278 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             if let indexPath = collection.indexPathForItem(at: point) {
                 collection.selectItems(at: [indexPath], scrollPosition: [])
             }
+        }
+    }
+
+    private func makeCollectionsMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "Add to Collection", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        let selection = makeSelection()
+
+        for collection in collections {
+            let item = NSMenuItem(
+                title: collection.name,
+                action: #selector(collectionMenuAction(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = collection.id.uuidString
+            let allContain = !selection.items.isEmpty && selection.items.allSatisfy {
+                $0.collectionIDs.contains(collection.id)
+            }
+            item.state = allContain ? .on : .off
+            submenu.addItem(item)
+        }
+
+        if !collections.isEmpty {
+            submenu.addItem(.separator())
+        }
+
+        let createItem = NSMenuItem(
+            title: "New Collection…",
+            action: #selector(newCollectionTapped),
+            keyEquivalent: ""
+        )
+        createItem.target = self
+        submenu.addItem(createItem)
+
+        root.submenu = submenu
+        root.isEnabled = selection.canModify
+        return root
+    }
+
+    private func makeTagsMenuItem() -> NSMenuItem {
+        let root = NSMenuItem(title: "Tags", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        let selection = makeSelection()
+
+        for tag in tags {
+            let item = NSMenuItem(
+                title: tag.name,
+                action: #selector(tagMenuAction(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = tag.id.uuidString
+            let allContain = !selection.items.isEmpty && selection.items.allSatisfy {
+                $0.tagIDs.contains(tag.id)
+            }
+            item.state = allContain ? .on : .off
+            submenu.addItem(item)
+        }
+
+        if !tags.isEmpty {
+            submenu.addItem(.separator())
+        }
+
+        let createItem = NSMenuItem(
+            title: "New Tag…",
+            action: #selector(newTagTapped),
+            keyEquivalent: ""
+        )
+        createItem.target = self
+        submenu.addItem(createItem)
+
+        root.submenu = submenu
+        root.isEnabled = selection.canModify
+        return root
+    }
+
+    private func buildSidebarContextMenu(_ menu: NSMenu) {
+        updateContextSidebarRow()
+        menu.removeAllItems()
+
+        switch contextSidebarRow {
+        case .collection, .tag:
+            let renameItem = NSMenuItem(
+                title: "Rename…",
+                action: #selector(renameSidebarItemTapped),
+                keyEquivalent: ""
+            )
+            renameItem.target = self
+            menu.addItem(renameItem)
+
+            let deleteItem = NSMenuItem(
+                title: "Delete…",
+                action: #selector(deleteSidebarItemTapped),
+                keyEquivalent: ""
+            )
+            deleteItem.target = self
+            menu.addItem(deleteItem)
+        default:
+            break
+        }
+    }
+
+    private func updateContextSidebarRow() {
+        guard let table = sidebarTable, let window = window else {
+            contextSidebarRow = nil
+            return
+        }
+
+        let point = table.convert(window.mouseLocationOutsideOfEventStream, from: nil)
+        let row = table.row(at: point)
+        contextSidebarRow = row >= 0 && row < sidebarRows.count ? sidebarRows[row] : nil
+    }
+
+    @objc private func collectionMenuAction(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String,
+              let identifier = UUID(uuidString: rawValue) else {
+            return
+        }
+        toggleCollection(identifier)
+    }
+
+    @objc private func tagMenuAction(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String,
+              let identifier = UUID(uuidString: rawValue) else {
+            return
+        }
+        toggleTag(identifier)
+    }
+
+    @objc private func newCollectionTapped() {
+        promptForName(title: "New Collection", message: "Name this collection.") { [weak self] name in
+            guard let self = self, let name = name else {
+                return
+            }
+            do {
+                _ = try self.createCollection(named: name)
+            } catch let error as AppError {
+                self.showErrorStatus(error)
+            } catch {
+                self.showErrorStatus(.storageFailure(operation: "create_collection"))
+            }
+        }
+    }
+
+    @objc private func newTagTapped() {
+        promptForName(title: "New Tag", message: "Name this tag.") { [weak self] name in
+            guard let self = self, let name = name else {
+                return
+            }
+            do {
+                _ = try self.createTag(named: name)
+            } catch let error as AppError {
+                self.showErrorStatus(error)
+            } catch {
+                self.showErrorStatus(.storageFailure(operation: "create_tag"))
+            }
+        }
+    }
+
+    @objc private func renameSidebarItemTapped() {
+        guard let row = contextSidebarRow else {
+            return
+        }
+
+        switch row {
+        case .collection(let collection):
+            promptForName(
+                title: "Rename Collection",
+                message: "Enter a new name.",
+                initialValue: collection.name
+            ) { [weak self] name in
+                guard let self = self, let name = name else {
+                    return
+                }
+                do {
+                    try self.renameCollection(collection.id, to: name)
+                } catch let error as AppError {
+                    self.showErrorStatus(error)
+                } catch {
+                    self.showErrorStatus(.storageFailure(operation: "rename_collection"))
+                }
+            }
+        case .tag(let tag):
+            promptForName(
+                title: "Rename Tag",
+                message: "Enter a new name.",
+                initialValue: tag.name
+            ) { [weak self] name in
+                guard let self = self, let name = name else {
+                    return
+                }
+                do {
+                    try self.renameTag(tag.id, to: name)
+                } catch let error as AppError {
+                    self.showErrorStatus(error)
+                } catch {
+                    self.showErrorStatus(.storageFailure(operation: "rename_tag"))
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    @objc private func deleteSidebarItemTapped() {
+        guard let row = contextSidebarRow else {
+            return
+        }
+
+        switch row {
+        case .collection(let collection):
+            confirmDestructive(
+                title: "Delete collection “\(collection.name)”?",
+                message: "Items stay in history; only the collection is removed.",
+                confirmTitle: "Delete"
+            ) { [weak self] confirmed in
+                guard let self = self, confirmed else {
+                    return
+                }
+                do {
+                    try self.deleteCollection(collection.id)
+                } catch let error as AppError {
+                    self.showErrorStatus(error)
+                } catch {
+                    self.showErrorStatus(.storageFailure(operation: "delete_collection"))
+                }
+            }
+        case .tag(let tag):
+            confirmDestructive(
+                title: "Delete tag “\(tag.name)”?",
+                message: "Items stay in history; only the tag is removed.",
+                confirmTitle: "Delete"
+            ) { [weak self] confirmed in
+                guard let self = self, confirmed else {
+                    return
+                }
+                do {
+                    try self.deleteTag(tag.id)
+                } catch let error as AppError {
+                    self.showErrorStatus(error)
+                } catch {
+                    self.showErrorStatus(.storageFailure(operation: "delete_tag"))
+                }
+            }
+        default:
+            break
+        }
+    }
+
+    private func promptForName(
+        title: String,
+        message: String,
+        initialValue: String = "",
+        completion: @escaping (String?) -> Void
+    ) {
+        guard let window = window else {
+            completion(nil)
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.alertStyle = .informational
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+        field.stringValue = initialValue
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.beginSheetModal(for: window) { response in
+            completion(response == .alertFirstButtonReturn ? field.stringValue : nil)
         }
     }
 
@@ -1311,9 +1880,13 @@ private final class ManagerSidebarCell: NSTableCellView {
         fatalError("ManagerSidebarCell does not support NSCoder")
     }
 
-    func configure(title: String, count: Int) {
+    func configure(title: String, count: Int?, isHeader: Bool = false) {
         titleLabel.stringValue = title
-        countLabel.stringValue = "\(count)"
+        titleLabel.font = isHeader
+            ? NSFont.boldSystemFont(ofSize: 11)
+            : NSFont.systemFont(ofSize: 12)
+        titleLabel.textColor = isHeader ? .secondaryLabelColor : .labelColor
+        countLabel.stringValue = count.map { "\($0)" } ?? ""
     }
 }
 

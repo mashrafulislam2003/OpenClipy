@@ -57,6 +57,16 @@ enum PopupFormatting {
         parts.append(item.primaryType?.displayName ?? "Clipboard")
         parts.append(relativeTimestamp(from: item.capturedAt, now: now))
 
+        if !item.collectionIDs.isEmpty {
+            let count = item.collectionIDs.count
+            parts.append("\(count) collection\(count == 1 ? "" : "s")")
+        }
+
+        if !item.tagIDs.isEmpty {
+            let count = item.tagIDs.count
+            parts.append("\(count) tag\(count == 1 ? "" : "s")")
+        }
+
         if let application = item.source.applicationName, !application.isEmpty {
             parts.append(application)
         }

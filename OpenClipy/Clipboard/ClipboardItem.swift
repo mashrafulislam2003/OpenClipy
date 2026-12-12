@@ -54,6 +54,8 @@ struct ClipboardItem: Equatable {
     var isPinned: Bool
     var categoryKey: String?
     var lastUsedAt: Date?
+    var collectionIDs: [UUID]
+    var tagIDs: [UUID]
 
     init(
         id: UUID = UUID(),
@@ -65,7 +67,9 @@ struct ClipboardItem: Equatable {
         representations: [ClipboardRepresentation],
         isPinned: Bool = false,
         categoryKey: String? = nil,
-        lastUsedAt: Date? = nil
+        lastUsedAt: Date? = nil,
+        collectionIDs: [UUID] = [],
+        tagIDs: [UUID] = []
     ) {
         self.id = id
         self.primaryType = primaryType
@@ -77,6 +81,8 @@ struct ClipboardItem: Equatable {
         self.isPinned = isPinned
         self.categoryKey = categoryKey
         self.lastUsedAt = lastUsedAt
+        self.collectionIDs = collectionIDs
+        self.tagIDs = tagIDs
     }
 
     func representation(ofType pasteboardType: String) -> ClipboardRepresentation? {

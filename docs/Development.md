@@ -72,7 +72,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/Clipboard/` | Content types and models, pasteboard reader, change-count monitor, fingerprint, type detection, format processors, thumbnails, processing service |
 | `OpenClipy/History/` | History store/service protocols, history service, retention policy and manager, capture pipeline |
 | `OpenClipy/Storage/` | Storage location, SQLite connection, migrations, history repository, attachment store, maintenance, bootstrapper |
-| `OpenClipy/Organization/` | System categories, classifier protocol and deterministic classifier |
+| `OpenClipy/Organization/` | System categories, classifier, collections, tags and organization service |
 | `OpenClipy/Search/` | Query and filter types, matcher, search service and candidate protocol |
 | `OpenClipy/Hotkeys/` | Hotkey value type, registration protocol |
 | `OpenClipy/UI/Popup/` | Popup panel, controller, layout, formatting, history protocol |
@@ -161,16 +161,7 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: 33 unit-test files (models, retention rules,
-  storage location, event bus, preferences, configuration, logging, errors,
-  fingerprints, type detection, duplicate detection, monitor behaviour, format
-  processing, thumbnails, URL/file/color parsing, orchestration, SQLite behaviour,
-  migrations, repository CRUD, attachments, maintenance, history service, popup
-  layout and formatting, manager categories and selection, search matching and
-  service, categorization) and 10 integration tests (bundle configuration,
-  pasteboard reads and writes, processing pipelines, storage lifecycle,
-  automatic capture, popup controller, manager controller, SQLite search
-  candidates, category pipeline).
+- Current coverage: 34 unit-test files (models, retention rules, storage location, event bus, preferences, configuration, logging, errors, fingerprints, type detection, duplicate detection, monitor behaviour, format processing, thumbnails, URL/file/color parsing, orchestration, SQLite behaviour, migrations, repository CRUD, attachments, maintenance, history service, popup layout and formatting, manager categories and selection, search matching, service and candidates, categorization, organization services) and 12 integration tests (bundle configuration, pasteboard reads and writes, processing pipelines, storage lifecycle, automatic capture, popup controller, manager controller, SQLite search candidates, category pipeline, organization repository, manager organization).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

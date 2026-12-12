@@ -116,6 +116,13 @@
 		A20000000000000000000096 /* CategoryClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000096 /* CategoryClassifier.swift */; };
 		A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000097 /* CategoryClassifierTests.swift */; };
 		A20000000000000000000098 /* CategoryIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000098 /* CategoryIntegrationTests.swift */; };
+		A20000000000000000000099 /* OrganizationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000099 /* OrganizationModels.swift */; };
+		A20000000000000000000100 /* OrganizationStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000100 /* OrganizationStore.swift */; };
+		A20000000000000000000101 /* ClipboardOrganizationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000101 /* ClipboardOrganizationService.swift */; };
+		A20000000000000000000102 /* ManagerOrganizationProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000102 /* ManagerOrganizationProviding.swift */; };
+		A20000000000000000000103 /* OrganizationServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000103 /* OrganizationServiceTests.swift */; };
+		A20000000000000000000104 /* OrganizationRepositoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000104 /* OrganizationRepositoryTests.swift */; };
+		A20000000000000000000105 /* ManagerOrganizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000105 /* ManagerOrganizationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -248,6 +255,13 @@
 		A10000000000000000000096 /* CategoryClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryClassifier.swift; sourceTree = "<group>"; };
 		A10000000000000000000097 /* CategoryClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryClassifierTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000098 /* CategoryIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryIntegrationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000099 /* OrganizationModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationModels.swift; sourceTree = "<group>"; };
+		A10000000000000000000100 /* OrganizationStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationStore.swift; sourceTree = "<group>"; };
+		A10000000000000000000101 /* ClipboardOrganizationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardOrganizationService.swift; sourceTree = "<group>"; };
+		A10000000000000000000102 /* ManagerOrganizationProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerOrganizationProviding.swift; sourceTree = "<group>"; };
+		A10000000000000000000103 /* OrganizationServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000104 /* OrganizationRepositoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationRepositoryTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000105 /* ManagerOrganizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerOrganizationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -350,6 +364,7 @@
 		A00000000000000000000008 /* Manager */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000102 /* ManagerOrganizationProviding.swift */,
 				A10000000000000000000080 /* ManagerCategory.swift */,
 				A10000000000000000000081 /* ManagerSelection.swift */,
 				A10000000000000000000082 /* ManagerHistoryProviding.swift */,
@@ -420,6 +435,9 @@
 		A0000000000000000000000D /* Organization */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000099 /* OrganizationModels.swift */,
+				A10000000000000000000100 /* OrganizationStore.swift */,
+				A10000000000000000000101 /* ClipboardOrganizationService.swift */,
 				A10000000000000000000095 /* SystemCategory.swift */,
 				A10000000000000000000096 /* CategoryClassifier.swift */,
 				A10000000000000000000009 /* ClipboardCategory.swift */,
@@ -502,6 +520,7 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000103 /* OrganizationServiceTests.swift */,
 				A10000000000000000000097 /* CategoryClassifierTests.swift */,
 				A10000000000000000000092 /* SearchMatcherTests.swift */,
 				A10000000000000000000093 /* ClipboardSearchServiceTests.swift */,
@@ -542,6 +561,8 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000104 /* OrganizationRepositoryTests.swift */,
+				A10000000000000000000105 /* ManagerOrganizationTests.swift */,
 				A10000000000000000000098 /* CategoryIntegrationTests.swift */,
 				A10000000000000000000094 /* SQLiteSearchCandidatesTests.swift */,
 				A10000000000000000000087 /* ManagerWindowControllerTests.swift */,
@@ -657,6 +678,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000099 /* OrganizationModels.swift in Sources */,
+				A20000000000000000000100 /* OrganizationStore.swift in Sources */,
+				A20000000000000000000101 /* ClipboardOrganizationService.swift in Sources */,
+				A20000000000000000000102 /* ManagerOrganizationProviding.swift in Sources */,
 				A20000000000000000000095 /* SystemCategory.swift in Sources */,
 				A20000000000000000000096 /* CategoryClassifier.swift in Sources */,
 				A20000000000000000000088 /* SearchFilters.swift in Sources */,
@@ -727,6 +752,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000103 /* OrganizationServiceTests.swift in Sources */,
 				A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */,
 				A20000000000000000000092 /* SearchMatcherTests.swift in Sources */,
 				A20000000000000000000093 /* ClipboardSearchServiceTests.swift in Sources */,
@@ -767,6 +793,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000104 /* OrganizationRepositoryTests.swift in Sources */,
+				A20000000000000000000105 /* ManagerOrganizationTests.swift in Sources */,
 				A20000000000000000000098 /* CategoryIntegrationTests.swift in Sources */,
 				A20000000000000000000094 /* SQLiteSearchCandidatesTests.swift in Sources */,
 				A20000000000000000000087 /* ManagerWindowControllerTests.swift in Sources */,

@@ -109,3 +109,11 @@ enum ManagerFilter {
         return counts
     }
 }
+
+
+enum ManagerSidebarRow: Equatable {
+    case category(ManagerCategory)
+    case header(String)
+    case collection(ClipboardCollection)
+    case tag(ClipboardTag)
+}

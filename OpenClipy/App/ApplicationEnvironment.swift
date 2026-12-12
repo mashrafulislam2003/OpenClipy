@@ -9,6 +9,7 @@ final class ApplicationEnvironment {
     let clipboardMonitor: ClipboardMonitoring
     let clipboardWriter: ClipboardItemWriting
     let search: ClipboardSearching
+    let organization: ClipboardOrganizationService
     let storage: StorageStack
     let history: ClipboardHistoryService
     let capturePipeline: HistoryCapturePipeline
@@ -21,6 +22,7 @@ final class ApplicationEnvironment {
         clipboardMonitor: ClipboardMonitoring,
         clipboardWriter: ClipboardItemWriting,
         search: ClipboardSearching,
+        organization: ClipboardOrganizationService,
         storage: StorageStack,
         history: ClipboardHistoryService,
         capturePipeline: HistoryCapturePipeline,
@@ -33,6 +35,7 @@ final class ApplicationEnvironment {
         self.clipboardMonitor = clipboardMonitor
         self.clipboardWriter = clipboardWriter
         self.search = search
+        self.organization = organization
         self.storage = storage
         self.history = history
         self.capturePipeline = capturePipeline
@@ -58,6 +61,7 @@ final class ApplicationEnvironment {
         )
         let clipboardWriter = GeneralPasteboardWriter(attachments: storage.attachments)
         let search = ClipboardSearchService(store: storage.repository)
+        let organization = ClipboardOrganizationService(store: storage.repository, events: events)
 
         let history = ClipboardHistoryService(
             store: storage.repository,
@@ -82,6 +86,7 @@ final class ApplicationEnvironment {
             clipboardMonitor: clipboardMonitor,
             clipboardWriter: clipboardWriter,
             search: search,
+            organization: organization,
             storage: storage,
             history: history,
             capturePipeline: capturePipeline,
