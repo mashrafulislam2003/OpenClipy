@@ -78,5 +78,9 @@ disclosure. Credit will be offered in the changelog if you would like it.
 - Core functionality must not require a network connection.
 - Clipboard content must never leave the device.
 - No telemetry or crash payload may contain clipboard data.
-- See [`docs/Architecture.md`](docs/Architecture.md) §14 and the privacy sections
-  of [`README.md`](README.md).
+- See [`docs/Architecture.md`](docs/Architecture.md) §14 and §34, the detailed
+  [`docs/PRIVACY.md`](docs/PRIVACY.md), and
+  [`docs/SECURITY_TEST_RESULTS.md`](docs/SECURITY_TEST_RESULTS.md) for tested
+  protections and known gaps.
+- Local data is protected with owner-only directory permissions (`0700`) and
+  file permissions (`0600`). Database encryption is not implemented.

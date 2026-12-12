@@ -45,7 +45,11 @@ struct ApplicationStorageLocation: Equatable {
                 try fileManager.createDirectory(
                     at: directory,
                     withIntermediateDirectories: true,
-                    attributes: nil
+                    attributes: [.posixPermissions: 0o700]
+                )
+                try? fileManager.setAttributes(
+                    [.posixPermissions: 0o700],
+                    ofItemAtPath: directory.path
                 )
             } catch {
                 throw AppError.storageFailure(operation: "create_directory")

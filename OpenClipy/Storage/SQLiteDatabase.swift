@@ -182,6 +182,22 @@ final class SQLiteDatabase {
         try execute("PRAGMA foreign_keys = ON")
         try execute("PRAGMA journal_mode = WAL")
         try execute("PRAGMA synchronous = NORMAL")
+
+        SQLiteDatabase.restrictPermissions(ofDatabaseAt: path)
+    }
+
+    static func restrictPermissions(ofDatabaseAt path: String) {
+        let fileManager = FileManager.default
+        for suffix in ["", "-wal", "-shm"] {
+            let file = path + suffix
+            guard fileManager.fileExists(atPath: file) else {
+                continue
+            }
+            try? fileManager.setAttributes(
+                [.posixPermissions: 0o600],
+                ofItemAtPath: file
+            )
+        }
     }
 
     deinit {

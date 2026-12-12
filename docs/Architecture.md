@@ -1609,3 +1609,66 @@ Errors are shown in the footer and never close the window.
   behavior.
 - The app launches with settings wired.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 34. Phase 18 implementation record — privacy and security
+
+Adds sensitive-content filtering, always-ignored pasteboard types, stricter file
+permissions, menu-bar pause/resume and privacy documentation. Decision:
+[`decisions/0009-privacy-security.md`](decisions/0009-privacy-security.md).
+Operational detail: [`PRIVACY.md`](PRIVACY.md) and
+[`SECURITY_TEST_RESULTS.md`](SECURITY_TEST_RESULTS.md).
+
+### 34.1 Components
+
+| File | Role |
+|---|---|
+| `Clipboard/SensitiveContentDetector.swift` | Ignored pasteboard types, secret heuristics, `PrivacyFilteringProviding` |
+| `History/HistoryCapturePipeline.swift` | Skips private pasteboard types and likely-secret text before recording |
+| `Support/SettingsService.swift` | Persists the sensitive-filter toggle; conforms to privacy filtering |
+| `Support/ApplicationStorageLocation.swift` | `0700` directories |
+| `Storage/SQLiteDatabase.swift`, `StorageBootstrapper.swift` | `0600` database and WAL/SHM sidecars |
+| `Storage/FileSystemAttachmentStore.swift` | `0700` attachment directory, `0600` files |
+| `App/MenuBarController.swift` | Pause/Resume Monitoring item |
+| `App/ApplicationCoordinator.swift` | Toggles monitoring setting and keeps menu title in sync |
+| `UI/Settings/SettingsWindowController.swift` | Privacy section and exclusions |
+
+### 34.2 Capture policy
+
+- Concealed, transient, auto-generated and known password-manager pasteboard types
+  are always ignored.
+- User exclusions (bundle identifiers, content types) are checked next.
+- If enabled, text resembling private keys, cloud keys, password assignments,
+  bearer/provider tokens, JWTs or high-entropy tokens is skipped.
+- Skips are logged as `capture_skipped` with a reason identifier only.
+
+### 34.3 Storage and deletion
+
+- Owner-only permissions applied on creation and secure writes (best-effort on
+  filesystems without POSIX permissions).
+- Deleting an entry removes its row and unreferenced attachments; clearing history
+  removes all entries and attachment files.
+- Deletion is logical, not secure erase.
+
+### 34.4 Controls
+
+Menu-bar Pause/Resume and Settings → General share one persisted setting; the
+coordinator starts or stops the capture pipeline on change. Exclusions and the
+secret-filter toggle live in Settings.
+
+### 34.5 Explicitly not implemented
+
+- Database encryption or a locked vault (Q-08).
+- Automatic detection of every secret; no completeness claim.
+- Physical secure erasure; protection against same-user malware.
+- App-picker UI for exclusions beyond bundle-identifier entry.
+- Screen-recording or Full Disk Access permissions (never requested).
+
+### 34.6 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 25 privacy checks: detection samples, ignored types,
+  pipeline filtering, ordinary capture, payload-free logs, directory/database/
+  attachment permissions, permanent deletion and settings persistence.
+- Static review found no network APIs in the source.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed; macOS
+  10.13 and external-volume permission behavior are untested.

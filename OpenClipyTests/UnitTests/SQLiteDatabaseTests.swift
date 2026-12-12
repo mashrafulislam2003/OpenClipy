@@ -114,6 +114,13 @@ final class SQLiteDatabaseTests: XCTestCase {
         }
     }
 
+    func testDatabaseFileIsPrivate() throws {
+        let path = directory.appendingPathComponent("test.sqlite").path
+        let attributes = try FileManager.default.attributesOfItem(atPath: path)
+        let permissions = attributes[.posixPermissions] as? NSNumber
+        XCTAssertEqual(permissions?.intValue, 0o600)
+    }
+
     func testOperationsAfterCloseFail() {
         database.close()
         XCTAssertThrowsError(try database.execute("SELECT 1")) { error in

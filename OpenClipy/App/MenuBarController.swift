@@ -4,9 +4,11 @@ final class MenuBarController {
     var onOpenPopup: (() -> Void)?
     var onOpenManager: (() -> Void)?
     var onOpenSettings: (() -> Void)?
+    var onToggleMonitoring: (() -> Void)?
     var onQuit: (() -> Void)?
 
     private var statusItem: NSStatusItem?
+    private var monitoringItem: NSMenuItem?
 
     func install() {
         guard statusItem == nil else {
@@ -18,6 +20,14 @@ final class MenuBarController {
         item.button?.setAccessibilityLabel("OpenClipy menu")
 
         let menu = NSMenu()
+        let monitoringItem = makeItem(
+            title: "Pause Monitoring",
+            action: #selector(toggleMonitoring),
+            keyEquivalent: ""
+        )
+        menu.addItem(monitoringItem)
+        self.monitoringItem = monitoringItem
+        menu.addItem(.separator())
         menu.addItem(makeItem(title: "Open Clipboard Popup", action: #selector(openPopup), keyEquivalent: ""))
         menu.addItem(makeItem(title: "Open OpenClipy", action: #selector(openManager), keyEquivalent: ""))
         menu.addItem(makeItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ""))
@@ -41,6 +51,14 @@ final class MenuBarController {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: keyEquivalent)
         item.target = self
         return item
+    }
+
+    func setMonitoringEnabled(_ enabled: Bool) {
+        monitoringItem?.title = enabled ? "Pause Monitoring" : "Resume Monitoring"
+    }
+
+    @objc private func toggleMonitoring() {
+        onToggleMonitoring?()
     }
 
     @objc private func openPopup() {

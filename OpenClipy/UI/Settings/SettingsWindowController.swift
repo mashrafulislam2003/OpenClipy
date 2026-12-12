@@ -12,6 +12,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private var popupLimitField: NSTextField?
     private var closeAfterSelectionCheckbox: NSButton?
     private var compactRowsCheckbox: NSButton?
+    private var sensitiveFilteringCheckbox: NSButton?
     private var contentTypeCheckboxes: [ClipboardContentType: NSButton] = [:]
     private var bundleTable: NSTableView?
     private var bundleField: NSTextField?
@@ -165,6 +166,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         updated.monitoringEnabled = monitoringCheckbox?.state == .on
         updated.popupClosesAfterSelection = closeAfterSelectionCheckbox?.state == .on
         updated.compactRows = compactRowsCheckbox?.state == .on
+        updated.sensitiveContentFilteringEnabled = sensitiveFilteringCheckbox?.state == .on
 
         guard let items = Int(itemsField?.stringValue ?? ""), items > 0 else {
             throw SettingsError.invalidHistoryItems
@@ -203,6 +205,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         popupLimitField?.stringValue = "\(current.popupItemLimit)"
         closeAfterSelectionCheckbox?.state = current.popupClosesAfterSelection ? .on : .off
         compactRowsCheckbox?.state = current.compactRows ? .on : .off
+        sensitiveFilteringCheckbox?.state = current.sensitiveContentFilteringEnabled ? .on : .off
 
         for (type, checkbox) in contentTypeCheckboxes {
             checkbox.state = current.excludedContentTypes.contains(type) ? .on : .off
@@ -351,10 +354,27 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         note.font = NSFont.systemFont(ofSize: 11)
         note.textColor = .secondaryLabelColor
 
+        let sensitiveCheckbox = NSButton(
+            checkboxWithTitle: "Filter likely secrets (best effort)",
+            target: nil,
+            action: nil
+        )
+        sensitiveFilteringCheckbox = sensitiveCheckbox
+
+        let privacyNote = NSTextField(wrappingLabelWithString:
+            "Concealed and transient pasteboard types are always ignored. Secret "
+            + "filtering is heuristic and can miss sensitive content or hide legitimate clips."
+        )
+        privacyNote.font = NSFont.systemFont(ofSize: 11)
+        privacyNote.textColor = .secondaryLabelColor
+
         return verticalStack([
             sectionTitle("Clipboard Monitoring"),
             checkbox,
-            note
+            note,
+            sectionTitle("Privacy"),
+            sensitiveCheckbox,
+            privacyNote
         ])
     }
 

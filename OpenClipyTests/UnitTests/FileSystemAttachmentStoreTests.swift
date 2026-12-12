@@ -38,6 +38,15 @@ final class FileSystemAttachmentStoreTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: fileURL), data)
     }
 
+    func testStoredAttachmentIsPrivate() throws {
+        let path = try store.store(data: Data("secret".utf8), fileExtension: "bin")
+        let attributes = try FileManager.default.attributesOfItem(
+            atPath: directory.appendingPathComponent(path).path
+        )
+        let permissions = attributes[.posixPermissions] as? NSNumber
+        XCTAssertEqual(permissions?.intValue, 0o600)
+    }
+
     func testStoreDeduplicatesIdenticalContent() throws {
         let data = Data("same".utf8)
         let first = try store.store(data: data, fileExtension: "png")

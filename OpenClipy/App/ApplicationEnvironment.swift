@@ -106,7 +106,8 @@ final class ApplicationEnvironment {
             monitor: clipboardMonitor,
             history: history,
             logger: logger,
-            exclusions: settings
+            exclusions: settings,
+            privacy: settings
         )
 
         return ApplicationEnvironment(

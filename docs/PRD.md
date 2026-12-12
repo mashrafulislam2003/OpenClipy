@@ -101,9 +101,9 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 | FR-CAP-02 | Capture all pasteboard items in a single copy, preserving multiple representations of the same logical item as one history entry. | C |
 | FR-CAP-03 | Support plain text, RTF, HTML, images, URLs, file/folder references, code (as text) and colors where the source app exposes readable representations. | C |
 | FR-CAP-04 | Preserve original pasteboard type identifiers when practical for future restoration fidelity. | C |
-| FR-CAP-05 | Ignore transient/concealed/auto-generated pasteboard types and a user-extendable ignore list. | P |
+| FR-CAP-05 | Ignore transient/concealed/auto-generated pasteboard types and a user-extendable ignore list. | C — always ignored, plus best-effort secret filtering (0009) |
 | FR-CAP-06 | Provide visible pause/resume of monitoring. | C |
-| FR-CAP-07 | Support per-app exclusions. | P (policy unresolved) |
+| FR-CAP-07 | Support per-app exclusions. | C — bundle identifiers in Settings, enforced before capture (0008) |
 | FR-CAP-08 | Keep decoding, hashing, database writes and thumbnailing off the main thread. | C |
 | FR-CAP-09 | Tolerate pasteboard data that becomes unavailable or changes mid-capture without crashing or corrupting history. | C |
 | FR-CAP-10 | Never claim complete detection of passwords or secrets. | C |

@@ -14,6 +14,7 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
         static let popupItemLimit = "settings.popupItemLimit"
         static let popupClosesAfterSelection = "settings.popupClosesAfterSelection"
         static let compactRows = "settings.compactRows"
+        static let sensitiveContentFilteringEnabled = "settings.sensitiveContentFilteringEnabled"
     }
 
     private let itemRange = 1...10_000
@@ -55,6 +56,9 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
             ?? AppSettings.default.popupClosesAfterSelection
         settings.compactRows = preferences.bool(forKey: Keys.compactRows)
             ?? AppSettings.default.compactRows
+        settings.sensitiveContentFilteringEnabled = preferences.bool(
+            forKey: Keys.sensitiveContentFilteringEnabled
+        ) ?? AppSettings.default.sensitiveContentFilteringEnabled
 
         settings.excludedBundleIdentifiers = Set(
             splitList(preferences.string(forKey: Keys.excludedBundleIdentifiers))
@@ -76,6 +80,10 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
         preferences.set(settings.popupItemLimit, forKey: Keys.popupItemLimit)
         preferences.set(settings.popupClosesAfterSelection, forKey: Keys.popupClosesAfterSelection)
         preferences.set(settings.compactRows, forKey: Keys.compactRows)
+        preferences.set(
+            settings.sensitiveContentFilteringEnabled,
+            forKey: Keys.sensitiveContentFilteringEnabled
+        )
         preferences.set(
             trimmedBundles.sorted().joined(separator: "\n"),
             forKey: Keys.excludedBundleIdentifiers
@@ -137,6 +145,16 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
+    }
+}
+
+extension SettingsService: PrivacyFilteringProviding {
+    func ignoresPasteboardTypes(_ pasteboardTypes: Set<String>) -> Bool {
+        SensitiveContentDetector.ignoresPasteboardTypes(pasteboardTypes)
+    }
+
+    func shouldFilterText(_ text: String) -> Bool {
+        current().sensitiveContentFilteringEnabled && SensitiveContentDetector.looksSensitive(text)
     }
 }
 

@@ -22,7 +22,7 @@ final class FileSystemAttachmentStore: AttachmentStoring, SynchronousAttachmentS
             try fileManager.createDirectory(
                 at: location.attachmentsDirectory,
                 withIntermediateDirectories: true,
-                attributes: nil
+                attributes: [.posixPermissions: 0o700]
             )
         } catch {
             throw AppError.storageFailure(operation: "create_attachment_directory")
@@ -34,6 +34,10 @@ final class FileSystemAttachmentStore: AttachmentStoring, SynchronousAttachmentS
         if !fileManager.fileExists(atPath: fileURL.path) {
             do {
                 try data.write(to: fileURL, options: .atomic)
+                try? fileManager.setAttributes(
+                    [.posixPermissions: 0o600],
+                    ofItemAtPath: fileURL.path
+                )
             } catch {
                 throw AppError.storageFailure(operation: "write_attachment")
             }

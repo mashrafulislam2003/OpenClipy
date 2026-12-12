@@ -9,6 +9,7 @@ struct AppSettings: Equatable {
     var popupItemLimit: Int = 100
     var popupClosesAfterSelection: Bool = true
     var compactRows: Bool = false
+    var sensitiveContentFilteringEnabled: Bool = true
 
     static let `default` = AppSettings()
 

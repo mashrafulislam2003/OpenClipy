@@ -21,7 +21,9 @@
 > customizable from the manager (decision 0007). A native Settings window now
 > covers general monitoring, history limits, exclusions, popup behavior and
 > shortcuts (decision 0008); launch-at-login and full appearance themes remain
-> open.
+> open. Privacy controls include app/content-type exclusions, best-effort secret
+> filtering, pause/resume from the menu bar and Settings, stricter storage
+> permissions and payload-free logging (decision 0009).
 
 ## 1. Product experience
 

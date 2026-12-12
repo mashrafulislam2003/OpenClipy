@@ -22,6 +22,8 @@ enum StorageBootstrapper {
             throw error
         }
 
+        SQLiteDatabase.restrictPermissions(ofDatabaseAt: location.databaseURL.path)
+
         return StorageStack(
             database: database,
             repository: SQLiteHistoryRepository(database: database),

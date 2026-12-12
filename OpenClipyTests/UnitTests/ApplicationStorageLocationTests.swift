@@ -49,6 +49,17 @@ final class ApplicationStorageLocationTests: XCTestCase {
         }
     }
 
+    func testDirectoriesArePrivate() throws {
+        let location = ApplicationStorageLocation(baseDirectory: temporaryDirectory)
+        try location.createDirectories()
+
+        for url in [location.baseDirectory, location.attachmentsDirectory] {
+            let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+            let permissions = attributes[.posixPermissions] as? NSNumber
+            XCTAssertEqual(permissions?.intValue, 0o700)
+        }
+    }
+
     func testApplicationSupportUsesIdentifierAsSubdirectory() throws {
         let location = try ApplicationStorageLocation.applicationSupport(
             applicationIdentifier: "org.openclipy.tests"

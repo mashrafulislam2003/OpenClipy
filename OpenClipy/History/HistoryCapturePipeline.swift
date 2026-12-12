@@ -5,6 +5,7 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
     private let history: ClipboardHistoryService
     private let logger: Logging
     private let exclusions: CaptureExclusionsProviding?
+    private let privacy: PrivacyFilteringProviding?
     private let queue = DispatchQueue(label: "org.openclipy.history.capture", qos: .utility)
 
     private(set) var isRunning = false
@@ -13,12 +14,14 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
         monitor: ClipboardMonitoring,
         history: ClipboardHistoryService,
         logger: Logging,
-        exclusions: CaptureExclusionsProviding? = nil
+        exclusions: CaptureExclusionsProviding? = nil,
+        privacy: PrivacyFilteringProviding? = nil
     ) {
         self.monitor = monitor
         self.history = history
         self.logger = logger
         self.exclusions = exclusions
+        self.privacy = privacy
     }
 
     func start(interval: TimeInterval = 0.5) {
@@ -53,6 +56,17 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
         _ monitor: ClipboardMonitoring,
         didCapture item: ClipboardSnapshotItem
     ) {
+        if isPrivate(item) {
+            logger.log(
+                LogEvent(
+                    category: "history",
+                    name: "capture_skipped",
+                    values: ["reason": .identifier("privacy")]
+                )
+            )
+            return
+        }
+
         if isExcluded(item) {
             logger.log(
                 LogEvent(
@@ -82,6 +96,32 @@ final class HistoryCapturePipeline: ClipboardMonitoringDelegate {
                 )
             }
         }
+    }
+
+    private func isPrivate(_ item: ClipboardSnapshotItem) -> Bool {
+        guard let privacy = privacy else {
+            return false
+        }
+
+        let types = Set(item.representations.map { $0.pasteboardType })
+        if privacy.ignoresPasteboardTypes(types) {
+            return true
+        }
+
+        if let text = plainText(in: item), privacy.shouldFilterText(text) {
+            return true
+        }
+
+        return false
+    }
+
+    private func plainText(in item: ClipboardSnapshotItem) -> String? {
+        guard let representation = item.representations.first(where: {
+            $0.pasteboardType == ClipboardTypeDetector.textType
+        }) else {
+            return nil
+        }
+        return String(data: representation.data, encoding: .utf8)
     }
 
     private func isExcluded(_ item: ClipboardSnapshotItem) -> Bool {

@@ -56,6 +56,9 @@ final class ApplicationCoordinator {
         menuBarController.onOpenSettings = { [weak self] in
             self?.showSettings()
         }
+        menuBarController.onToggleMonitoring = { [weak self] in
+            self?.toggleMonitoring()
+        }
         menuBarController.onQuit = {
             NSApp.terminate(nil)
         }
@@ -65,10 +68,10 @@ final class ApplicationCoordinator {
                 return
             }
             DispatchQueue.main.async {
-                self?.syncMonitoringFromSettings()
+                self?.applyConfigurationToUI()
             }
         }
-        syncMonitoringFromSettings()
+        applyConfigurationToUI()
         _ = environment.shortcuts.registerAll { [weak self] action in
             switch action {
             case .showPopup:
@@ -110,6 +113,30 @@ final class ApplicationCoordinator {
             )
         }
         settingsWindowController?.showWindow(nil)
+    }
+
+    private func toggleMonitoring() {
+        var settings = environment.settings.current()
+        settings.monitoringEnabled.toggle()
+
+        do {
+            try environment.settings.update(settings)
+        } catch {
+            environment.logger.log(
+                LogEvent(
+                    category: "privacy",
+                    name: "monitoring_toggle_failed",
+                    level: .error,
+                    values: ["operation": .identifier("update_settings")]
+                )
+            )
+        }
+    }
+
+    private func applyConfigurationToUI() {
+        let enabled = environment.settings.current().monitoringEnabled
+        menuBarController.setMonitoringEnabled(enabled)
+        syncMonitoringFromSettings()
     }
 
     private func syncMonitoringFromSettings() {

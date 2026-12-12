@@ -63,6 +63,7 @@ final class SettingsServiceTests: XCTestCase {
         XCTAssertEqual(service.current().popupItemLimit, 100)
         XCTAssertTrue(service.current().popupClosesAfterSelection)
         XCTAssertFalse(service.current().compactRows)
+        XCTAssertTrue(service.current().sensitiveContentFilteringEnabled)
     }
 
     func testUpdatePersistsEverything() throws {
@@ -75,6 +76,7 @@ final class SettingsServiceTests: XCTestCase {
         settings.compactRows = true
         settings.excludedBundleIdentifiers = ["com.example.app"]
         settings.excludedContentTypes = [.image, .color]
+        settings.sensitiveContentFilteringEnabled = false
 
         try service.update(settings)
 
