@@ -1,6 +1,6 @@
 # OpenClipy — Technical Architecture
 
-**Document status:** Draft v0.1  
+**Document status:** Draft v0.2 — Phase 04 foundation implemented  
 **Target:** Native macOS application, minimum macOS 10.13 High Sierra  
 **Primary stack:** Swift + AppKit
 
@@ -436,3 +436,161 @@ The architecture foundation is validated when:
 - The popup and full manager can consume the same history service.
 - Tests cover core persistence, deduplication and retention policy boundaries.
 - Clipboard payloads are absent from logs and network traffic.
+
+## 20. Phase 04 implementation record — core foundation
+
+This section records what actually exists after Phase 04. It refines, but does not
+replace, the specification above. Clipboard capture, storage, search and UI
+features are **not** implemented; only the domain layer, service boundaries,
+configuration, logging, errors and inter-module events exist.
+
+### 20.1 Implemented modules
+
+| Module | Files | Status |
+|---|---|---|
+| `App/` | `main.swift`, `AppDelegate`, `ApplicationCoordinator`, `ApplicationEnvironment`, `MenuBarController` | Composition root, lifecycle and menu bar wired |
+| `Clipboard/` | `ClipboardContentType`, `ClipboardItem` (+ `ClipboardSource`, `ClipboardRepresentation`), `ClipboardService` | Models and protocols; no pasteboard adapter |
+| `History/` | `HistoryRepository`, `HistoryServicing`, `RetentionPolicy` | Protocols and policy value type |
+| `Storage/` | `ApplicationStorageLocation`, `AttachmentStoring`, `StorageLocating` | Path resolution and directory creation only |
+| `Organization/` | `ClipboardCategory`, `Classifying` | Value type and protocol; no taxonomy decision |
+| `Search/` | `SearchQuery`, `Searching` | Query value type and protocol |
+| `Hotkeys/` | `HotKey`, `GlobalHotKeyManaging`, `HotKeyError` | Value type and protocol; no Carbon bridge |
+| `UI/Manager/` | `ManagerWindowController` | Placeholder window only |
+| `UI/Popup/` | `PopupPresenting` | Protocol only |
+| `Support/` | `AppInfo`, `AppConfiguration`, `Preferences`, `Logging`, `AppError`, `EventBus` | Implemented infrastructure |
+
+### 20.2 Service boundaries
+
+| Protocol | Module | Purpose | Concrete implementation |
+|---|---|---|---|
+| `ClipboardReading` | Clipboard | Read change count and a pasteboard snapshot | None yet (phase 5) |
+| `ClipboardWriting` | Clipboard | Write representations back to the pasteboard | None yet |
+| `ClipboardMonitoring` | Clipboard | Start/pause/stop change detection, delegate callbacks | None yet (phase 5) |
+| `HistoryRepository` | History | Persist and query entries | None yet (phase 5) |
+| `HistoryServicing` | History | Record snapshots, list, pin, remove | None yet (phase 6) |
+| `AttachmentStoring` | Storage | Store/load/remove binary attachments | None yet (phase 8) |
+| `Classifying` | Organization | Assign a category to an entry | None yet (phase 15) |
+| `Searching` | Search | Query history | None yet (phase 25) |
+| `GlobalHotKeyManaging` | Hotkeys | Register/unregister a shortcut | None yet (phase 10) |
+| `PopupPresenting` | UI | Show/hide the quick popup | None yet (phase 11) |
+| `Logging` | Support | Structured, payload-safe events | `OSLogLogger` |
+| `Preferences` | Support | Typed preference storage | `UserDefaultsPreferences` |
+
+Repository and service methods use completion handlers with
+`Result<Value, AppError>`. No Swift concurrency is used, per TDR-003.
+
+### 20.3 Domain model as implemented
+
+`ClipboardItem` mirrors [`Architecture.md`](Architecture.md) §6:
+
+- `id: UUID`, `primaryType: ClipboardContentType?`, `previewText: String?`
+- `source: ClipboardSource` (bundle identifier and application name, both optional)
+- `capturedAt: Date`, `lastUsedAt: Date?`
+- `contentFingerprint: String` (computed later, not in this phase)
+- `representations: [ClipboardRepresentation]`
+- `isPinned: Bool`, `categoryKey: String?`
+
+`ClipboardRepresentation` carries `pasteboardType`, `storageKind`
+(`inline`/`attachment`/`reference`), optional `textValue`, optional
+`attachmentRelativePath`, and `byteCount`.
+
+`ClipboardContentType` is a `String`-backed enum covering text, rich text, HTML,
+image, link, file and color. It deliberately defines **no** category taxonomy —
+that remains open (Q-09) and belongs to `Classifying`.
+
+`ClipboardSnapshotItem`/`ClipboardSnapshotRepresentation` are adapter-facing DTOs
+(raw type strings + `Data`) so pasteboard access stays out of the domain layer.
+
+### 20.4 Configuration
+
+`AppConfiguration` is the single source of build-time and path configuration:
+
+- `info: AppInfo` (bundle name/version/build)
+- `bundleIdentifier: String`
+- `storageLocation: ApplicationStorageLocation`
+- `retentionPolicy: RetentionPolicy` (approved defaults: 500 items, 7 days)
+
+`AppConfiguration.live(bundle:fileManager:)` resolves the bundle identifier and the
+Application Support directory; it throws `AppError.configurationFailure` when the
+identifier is missing rather than inventing a fallback.
+
+`ApplicationStorageLocation` resolves `OpenClipy.sqlite`, `Attachments/`,
+`Thumbnails/` and `Exports/` under
+`~/Library/Application Support/<bundle identifier>/` and can create those
+directories idempotently. It never hard-codes the home directory and is fully
+injectable with a base URL for tests.
+
+User-editable settings are not part of this phase; `Preferences` provides typed
+`UserDefaults` access for later phases without defining any product defaults.
+
+### 20.5 Logging
+
+`LogEvent` is a typed value: `category`, `name`, `level` and a
+`[String: LogValue]` map where `LogValue` is restricted to counts, identifiers,
+flags and durations. **There is no free-form message parameter**, which makes it
+difficult to log clipboard payloads accidentally. `formattedMessage()` sorts keys
+so output is deterministic and testable.
+
+`OSLogLogger` writes through `os_log` with a public format string containing only
+the typed values. No clipboard content, image bytes, file contents or sensitive
+URLs are logged anywhere in the foundation.
+
+### 20.6 Errors
+
+`AppError` is a closed, `Equatable` enum with cases for storage, clipboard,
+configuration, permission and unavailable features. Each case provides an
+`errorDescription` and `recoverySuggestion` via `LocalizedError`. Cases carry
+operation names or keys — never user content.
+
+### 20.7 Inter-module communication
+
+`EventBus` is an in-process, thread-safe publish/subscribe bus:
+
+- `subscribe(_:)` returns an `EventSubscription` that cancels on deinit.
+- `publish(_:)` snapshots subscribers under a lock and invokes them
+  **synchronously on the publishing thread**; UI subscribers must dispatch to the
+  main queue themselves.
+- Events: `applicationLaunched`, `clipboardMonitoringChanged(isRunning:)`,
+  `historyChanged`, `configurationChanged`.
+
+`AppDelegate` composes the environment, logs `application_launched` and publishes
+`.applicationLaunched`. It terminates cleanly if configuration resolution fails.
+
+### 20.8 Composition root
+
+```text
+AppDelegate
+  └── ApplicationEnvironment (configuration, logger, preferences, events)
+        └── ApplicationCoordinator (menu bar, manager window)
+```
+
+`ApplicationEnvironment.live()` is the only place that constructs concrete
+infrastructure. Tests and future phases can inject any conforming type instead.
+
+### 20.9 Explicitly not implemented
+
+- Pasteboard reading, writing, polling or type enumeration.
+- Change-count tracking, deduplication or fingerprinting.
+- SQLite schema, queries, migrations or attachment I/O.
+- Retention cleanup execution (policy validation only; pin semantics remain
+  blocked by Q-07).
+- Classification rules, search normalization or queries.
+- Global shortcut registration, popup presentation or settings UI.
+- Permission prompts or synthetic paste.
+
+### 20.10 Verification performed
+
+- All application sources compile with `swiftc` for
+  `x86_64-apple-macos10.13` (macOS 13.7.8 host, SDK 13.3).
+- A scratch harness exercising the models, retention policy, event bus,
+  preferences, storage location, logging formatting, errors and configuration
+  passed 28 checks at runtime.
+- `OpenClipyTests` contains nine unit-test files covering the same surface.
+  XCTest itself could not run because Xcode is not installed on the development
+  machine; the project and test bundles remain unverified by `xcodebuild`.
+
+### 20.11 Decisions referenced
+
+TDR-001 (Swift/AppKit), TDR-002 (10.13 target), TDR-003 (no Swift concurrency),
+TDR-007 (storage abstraction), TDR-015 (availability discipline). See
+[`TECH_DECISIONS.md`](TECH_DECISIONS.md).

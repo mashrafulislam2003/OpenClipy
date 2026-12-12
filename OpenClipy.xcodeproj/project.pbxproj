@@ -18,6 +18,33 @@
 		C00000000000000000000009 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
 		C0000000000000000000000A /* AppBundleConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000009 /* AppBundleConfigurationTests.swift */; };
 		C0000000000000000000000B /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
+		A20000000000000000000001 /* ApplicationEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001 /* ApplicationEnvironment.swift */; };
+		A20000000000000000000002 /* ClipboardContentType.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* ClipboardContentType.swift */; };
+		A20000000000000000000003 /* ClipboardItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* ClipboardItem.swift */; };
+		A20000000000000000000004 /* ClipboardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* ClipboardService.swift */; };
+		A20000000000000000000005 /* RetentionPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000005 /* RetentionPolicy.swift */; };
+		A20000000000000000000006 /* HistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* HistoryService.swift */; };
+		A20000000000000000000007 /* ApplicationStorageLocation.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000007 /* ApplicationStorageLocation.swift */; };
+		A20000000000000000000008 /* StorageService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000008 /* StorageService.swift */; };
+		A20000000000000000000009 /* ClipboardCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000009 /* ClipboardCategory.swift */; };
+		A20000000000000000000010 /* OrganizationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000010 /* OrganizationService.swift */; };
+		A20000000000000000000011 /* SearchService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000011 /* SearchService.swift */; };
+		A20000000000000000000012 /* HotKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000012 /* HotKey.swift */; };
+		A20000000000000000000013 /* PopupPresenting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000013 /* PopupPresenting.swift */; };
+		A20000000000000000000014 /* AppError.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000014 /* AppError.swift */; };
+		A20000000000000000000015 /* AppConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000015 /* AppConfiguration.swift */; };
+		A20000000000000000000016 /* Logging.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000016 /* Logging.swift */; };
+		A20000000000000000000017 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000017 /* Preferences.swift */; };
+		A20000000000000000000018 /* EventBus.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000018 /* EventBus.swift */; };
+		A20000000000000000000019 /* ClipboardContentTypeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000019 /* ClipboardContentTypeTests.swift */; };
+		A20000000000000000000020 /* ClipboardItemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000020 /* ClipboardItemTests.swift */; };
+		A20000000000000000000021 /* RetentionPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000021 /* RetentionPolicyTests.swift */; };
+		A20000000000000000000022 /* ApplicationStorageLocationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000022 /* ApplicationStorageLocationTests.swift */; };
+		A20000000000000000000023 /* EventBusTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000023 /* EventBusTests.swift */; };
+		A20000000000000000000024 /* PreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000024 /* PreferencesTests.swift */; };
+		A20000000000000000000025 /* AppConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* AppConfigurationTests.swift */; };
+		A20000000000000000000026 /* LoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* LoggingTests.swift */; };
+		A20000000000000000000027 /* AppErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* AppErrorTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -52,6 +79,33 @@
 		B0000000000000000000000C /* OpenClipy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenClipy.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0000000000000000000000D /* OpenClipyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B0000000000000000000000E /* OpenClipyIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000000001 /* ApplicationEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationEnvironment.swift; sourceTree = "<group>"; };
+		A10000000000000000000002 /* ClipboardContentType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentType.swift; sourceTree = "<group>"; };
+		A10000000000000000000003 /* ClipboardItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardItem.swift; sourceTree = "<group>"; };
+		A10000000000000000000004 /* ClipboardService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardService.swift; sourceTree = "<group>"; };
+		A10000000000000000000005 /* RetentionPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetentionPolicy.swift; sourceTree = "<group>"; };
+		A10000000000000000000006 /* HistoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryService.swift; sourceTree = "<group>"; };
+		A10000000000000000000007 /* ApplicationStorageLocation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationStorageLocation.swift; sourceTree = "<group>"; };
+		A10000000000000000000008 /* StorageService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StorageService.swift; sourceTree = "<group>"; };
+		A10000000000000000000009 /* ClipboardCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardCategory.swift; sourceTree = "<group>"; };
+		A10000000000000000000010 /* OrganizationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrganizationService.swift; sourceTree = "<group>"; };
+		A10000000000000000000011 /* SearchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchService.swift; sourceTree = "<group>"; };
+		A10000000000000000000012 /* HotKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotKey.swift; sourceTree = "<group>"; };
+		A10000000000000000000013 /* PopupPresenting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupPresenting.swift; sourceTree = "<group>"; };
+		A10000000000000000000014 /* AppError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppError.swift; sourceTree = "<group>"; };
+		A10000000000000000000015 /* AppConfiguration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfiguration.swift; sourceTree = "<group>"; };
+		A10000000000000000000016 /* Logging.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Logging.swift; sourceTree = "<group>"; };
+		A10000000000000000000017 /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
+		A10000000000000000000018 /* EventBus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventBus.swift; sourceTree = "<group>"; };
+		A10000000000000000000019 /* ClipboardContentTypeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentTypeTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000020 /* ClipboardItemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardItemTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000021 /* RetentionPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetentionPolicyTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000022 /* ApplicationStorageLocationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationStorageLocationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000023 /* EventBusTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventBusTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000024 /* PreferencesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreferencesTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000025 /* AppConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigurationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000026 /* LoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000027 /* AppErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppErrorTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -131,6 +185,7 @@
 		A00000000000000000000006 /* App */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000001 /* ApplicationEnvironment.swift */,
 				B00000000000000000000001 /* main.swift */,
 				B00000000000000000000002 /* AppDelegate.swift */,
 				B00000000000000000000003 /* ApplicationCoordinator.swift */,
@@ -161,6 +216,11 @@
 		A00000000000000000000009 /* Support */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000014 /* AppError.swift */,
+				A10000000000000000000015 /* AppConfiguration.swift */,
+				A10000000000000000000016 /* Logging.swift */,
+				A10000000000000000000017 /* Preferences.swift */,
+				A10000000000000000000018 /* EventBus.swift */,
 				B00000000000000000000006 /* AppInfo.swift */,
 			);
 			path = Support;
@@ -177,6 +237,9 @@
 		A0000000000000000000000B /* Clipboard */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000002 /* ClipboardContentType.swift */,
+				A10000000000000000000003 /* ClipboardItem.swift */,
+				A10000000000000000000004 /* ClipboardService.swift */,
 			);
 			path = Clipboard;
 			sourceTree = "<group>";
@@ -184,6 +247,8 @@
 		A0000000000000000000000C /* History */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000005 /* RetentionPolicy.swift */,
+				A10000000000000000000006 /* HistoryService.swift */,
 			);
 			path = History;
 			sourceTree = "<group>";
@@ -191,6 +256,8 @@
 		A0000000000000000000000D /* Organization */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000009 /* ClipboardCategory.swift */,
+				A10000000000000000000010 /* OrganizationService.swift */,
 			);
 			path = Organization;
 			sourceTree = "<group>";
@@ -198,6 +265,7 @@
 		A0000000000000000000000E /* Search */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000011 /* SearchService.swift */,
 			);
 			path = Search;
 			sourceTree = "<group>";
@@ -205,6 +273,8 @@
 		A0000000000000000000000F /* Storage */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000007 /* ApplicationStorageLocation.swift */,
+				A10000000000000000000008 /* StorageService.swift */,
 			);
 			path = Storage;
 			sourceTree = "<group>";
@@ -212,6 +282,7 @@
 		A00000000000000000000013 /* Hotkeys */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000012 /* HotKey.swift */,
 			);
 			path = Hotkeys;
 			sourceTree = "<group>";
@@ -219,6 +290,7 @@
 		A00000000000000000000014 /* Popup */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000013 /* PopupPresenting.swift */,
 			);
 			path = Popup;
 			sourceTree = "<group>";
@@ -249,6 +321,15 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000019 /* ClipboardContentTypeTests.swift */,
+				A10000000000000000000020 /* ClipboardItemTests.swift */,
+				A10000000000000000000021 /* RetentionPolicyTests.swift */,
+				A10000000000000000000022 /* ApplicationStorageLocationTests.swift */,
+				A10000000000000000000023 /* EventBusTests.swift */,
+				A10000000000000000000024 /* PreferencesTests.swift */,
+				A10000000000000000000025 /* AppConfigurationTests.swift */,
+				A10000000000000000000026 /* LoggingTests.swift */,
+				A10000000000000000000027 /* AppErrorTests.swift */,
 				B00000000000000000000008 /* AppInfoTests.swift */,
 			);
 			path = UnitTests;
@@ -369,6 +450,24 @@
 				C00000000000000000000004 /* MenuBarController.swift in Sources */,
 				C00000000000000000000005 /* ManagerWindowController.swift in Sources */,
 				C00000000000000000000006 /* AppInfo.swift in Sources */,
+				A20000000000000000000001 /* ApplicationEnvironment.swift in Sources */,
+				A20000000000000000000002 /* ClipboardContentType.swift in Sources */,
+				A20000000000000000000003 /* ClipboardItem.swift in Sources */,
+				A20000000000000000000004 /* ClipboardService.swift in Sources */,
+				A20000000000000000000005 /* RetentionPolicy.swift in Sources */,
+				A20000000000000000000006 /* HistoryService.swift in Sources */,
+				A20000000000000000000007 /* ApplicationStorageLocation.swift in Sources */,
+				A20000000000000000000008 /* StorageService.swift in Sources */,
+				A20000000000000000000009 /* ClipboardCategory.swift in Sources */,
+				A20000000000000000000010 /* OrganizationService.swift in Sources */,
+				A20000000000000000000011 /* SearchService.swift in Sources */,
+				A20000000000000000000012 /* HotKey.swift in Sources */,
+				A20000000000000000000013 /* PopupPresenting.swift in Sources */,
+				A20000000000000000000014 /* AppError.swift in Sources */,
+				A20000000000000000000015 /* AppConfiguration.swift in Sources */,
+				A20000000000000000000016 /* Logging.swift in Sources */,
+				A20000000000000000000017 /* Preferences.swift in Sources */,
+				A20000000000000000000018 /* EventBus.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -377,6 +476,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				C00000000000000000000008 /* AppInfoTests.swift in Sources */,
+				A20000000000000000000019 /* ClipboardContentTypeTests.swift in Sources */,
+				A20000000000000000000020 /* ClipboardItemTests.swift in Sources */,
+				A20000000000000000000021 /* RetentionPolicyTests.swift in Sources */,
+				A20000000000000000000022 /* ApplicationStorageLocationTests.swift in Sources */,
+				A20000000000000000000023 /* EventBusTests.swift in Sources */,
+				A20000000000000000000024 /* PreferencesTests.swift in Sources */,
+				A20000000000000000000025 /* AppConfigurationTests.swift in Sources */,
+				A20000000000000000000026 /* LoggingTests.swift in Sources */,
+				A20000000000000000000027 /* AppErrorTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

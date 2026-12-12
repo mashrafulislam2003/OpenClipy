@@ -2,16 +2,39 @@ import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var coordinator: ApplicationCoordinator?
+    private var environment: ApplicationEnvironment?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let coordinator = ApplicationCoordinator()
-        coordinator.start()
-        self.coordinator = coordinator
+        do {
+            let environment = try ApplicationEnvironment.live()
+            self.environment = environment
+
+            environment.logger.log(
+                LogEvent(
+                    category: "lifecycle",
+                    name: "application_launched",
+                    level: .info,
+                    values: [
+                        "version": .identifier(environment.configuration.info.version)
+                    ]
+                )
+            )
+
+            let coordinator = ApplicationCoordinator()
+            coordinator.start()
+            self.coordinator = coordinator
+
+            environment.events.publish(.applicationLaunched)
+        } catch {
+            NSLog("OpenClipy failed to start: %@", String(describing: error))
+            NSApp.terminate(nil)
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         coordinator?.stop()
         coordinator = nil
+        environment = nil
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

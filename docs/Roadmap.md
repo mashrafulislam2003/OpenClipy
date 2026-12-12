@@ -17,7 +17,7 @@ be approved by the product owner first — they are listed in
 | 1 | Toolchain and macOS 10.13 deployment-target validation | Validation | In progress — toolchain identified; 10.13 runtime validation blocked |
 | 2 | Minimal AppKit menu-bar application scaffold | Validation | In progress — scaffold builds; launch on 10.13 unverified |
 | 3 | Pasteboard change detection and type enumeration prototype | Validation | Planned — not started |
-| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | Planned — not started |
+| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | In progress — models and protocols implemented; capture pipeline not started |
 | 5 | SQLite persistence layer and schema migrations | Core capture & storage | Planned — not started |
 | 6 | Text and URL capture | Core capture & storage | Planned — not started |
 | 7 | Deduplication and history ordering | Core capture & storage | Planned — not started |

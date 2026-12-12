@@ -2,10 +2,12 @@
 
 This guide explains how to work in the OpenClipy repository.
 
-> **Current state (Phase 03):** a native AppKit Xcode project exists with an app
+> **Current state (Phase 04):** a native AppKit Xcode project exists with an app
 > target and two hosted test targets. The app is a menu-bar agent (`LSUIElement`)
-> with a placeholder manager window. **No clipboard functionality is implemented** —
-> capture, history, storage, hotkeys, search and organization are later phases.
+> with a placeholder manager window, plus the core foundation: clipboard and
+> history models, service protocols, configuration, a payload-safe logger, an
+> error model and an in-process event bus. **No clipboard capture, storage, search,
+> hotkeys or real UI is implemented yet.**
 >
 > The development machine used for this repository currently has **no Xcode
 > installed** (Command Line Tools only), so `xcodebuild` is unavailable locally.
@@ -67,7 +69,15 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/UI/Manager/` | Manager window controller (placeholder content) |
 | `OpenClipy/Support/` | `AppInfo` (bundle metadata) |
 | `OpenClipy/Resources/` | `Info.plist` |
-| `OpenClipy/Clipboard/`, `History/`, `Organization/`, `Search/`, `Storage/`, `Hotkeys/`, `UI/{Popup,Settings,Components}` | Empty module folders reserved for their phases |
+| `OpenClipy/Clipboard/` | Content types, item/representation models, reading/writing/monitoring protocols |
+| `OpenClipy/History/` | Repository/service protocols, retention policy |
+| `OpenClipy/Storage/` | Storage location resolution, attachment protocol |
+| `OpenClipy/Organization/` | Category value type, classifier protocol |
+| `OpenClipy/Search/` | Query value type, search protocol |
+| `OpenClipy/Hotkeys/` | Hotkey value type, registration protocol |
+| `OpenClipy/UI/Popup/` | Popup presentation protocol |
+| `OpenClipy/UI/Settings/`, `Components/` | Empty folders reserved for their phases |
+| `OpenClipy/Support/` | Configuration, preferences, logging, errors, event bus |
 | `OpenClipyTests/UnitTests/` | Fast, deterministic tests |
 | `OpenClipyTests/IntegrationTests/` | Hosted tests that inspect the built app bundle |
 | `docs/` | Specifications, research, guides, decisions |
@@ -151,8 +161,9 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage is intentionally minimal: `AppInfo` formatting and a check that
-  the built app declares `LSMinimumSystemVersion = 10.13` and `LSUIElement`.
+- Current coverage: nine unit-test files for content types, items, retention,
+  storage location, event bus, preferences, configuration, logging and errors,
+  plus the hosted bundle-configuration test. XCTest requires Xcode.
 - Run with `./scripts/test.sh` or ⌘U. XCTest ships with Xcode; it is not part of
   the standalone Command Line Tools, so tests cannot run without Xcode.
 - New behavior requires tests for deterministic logic. Manual integration testing
