@@ -734,7 +734,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             previewContainer.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
             previewContainer.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
             previewContainer.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            previewContainer.heightAnchor.constraint(equalToConstant: 92),
+            previewContainer.heightAnchor.constraint(equalToConstant: 72),
 
             scrollView.topAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: 8),
             scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 10),
@@ -776,8 +776,10 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         let textLabel = NSTextField(wrappingLabelWithString: "")
         textLabel.font = NSFont.systemFont(ofSize: 12)
-        textLabel.maximumNumberOfLines = 3
+        textLabel.maximumNumberOfLines = 2
         textLabel.lineBreakMode = .byTruncatingTail
+        textLabel.usesSingleLineMode = false
+        textLabel.cell?.wraps = true
         textLabel.setAccessibilityLabel("Preview")
         textLabel.setAccessibilityIdentifier("popup.preview")
 
@@ -804,6 +806,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             leading,
             textLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
             textLabel.topAnchor.constraint(equalTo: container.topAnchor),
+            textLabel.bottomAnchor.constraint(lessThanOrEqualTo: metaLabel.topAnchor, constant: -4),
 
             metaLabel.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
             metaLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),

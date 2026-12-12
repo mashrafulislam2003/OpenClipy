@@ -1714,3 +1714,35 @@ unvalidated; no compatibility claim is made.
 - No macOS 10.13/14/15 runtime testing and no Apple Silicon target.
 - No VoiceOver, display-scaling or multi-display manual testing.
 - No signed installer or notarized build.
+
+## 36. Phases 22–23 implementation record — QA and UI polish
+
+### 36.1 Testing
+
+- End-to-end QA harness: 47 checks covering all seven content types, dedupe,
+  empty/multi-representation payloads, search and every filter, tags/collections,
+  pins, 500-item cap and retention with pinned exemption, persistence, deletion,
+  restoration, privacy, and Carbon shortcut registration.
+- Prior harnesses re-run: engine 37, processing 45, history 28, storage 31,
+  organization 22, hotkeys 21, settings 16.
+- Privacy harness 25 and performance/accessibility harness re-run.
+- Static compatibility script, test parsing, docs links, YAML and project graph
+  checks pass.
+- Results and gaps: [`QA_REPORT.md`](QA_REPORT.md).
+
+### 36.2 UI fixes
+
+1. **Grid/separator appearance bug.** Layer `CGColor` values were resolved once
+   from dynamic colors, so cards stayed dark in light appearance and did not
+   follow appearance changes. Cards and separators now draw with dynamic
+   `NSColor` at draw time; appearance changes invalidate display (10.14+).
+2. **Popup preview.** Fixed 92 pt block with one-line truncation replaced by a
+   72 pt block with two-line wrapping and a bottom constraint.
+3. **Exclusions empty state.** Centered “No excluded applications” label, hidden
+   when rows exist.
+
+### 36.3 Constraints preserved
+
+- No redesign, no new features, no change to retention or privacy rules.
+- The 10.13 deployment target and banned-API policy still pass.
+- XCTest, `xcodebuild`, macOS 10.13 runtime and VoiceOver remain unexecuted.

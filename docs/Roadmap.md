@@ -39,7 +39,7 @@ be approved by the product owner first — they are listed in
 | 23 | Image thumbnails and preview performance | Format breadth | In progress — processing implemented; storage and restore pending |
 | 24 | Search specification and decision record | Search | Complete — decision 0002 approved (no FTS, no OCR/code-aware) |
 | 25 | Scoped search and filtering | Search | In progress — instant/fuzzy text, type/date/app/tag/collection filters implemented; tag/collection UI pending |
-| 26 | Privacy controls, accessibility audit and performance benchmarks | Hardening & release | In progress — privacy controls and accessibility metadata implemented; VoiceOver/manual audits and release-build benchmarks pending |
+| 26 | Privacy controls, accessibility audit and performance benchmarks | Hardening & release | In progress — privacy controls, accessibility metadata, QA sweep and UI polish complete; XCTest/CI, macOS 10.13 runtime, VoiceOver and release-build benchmarks pending |
 | 27 | Signing, notarization, packaging and compatibility matrix | Hardening & release | Planned — not started |
 
 ---

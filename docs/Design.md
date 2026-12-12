@@ -29,6 +29,10 @@
 > manager and settings, with programmatic traversal checks. VoiceOver and manual
 > keyboard walkthroughs remain outstanding; see
 > [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md).
+>
+> Phase 23 polish: the popup preview is a compact two-line block, grid cards and
+> separators follow the effective appearance, and the exclusions list has an
+> empty state. QA results are recorded in [`QA_REPORT.md`](QA_REPORT.md).
 
 ## 1. Product experience
 

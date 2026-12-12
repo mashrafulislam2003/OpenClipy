@@ -40,6 +40,22 @@ performed; no claim of full accessibility conformance is made.
 - Accessibility permission is explained when auto-paste is unavailable.
 - The menu bar item title reflects the monitoring state.
 
+## Phase 23 UI review
+
+Actual window-server captures were reviewed for the popup, manager and settings
+in light and dark appearance, the manager at its minimum 1,100×520 size in list
+and grid modes, and all five settings tabs. Adjustments made:
+
+- Grid card backgrounds/borders and separators now draw with dynamic colors, so
+  light appearance no longer shows dark cards and appearance switches update
+  correctly.
+- The popup preview is shorter (72 pt) and wraps to two lines with a bottom
+  constraint, removing a large empty gap.
+- The exclusions table now shows a centered “No excluded applications” empty
+  state.
+
+No layout clipping was found at the manager minimum size or in any settings tab.
+
 ## Automated checks executed
 
 | Check | Method | Result |

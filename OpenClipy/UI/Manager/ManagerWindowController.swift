@@ -1524,10 +1524,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     private func makeSeparator() -> NSView {
-        let view = NSView()
-        view.wantsLayer = true
-        view.layer?.backgroundColor = NSColor.gridColor.cgColor
-        return view
+        return DrawnSeparatorView()
     }
 
     private func makeSidebar() -> NSView {
@@ -2589,5 +2586,19 @@ private final class ManagerItemCell: NSTableCellView {
         subtitleLabel.stringValue = viewModel.subtitle
         pinLabel.isHidden = !viewModel.isPinned
         setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
+    }
+}
+
+
+private final class DrawnSeparatorView: NSView {
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.gridColor.setFill()
+        bounds.fill()
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }

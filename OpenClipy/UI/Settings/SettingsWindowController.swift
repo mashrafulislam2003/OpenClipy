@@ -15,6 +15,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private var sensitiveFilteringCheckbox: NSButton?
     private var contentTypeCheckboxes: [ClipboardContentType: NSButton] = [:]
     private var bundleTable: NSTableView?
+    private var bundleEmptyLabel: NSTextField?
     private var bundleField: NSTextField?
     private var bundleIdentifiers: [String] = []
     private var popupRecorder: ShortcutRecorderButton?
@@ -146,6 +147,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             bundleIdentifiers.append(value)
             bundleIdentifiers.sort()
             bundleTable?.reloadData()
+            updateBundleEmptyState()
         }
         bundleField?.stringValue = ""
     }
@@ -213,11 +215,16 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
 
         bundleIdentifiers = current.excludedBundleIdentifiers.sorted()
         bundleTable?.reloadData()
+        updateBundleEmptyState()
 
         if let shortcuts = shortcuts {
             popupRecorder?.updateHotKey(shortcuts.currentHotKey(for: .showPopup))
             managerRecorder?.updateHotKey(shortcuts.currentHotKey(for: .showManager))
         }
+    }
+
+    private func updateBundleEmptyState() {
+        bundleEmptyLabel?.isHidden = !bundleIdentifiers.isEmpty
     }
 
     private func showStatus(_ message: String, isError: Bool) {
@@ -448,7 +455,30 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         scroll.hasVerticalScroller = true
         scroll.borderType = .bezelBorder
         scroll.translatesAutoresizingMaskIntoConstraints = false
-        scroll.heightAnchor.constraint(equalToConstant: 120).isActive = true
+
+        let tableContainer = NSView()
+        tableContainer.translatesAutoresizingMaskIntoConstraints = false
+        tableContainer.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        tableContainer.addSubview(scroll)
+
+        let emptyLabel = NSTextField(labelWithString: "No excluded applications")
+        emptyLabel.font = NSFont.systemFont(ofSize: 11)
+        emptyLabel.textColor = .tertiaryLabelColor
+        emptyLabel.alignment = .center
+        emptyLabel.translatesAutoresizingMaskIntoConstraints = false
+        tableContainer.addSubview(emptyLabel)
+        bundleEmptyLabel = emptyLabel
+
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: tableContainer.topAnchor),
+            scroll.leadingAnchor.constraint(equalTo: tableContainer.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: tableContainer.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: tableContainer.bottomAnchor),
+            emptyLabel.centerXAnchor.constraint(equalTo: tableContainer.centerXAnchor),
+            emptyLabel.centerYAnchor.constraint(equalTo: tableContainer.centerYAnchor),
+            emptyLabel.leadingAnchor.constraint(greaterThanOrEqualTo: tableContainer.leadingAnchor, constant: 8),
+            emptyLabel.trailingAnchor.constraint(lessThanOrEqualTo: tableContainer.trailingAnchor, constant: -8)
+        ])
 
         let field = NSTextField()
         field.placeholderString = "com.example.app"
@@ -487,7 +517,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             sectionTitle("Excluded Content Types"),
             typeStack,
             sectionTitle("Excluded Applications (bundle identifiers)"),
-            scroll,
+            tableContainer,
             addRow,
             note
         ])

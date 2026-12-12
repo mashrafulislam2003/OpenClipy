@@ -3,7 +3,7 @@ import AppKit
 final class ManagerGridItem: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("ManagerGridItem")
 
-    private let cardView = NSView()
+    private let cardView = GridCardView()
     private let badgeLabel = NSTextField(labelWithString: "")
     private let titleLabel = NSTextField(wrappingLabelWithString: "")
     private let subtitleLabel = NSTextField(labelWithString: "")
@@ -13,12 +13,6 @@ final class ManagerGridItem: NSCollectionViewItem {
 
     override func loadView() {
         view = NSView()
-
-        cardView.wantsLayer = true
-        cardView.layer?.cornerRadius = 8
-        cardView.layer?.borderWidth = 1
-        cardView.layer?.borderColor = NSColor.gridColor.cgColor
-        cardView.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
 
         badgeLabel.font = NSFont.userFixedPitchFont(ofSize: 9)
         badgeLabel.textColor = .secondaryLabelColor
@@ -70,10 +64,7 @@ final class ManagerGridItem: NSCollectionViewItem {
 
     override var isSelected: Bool {
         didSet {
-            cardView.layer?.borderColor = isSelected
-                ? NSColor.controlAccentColorFallback.cgColor
-                : NSColor.gridColor.cgColor
-            cardView.layer?.borderWidth = isSelected ? 2 : 1
+            cardView.isSelected = isSelected
         }
     }
 
@@ -98,8 +89,32 @@ final class ManagerGridItem: NSCollectionViewItem {
     }
 }
 
-private extension NSColor {
-    static var controlAccentColorFallback: NSColor {
-        NSColor.systemBlue
+private final class GridCardView: NSView {
+    var isSelected = false {
+        didSet {
+            needsDisplay = true
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let lineWidth: CGFloat = isSelected ? 2 : 1
+        let path = NSBezierPath(
+            roundedRect: bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2),
+            xRadius: 8,
+            yRadius: 8
+        )
+
+        NSColor.controlBackgroundColor.setFill()
+        path.fill()
+
+        (isSelected ? NSColor.systemBlue : NSColor.gridColor).setStroke()
+        path.lineWidth = lineWidth
+        path.stroke()
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
     }
 }
