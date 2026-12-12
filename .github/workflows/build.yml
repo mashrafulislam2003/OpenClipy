@@ -1,0 +1,106 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build (macOS)
+    # macOS 10.13 is the deployment target. An Intel runner is the environment
+    # most likely to support it. Revisit this pin once an Xcode project exists:
+    # the required Xcode version and runner image are still unvalidated.
+    runs-on: macos-13
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Detect Xcode project or workspace
+        id: project
+        run: |
+          set -euo pipefail
+          found="$(find . -maxdepth 2 \
+            \( -name '*.xcworkspace' -o -name '*.xcodeproj' \) \
+            -not -path './.git/*' \
+            -not -path '*/build/*' \
+            -not -path '*/DerivedData/*' \
+            -print -quit)"
+
+          if [ -n "$found" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Detected project: $found"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Build skipped::No Xcode project or workspace found. Nothing was built."
+            {
+              echo "## Build result: SKIPPED"
+              echo ""
+              echo "No Xcode project or workspace exists in this repository yet."
+              echo "No application build was performed, and this run makes **no claim**"
+              echo "that the project builds or that macOS 10.13 compatibility works."
+              echo ""
+              echo "This workflow becomes active as soon as a project and scheme are added."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Validate deployment target
+        if: steps.project.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          echo "Collecting MACOSX_DEPLOYMENT_TARGET values..."
+
+          values="$(grep -rhoE 'MACOSX_DEPLOYMENT_TARGET[[:space:]]*=[[:space:]]*[0-9]+(\.[0-9]+)*' \
+            --include='project.pbxproj' \
+            --include='*.xcconfig' \
+            . 2>/dev/null | sed -E 's/.*=[[:space:]]*//' | sort -u || true)"
+
+          if [ -z "$values" ]; then
+            echo "::error title=Missing deployment target::No MACOSX_DEPLOYMENT_TARGET found in project.pbxproj or any .xcconfig. OpenClipy requires macOS 10.13."
+            exit 1
+          fi
+
+          echo "Found deployment targets:"
+          echo "$values"
+
+          newest="$(printf '%s\n10.13\n' "$values" | sort -V | tail -n 1)"
+          if [ "$newest" != "10.13" ]; then
+            echo "::error title=Deployment target too new::Found deployment target '$newest'. OpenClipy targets macOS 10.13 and must not require a newer OS."
+            exit 1
+          fi
+
+          while IFS= read -r value; do
+            if [ "$value" != "10.13" ]; then
+              echo "::warning title=Deployment target below baseline::Found deployment target '$value'. The agreed baseline is 10.13."
+            fi
+          done <<< "$values"
+
+          {
+            echo "## Deployment target"
+            echo ""
+            echo '```'
+            echo "$values"
+            echo '```'
+            echo ""
+            echo "Baseline: macOS 10.13. Presence of the setting is not proof that"
+            echo "runtime compatibility on macOS 10.13 has been tested."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build
+        if: steps.project.outputs.present == 'true'
+        run: ./scripts/build.sh --configuration Debug

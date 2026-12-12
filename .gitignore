@@ -1,0 +1,71 @@
+# ---------------------------------------------------------------------------
+# OpenClipy .gitignore
+#
+# Xcode project files (*.xcodeproj, project.pbxproj), shared schemes, compiled
+# storyboards/xibs and Package.resolved are intentionally NOT ignored: they are
+# required to build the project.
+# ---------------------------------------------------------------------------
+
+# macOS system files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Xcode — user-specific state
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+project.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+
+# Build output
+DerivedData/
+build/
+.build/
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+*.hmap
+*.ipa
+*.dmg
+*.app
+
+# Test results and coverage
+*.xcresult
+TestResults/
+coverage/
+
+# Dependency build artifacts
+Pods/
+Carthage/Build/
+Carthage/Checkouts/
+.swiftpm/
+
+# Fastlane generated output
+fastlane/report.xml
+fastlane/README.md
+fastlane/test_output/
+fastlane/Preview.html
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Logs (never commit captured logs; clipboard payloads must never be logged)
+*.log
+logs/
+
+# Agent / editor state
+.commandcode/
+.idea/
+.vscode/
+
+# Temporary files
+*.swp
+*.swo
+*~
+*.tmp
+*.bak
