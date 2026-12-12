@@ -137,8 +137,9 @@ behavior.
 
 ## 6. Verification plan
 
-Nothing below has been executed. Each check produces recorded evidence and closes
-the corresponding item in [`TECHNICAL_RESEARCH.md`](TECHNICAL_RESEARCH.md) §10.
+The compile/static checks and current-macOS runtime checks below have been
+executed on the development machine (macOS 13.7.8, Intel). macOS 10.13 runtime
+checks remain unexecuted. See §8 for the Phase 20 snapshot.
 
 | ID | Check | Method | Environment | Blocks |
 |---|---|---|---|---|
@@ -173,3 +174,28 @@ the corresponding item in [`TECHNICAL_RESEARCH.md`](TECHNICAL_RESEARCH.md) §10.
 **Decision input for Q-13:** if no macOS 10.13 hardware or VM can be obtained, the
 project can still *build* for 10.13, but cannot honestly *claim* 10.13 support.
 Either acquire a test environment or revise the compatibility claim.
+
+## 8. Phase 20 verification snapshot
+
+| Area | Result | Evidence |
+|---|---|---|
+| Deployment target | Pass — 10.13 in project settings | `scripts/check-compatibility.sh` |
+| Compile for 10.13 | Pass — type-check with `-target x86_64-apple-macos10.13` | Swift 5.8.1 / SDK 13.3 |
+| Binary architecture | Pass — `Mach-O 64-bit executable x86_64` | `file` |
+| Minimum OS in binary | Pass — `LC_VERSION_MIN_MACOSX version 10.13` | `vtool -show-build` |
+| Banned APIs/frameworks | Pass — no async/await/actor, SwiftUI, Combine, UTType, SF Symbols, SMAppService, Vision, networking | `scripts/check-compatibility.sh` |
+| Launch on macOS 13.7.8 Intel | Pass — app starts, windows build, menu bar installs | Local launch and harnesses |
+| Popup/manager/settings behavior | Pass at metadata level — windows build and expose accessibility identifiers | Phase 21 harness |
+| Clipboard monitoring | Pass — capture pipeline exercised with real pasteboard reader/writer in harnesses | Prior phases + Phase 19 harness |
+| Global shortcut registration | Pass locally in an earlier harness; real Carbon registration runs at launch | Phase 16/17 harnesses |
+| Idle CPU / memory | **Not measured** | Requires Instruments |
+| macOS 10.13 runtime | **Not executed** | No 10.13 hardware/VM |
+| macOS 10.14–10.15 runtime | **Not executed** | No environments |
+| macOS 11–26 runtime | **Not executed** except 13.7.8 | No environments |
+| Apple Silicon | **Not targeted** — Intel-only artifact by decision | `ARCHITECTURE_RECOMMENDATION.md` |
+| Installation package | **Not produced** — no Xcode/signing | Distribution decision Q-11 |
+| XCTest / `xcodebuild` | **Not executed** — Xcode absent | Local environment |
+
+**Claim status:** the project builds for 10.13 and runs on the Intel test machine,
+but macOS 10.13 compatibility is **not validated**. Q-13 remains open; do not
+advertise 10.13 support until V-03 runs on real hardware or a VM.

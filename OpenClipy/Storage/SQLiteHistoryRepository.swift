@@ -112,6 +112,12 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
         return try attachOrganization(to: [entry.withRepresentations(representations)]).first
     }
 
+    func fetchRetentionCandidates() throws -> [ClipboardItem] {
+        try database.query("SELECT * FROM entries") { statement in
+            try self.mapEntry(statement)
+        }
+    }
+
     func fetchCandidates(filters: SearchFilters) throws -> [ClipboardItem] {
         var conditions: [String] = []
         var bindings: [SQLiteValue] = []
@@ -156,18 +162,34 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
         }
 
         let whereClause = conditions.isEmpty ? "" : " WHERE " + conditions.joined(separator: " AND ")
-        let entries = try database.query(
+        return try database.query(
             "SELECT e.* FROM entries e\(whereClause) ORDER BY e.captured_at DESC, e.id DESC",
             bindings
         ) { statement in
             try self.mapEntry(statement)
         }
+    }
+
+    func fetchItems(ids: [UUID]) throws -> [ClipboardItem] {
+        guard !ids.isEmpty else {
+            return []
+        }
+
+        let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
+        let entries = try database.query(
+            "SELECT * FROM entries WHERE id IN (\(placeholders))",
+            ids.map { SQLiteValue.text($0.uuidString) }
+        ) { statement in
+            try self.mapEntry(statement)
+        }
 
         let representations = try fetchRepresentations(for: entries.map { $0.id })
-        let items = entries.map { entry in
+        let hydrated = try attachOrganization(to: entries.map { entry in
             entry.withRepresentations(representations[entry.id] ?? [])
-        }
-        return try attachOrganization(to: items)
+        })
+
+        let map = Dictionary(uniqueKeysWithValues: hydrated.map { ($0.id, $0) })
+        return ids.compactMap { map[$0] }
     }
 
     func fetchAll() throws -> [ClipboardItem] {

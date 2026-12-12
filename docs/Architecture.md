@@ -1672,3 +1672,45 @@ secret-filter toggle live in Settings.
 - Static review found no network APIs in the source.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed; macOS
   10.13 and external-volume permission behavior are untested.
+
+## 35. Phases 19–21 implementation record — performance, compatibility, accessibility
+
+### 35.1 Performance
+
+- `HistoryStore.fetchRetentionCandidates()` returns entries without
+  representations or organization rows; retention cleanup uses it.
+- Search loads lightweight candidates, ranks them, then hydrates only the
+  limited result set through `fetchItems(ids:)`.
+- Popup keeps a bounded 20-image preview cache; the manager's thumbnail cache
+  remains bounded at 120.
+- Popup and manager reloads are debounced (150/200 ms) and pending work is
+  cancelled when a window hides or closes.
+- Measurements: [`PERFORMANCE_REPORT.md`](PERFORMANCE_REPORT.md).
+
+### 35.2 Compatibility tooling
+
+`scripts/check-compatibility.sh` verifies the 10.13 deployment target, type-checks
+the sources for `x86_64-apple-macos10.13`, and rejects async/concurrency, SwiftUI,
+Combine, UniformTypeIdentifiers, SF Symbols, `SMAppService`, Vision and network
+APIs. The manual binary reports `x86_64` with minimum macOS 10.13.
+
+Runtime compatibility is documented in
+[`COMPATIBILITY_MATRIX.md`](COMPATIBILITY_MATRIX.md) §8. macOS 10.13 remains
+unvalidated; no compatibility claim is made.
+
+### 35.3 Accessibility
+
+- Accessibility labels and identifiers added to popup, manager and settings
+  controls; clipboard rows expose a combined badge/title/subtitle label.
+- Keyboard handling remains as documented; pause/resume is reachable from the
+  menu bar.
+- Semantic system colors and fonts respect appearance and contrast settings.
+- Programmatic traversal checks pass. VoiceOver and keyboard-only walkthroughs
+  are still required: [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md).
+
+### 35.4 Explicit gaps
+
+- No Instruments session, release-build benchmark, idle CPU or memory measurement.
+- No macOS 10.13/14/15 runtime testing and no Apple Silicon target.
+- No VoiceOver, display-scaling or multi-display manual testing.
+- No signed installer or notarized build.

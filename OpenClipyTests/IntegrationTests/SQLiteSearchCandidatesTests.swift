@@ -75,14 +75,19 @@ final class SQLiteSearchCandidatesTests: XCTestCase {
         return collectionID
     }
 
-    func testWithoutFiltersReturnsAllCandidatesWithRepresentations() throws {
-        try repository.insert(makeItem("alpha", capturedAt: 1))
-        try repository.insert(makeItem("beta", capturedAt: 2))
+    func testCandidatesAreLightweightAndHydrateOnDemand() throws {
+        let first = makeItem("alpha", capturedAt: 1)
+        let second = makeItem("beta", capturedAt: 2)
+        try repository.insert(first)
+        try repository.insert(second)
 
         let candidates = try repository.fetchCandidates(filters: SearchFilters())
-
         XCTAssertEqual(candidates.map { $0.previewText }, ["beta", "alpha"])
-        XCTAssertEqual(candidates.first?.representations.count, 1)
+        XCTAssertTrue(candidates.allSatisfy { $0.representations.isEmpty })
+
+        let hydrated = try repository.fetchItems(ids: [first.id, second.id])
+        XCTAssertEqual(hydrated.map { $0.id }, [first.id, second.id])
+        XCTAssertEqual(hydrated.first?.representations.count, 1)
     }
 
     func testTagFilterUsesNormalizedName() throws {

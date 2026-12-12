@@ -5,6 +5,7 @@ private final class FakeSearchCandidates: SearchCandidatesProviding {
     var items: [ClipboardItem] = []
     var error: AppError?
     private(set) var receivedFilters: [SearchFilters] = []
+    private(set) var fetchedIDBatches: [[UUID]] = []
 
     func fetchCandidates(filters: SearchFilters) throws -> [ClipboardItem] {
         receivedFilters.append(filters)
@@ -12,6 +13,13 @@ private final class FakeSearchCandidates: SearchCandidatesProviding {
             throw error
         }
         return items
+    }
+
+    func fetchItems(ids: [UUID]) throws -> [ClipboardItem] {
+        fetchedIDBatches.append(ids)
+        return ids.compactMap { id in
+            items.first { $0.id == id }
+        }
     }
 }
 
@@ -41,6 +49,23 @@ final class ClipboardSearchServiceTests: XCTestCase {
         let results = try service.search(SearchQuery(text: "alp"), limit: 10)
 
         XCTAssertEqual(results.map { $0.previewText }, ["alpha"])
+    }
+
+    func testResultsAreHydratedFromStore() throws {
+        store.items = [item("alpha"), item("beta")]
+        let expected = store.items[0]
+
+        let results = try service.search(SearchQuery(text: "alp"), limit: 10)
+
+        XCTAssertEqual(results.map { $0.id }, [expected.id])
+        XCTAssertEqual(store.fetchedIDBatches, [[expected.id]])
+    }
+
+    func testEmptyMatchesDoNotHydrate() throws {
+        store.items = [item("alpha")]
+
+        XCTAssertTrue(try service.search(SearchQuery(text: "zzz"), limit: 10).isEmpty)
+        XCTAssertTrue(store.fetchedIDBatches.isEmpty)
     }
 
     func testFiltersAreForwardedToStore() throws {

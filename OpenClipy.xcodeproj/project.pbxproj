@@ -145,6 +145,7 @@
 		A20000000000000000000127 /* SensitiveContentDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000127 /* SensitiveContentDetector.swift */; };
 		A20000000000000000000128 /* SensitiveContentDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000128 /* SensitiveContentDetectorTests.swift */; };
 		A20000000000000000000129 /* PrivacyPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000129 /* PrivacyPipelineTests.swift */; };
+		A20000000000000000000130 /* AccessibilitySmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000130 /* AccessibilitySmokeTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -306,6 +307,7 @@
 		A10000000000000000000127 /* SensitiveContentDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveContentDetector.swift; sourceTree = "<group>"; };
 		A10000000000000000000128 /* SensitiveContentDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveContentDetectorTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000129 /* PrivacyPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPipelineTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000130 /* AccessibilitySmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilitySmokeTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -623,6 +625,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000130 /* AccessibilitySmokeTests.swift */,
 				A10000000000000000000129 /* PrivacyPipelineTests.swift */,
 				A10000000000000000000125 /* SettingsWindowControllerTests.swift */,
 				A10000000000000000000126 /* CaptureExclusionTests.swift */,
@@ -877,6 +880,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000130 /* AccessibilitySmokeTests.swift in Sources */,
 				A20000000000000000000129 /* PrivacyPipelineTests.swift in Sources */,
 				A20000000000000000000125 /* SettingsWindowControllerTests.swift in Sources */,
 				A20000000000000000000126 /* CaptureExclusionTests.swift in Sources */,

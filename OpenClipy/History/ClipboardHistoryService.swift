@@ -267,7 +267,7 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
 
     @discardableResult
     func cleanup(now: Date? = nil) throws -> [UUID] {
-        let entries = try store.fetchAll()
+        let entries = try store.fetchRetentionCandidates()
         let removals = retention.entriesToRemove(from: entries, now: now ?? self.now())
 
         guard !removals.isEmpty else {

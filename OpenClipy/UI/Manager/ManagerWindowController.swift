@@ -40,6 +40,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private let settings: SettingsReading?
     private var pasteTargetBundleIdentifier: String?
     private var workspaceObserver: NSObjectProtocol?
+    private var reloadWorkItem: DispatchWorkItem?
     private var collections: [ClipboardCollection] = []
     private var tags: [ClipboardTag] = []
     private var collectionFilter: UUID?
@@ -104,6 +105,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             defer: false
         )
         window.title = "OpenClipy"
+        window.setAccessibilityLabel("OpenClipy clipboard manager")
         window.minSize = NSSize(width: 1_100, height: 520)
         window.setFrameAutosaveName("OpenClipyManagerWindow")
         window.center()
@@ -153,6 +155,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     func windowWillClose(_ notification: Notification) {
+        reloadWorkItem?.cancel()
+        reloadWorkItem = nil
         eventSubscription?.cancel()
         eventSubscription = nil
     }
@@ -925,6 +929,15 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         )
     }
 
+    private func scheduleReload() {
+        reloadWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.reload()
+        }
+        reloadWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: workItem)
+    }
+
     private func subscribeToHistoryChanges() {
         guard eventSubscription == nil, let events = events else {
             return
@@ -934,9 +947,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             guard event == .historyChanged, let self = self, self.window?.isVisible == true else {
                 return
             }
-            DispatchQueue.main.async {
-                self.reload()
-            }
+            self.scheduleReload()
         }
     }
 
@@ -1535,6 +1546,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         table.allowsEmptySelection = false
         table.delegate = self
         table.dataSource = self
+        table.setAccessibilityLabel("Library")
+        table.setAccessibilityIdentifier("manager.sidebar")
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("sidebar")))
         table.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
         let sidebarMenu = NSMenu()
@@ -1578,6 +1591,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         )
         segmented.selectedSegment = 0
         segmented.segmentStyle = .texturedRounded
+        segmented.setAccessibilityLabel("View mode")
+        segmented.setAccessibilityIdentifier("manager.viewMode")
 
         let countLabel = NSTextField(labelWithString: "0 items")
         countLabel.font = NSFont.systemFont(ofSize: 11)
@@ -1585,6 +1600,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let searchField = NSSearchField()
         searchField.placeholderString = "Search history"
+        searchField.setAccessibilityLabel("Search clipboard history")
+        searchField.setAccessibilityIdentifier("manager.search")
         searchField.delegate = self
         searchField.sendsWholeSearchString = false
         searchField.sendsSearchStringImmediately = false
@@ -1596,6 +1613,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         datePopUp.bezelStyle = .rounded
         datePopUp.target = self
         datePopUp.action = #selector(dateFilterChanged)
+        datePopUp.setAccessibilityLabel("Date filter")
+        datePopUp.setAccessibilityIdentifier("manager.dateFilter")
         self.datePopUp = datePopUp
 
         let applicationPopUp = NSPopUpButton()
@@ -1604,15 +1623,23 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         applicationPopUp.bezelStyle = .rounded
         applicationPopUp.target = self
         applicationPopUp.action = #selector(applicationFilterChanged)
+        applicationPopUp.setAccessibilityLabel("Application filter")
+        applicationPopUp.setAccessibilityIdentifier("manager.appFilter")
         self.applicationPopUp = applicationPopUp
 
         let copyButton = makeActionButton(title: "Copy", action: #selector(copyTapped))
+        copyButton.setAccessibilityIdentifier("manager.copy")
         let pinButton = makeActionButton(title: "Pin", action: #selector(pinTapped))
+        pinButton.setAccessibilityIdentifier("manager.pin")
         let deleteButton = makeActionButton(title: "Delete", action: #selector(deleteTapped))
+        deleteButton.setAccessibilityIdentifier("manager.delete")
         let clearButton = makeActionButton(title: "Clear…", action: #selector(clearTapped))
+        clearButton.setAccessibilityIdentifier("manager.clear")
 
         let organizeButton = NSPopUpButton(frame: .zero, pullsDown: true)
         organizeButton.addItem(withTitle: "Organize")
+        organizeButton.setAccessibilityLabel("Organize")
+        organizeButton.setAccessibilityIdentifier("manager.organize")
         organizeButton.controlSize = .small
         organizeButton.bezelStyle = .rounded
         let newCollectionItem = NSMenuItem(
@@ -1701,6 +1728,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         table.dataSource = self
         table.target = self
         table.doubleAction = #selector(copyTapped)
+        table.setAccessibilityLabel("Clipboard history")
+        table.setAccessibilityIdentifier("manager.list")
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         table.addTableColumn(column)
@@ -1731,6 +1760,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             ManagerGridItem.self,
             forItemWithIdentifier: ManagerGridItem.reuseIdentifier
         )
+        collection.setAccessibilityLabel("Clipboard history grid")
+        collection.setAccessibilityIdentifier("manager.grid")
 
         let gridScroll = NSScrollView()
         gridScroll.documentView = collection
@@ -1745,6 +1776,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         statusLabel.font = NSFont.systemFont(ofSize: 12)
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
+        statusLabel.setAccessibilityLabel("Status")
+        statusLabel.setAccessibilityIdentifier("manager.status")
 
         let spinner = NSProgressIndicator()
         spinner.style = .spinning
@@ -1805,6 +1838,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         title.font = NSFont.boldSystemFont(ofSize: 12)
         title.textColor = .secondaryLabelColor
         detailTitleLabel = title
+        title.setAccessibilityIdentifier("manager.detailTitle")
 
         let meta = NSTextField(labelWithString: "")
         meta.font = NSFont.systemFont(ofSize: 10)
@@ -1817,11 +1851,15 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         text.maximumNumberOfLines = 14
         text.isHidden = true
         detailTextLabel = text
+        text.setAccessibilityLabel("Preview")
+        text.setAccessibilityIdentifier("manager.preview")
 
         let imageView = NSImageView()
         imageView.imageScaling = .scaleProportionallyDown
         imageView.isHidden = true
         detailImageView = imageView
+        imageView.setAccessibilityLabel("Preview image")
+        imageView.setAccessibilityIdentifier("manager.previewImage")
 
         let placeholder = NSTextField(wrappingLabelWithString: "Select an item to preview.")
         placeholder.font = NSFont.systemFont(ofSize: 12)
@@ -2550,5 +2588,6 @@ private final class ManagerItemCell: NSTableCellView {
         titleLabel.stringValue = viewModel.title
         subtitleLabel.stringValue = viewModel.subtitle
         pinLabel.isHidden = !viewModel.isPinned
+        setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
     }
 }

@@ -20,7 +20,14 @@ final class ClipboardSearchService: Searching, ClipboardSearching {
         }
 
         let candidates = try store.fetchCandidates(filters: query.filters)
-        return SearchMatcher.search(candidates, query: query, limit: limit)
+        let matched = SearchMatcher.search(candidates, query: query, limit: limit)
+        let ids = matched.map { $0.id }
+
+        guard !ids.isEmpty else {
+            return []
+        }
+
+        return try store.fetchItems(ids: ids)
     }
 
     func search(

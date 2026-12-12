@@ -289,6 +289,8 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         let root = NSView()
 
         let tabView = NSTabView()
+        tabView.setAccessibilityLabel("Settings sections")
+        tabView.setAccessibilityIdentifier("settings.tabs")
         tabView.translatesAutoresizingMaskIntoConstraints = false
         tabView.addTabViewItem(makeTab(title: "General", view: makeGeneralTab()))
         tabView.addTabViewItem(makeTab(title: "History", view: makeHistoryTab()))
@@ -301,11 +303,14 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         statusLabel.textColor = .secondaryLabelColor
         statusLabel.isHidden = true
         statusLabel.lineBreakMode = .byTruncatingTail
+        statusLabel.setAccessibilityLabel("Settings status")
+        statusLabel.setAccessibilityIdentifier("settings.status")
         statusLabel.translatesAutoresizingMaskIntoConstraints = false
 
         let applyButton = NSButton(title: "Apply", target: self, action: #selector(applyTapped))
         applyButton.bezelStyle = .rounded
         applyButton.keyEquivalent = "\r"
+        applyButton.setAccessibilityIdentifier("settings.apply")
         applyButton.translatesAutoresizingMaskIntoConstraints = false
 
         root.addSubview(tabView)
@@ -345,6 +350,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             action: nil
         )
         checkbox.state = .on
+        checkbox.setAccessibilityIdentifier("settings.monitoring")
         monitoringCheckbox = checkbox
 
         let note = NSTextField(wrappingLabelWithString:
@@ -359,6 +365,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             target: nil,
             action: nil
         )
+        sensitiveCheckbox.setAccessibilityIdentifier("settings.sensitiveFiltering")
         sensitiveFilteringCheckbox = sensitiveCheckbox
 
         let privacyNote = NSTextField(wrappingLabelWithString:
@@ -381,6 +388,8 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private func makeHistoryTab() -> NSView {
         let items = numberField()
         let days = numberField()
+        items.setAccessibilityIdentifier("settings.historyItems")
+        days.setAccessibilityIdentifier("settings.retentionDays")
         itemsField = items
         daysField = days
 
@@ -391,6 +400,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         )
         clearButton.bezelStyle = .rounded
         clearButton.controlSize = .small
+        clearButton.setAccessibilityIdentifier("settings.clearHistory")
 
         let note = NSTextField(wrappingLabelWithString:
             "Limits apply to unpinned items. Pinned items are always kept."
@@ -428,6 +438,8 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         table.rowHeight = 22
         table.delegate = self
         table.dataSource = self
+        table.setAccessibilityLabel("Excluded applications")
+        table.setAccessibilityIdentifier("settings.exclusions")
         table.addTableColumn(NSTableColumn(identifier: NSUserInterfaceItemIdentifier("bundle")))
         bundleTable = table
 
@@ -440,6 +452,8 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
 
         let field = NSTextField()
         field.placeholderString = "com.example.app"
+        field.setAccessibilityLabel("Bundle identifier")
+        field.setAccessibilityIdentifier("settings.bundleField")
         bundleField = field
 
         let addButton = NSButton(
@@ -481,6 +495,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
 
     private func makePopupTab() -> NSView {
         let limit = numberField()
+        limit.setAccessibilityIdentifier("settings.popupItemLimit")
         popupLimitField = limit
 
         let closeCheckbox = NSButton(
@@ -488,6 +503,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             target: nil,
             action: nil
         )
+        closeCheckbox.setAccessibilityIdentifier("settings.popupClose")
         closeAfterSelectionCheckbox = closeCheckbox
 
         let compactCheckbox = NSButton(
@@ -495,6 +511,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
             target: nil,
             action: nil
         )
+        compactCheckbox.setAccessibilityIdentifier("settings.compactRows")
         compactRowsCheckbox = compactCheckbox
 
         return verticalStack([
@@ -513,6 +530,8 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         let manager = ShortcutRecorderButton(
             hotKey: shortcuts?.currentHotKey(for: .showManager) ?? ShortcutAction.showManager.defaultHotKey
         )
+        popup.setAccessibilityIdentifier("settings.popupShortcut")
+        manager.setAccessibilityIdentifier("settings.managerShortcut")
         popupRecorder = popup
         managerRecorder = manager
 

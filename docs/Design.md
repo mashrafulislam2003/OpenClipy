@@ -24,6 +24,11 @@
 > open. Privacy controls include app/content-type exclusions, best-effort secret
 > filtering, pause/resume from the menu bar and Settings, stricter storage
 > permissions and payload-free logging (decision 0009).
+>
+> Accessibility metadata and keyboard paths are implemented across the popup,
+> manager and settings, with programmatic traversal checks. VoiceOver and manual
+> keyboard walkthroughs remain outstanding; see
+> [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md).
 
 ## 1. Product experience
 

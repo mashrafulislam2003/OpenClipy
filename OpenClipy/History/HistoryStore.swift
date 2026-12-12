@@ -6,6 +6,7 @@ protocol HistoryStore: AnyObject {
     func fetch(id: UUID) throws -> ClipboardItem?
     func fetchByFingerprint(_ fingerprint: String) throws -> ClipboardItem?
     func fetchAll() throws -> [ClipboardItem]
+    func fetchRetentionCandidates() throws -> [ClipboardItem]
     func fetchRecent(limit: Int) throws -> [ClipboardItem]
     func delete(id: UUID) throws
     func delete(ids: [UUID]) throws

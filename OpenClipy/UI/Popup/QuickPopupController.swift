@@ -33,7 +33,10 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var generation = 0
     private var previewGeneration = 0
     private var searchWorkItem: DispatchWorkItem?
+    private var reloadWorkItem: DispatchWorkItem?
     private var pasteTargetBundleIdentifier: String?
+    private var previewImageCache: [UUID: NSImage] = [:]
+    private var previewCacheOrder: [UUID] = []
     private var eventSubscription: EventSubscription?
     private var globalMonitor: Any?
 
@@ -73,6 +76,10 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel?.isVisible ?? false
     }
 
+    var windowForTesting: NSWindow? {
+        panel
+    }
+
     func show() {
         let panel = makePanelIfNeeded()
         capturePasteTarget()
@@ -88,6 +95,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     func hide() {
+        reloadWorkItem?.cancel()
+        reloadWorkItem = nil
         previewGeneration += 1
         panel?.orderOut(nil)
         removeGlobalMonitor()
@@ -432,6 +441,14 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             return
         }
 
+        if let cached = previewImageCache[item.id] {
+            previewGeneration += 1
+            previewImageView?.image = cached
+            previewImageView?.isHidden = false
+            previewLeadingConstraint?.constant = 66
+            return
+        }
+
         previewGeneration += 1
         let currentGeneration = previewGeneration
         previewImageView?.isHidden = true
@@ -456,6 +473,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                 }
 
                 if let image = image {
+                    self.cachePreviewImage(image, for: item.id)
                     self.previewImageView?.image = image
                     self.previewImageView?.isHidden = false
                     self.previewLeadingConstraint?.constant = 66
@@ -464,6 +482,18 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                     self.previewLeadingConstraint?.constant = 0
                 }
             }
+        }
+    }
+
+    private func cachePreviewImage(_ image: NSImage, for id: UUID) {
+        if previewImageCache[id] == nil {
+            previewCacheOrder.append(id)
+        }
+        previewImageCache[id] = image
+
+        while previewCacheOrder.count > 20 {
+            let evicted = previewCacheOrder.removeFirst()
+            previewImageCache[evicted] = nil
         }
     }
 
@@ -515,6 +545,15 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: workItem)
     }
 
+    private func scheduleReload() {
+        reloadWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.reload()
+        }
+        reloadWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: workItem)
+    }
+
     private func subscribeToHistoryChanges() {
         guard eventSubscription == nil, let events = events else {
             return
@@ -524,9 +563,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             guard event == .historyChanged, let self = self, self.isVisible else {
                 return
             }
-            DispatchQueue.main.async {
-                self.reload()
-            }
+            self.scheduleReload()
         }
     }
 
@@ -580,6 +617,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .utilityWindow
+        panel.setAccessibilityLabel("OpenClipy clipboard popup")
         panel.onConfirm = { [weak self] in self?.restoreSelection() }
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
@@ -607,6 +645,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         countLabel.font = NSFont.systemFont(ofSize: 11)
         countLabel.textColor = .secondaryLabelColor
         countLabel.alignment = .right
+        countLabel.setAccessibilityIdentifier("popup.count")
 
         let header = NSView()
         header.addSubview(titleLabel)
@@ -616,6 +655,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         let searchField = NSSearchField()
         searchField.placeholderString = "Search clipboard history"
+        searchField.setAccessibilityLabel("Search clipboard history")
+        searchField.setAccessibilityIdentifier("popup.search")
         searchField.delegate = self
         searchField.sendsWholeSearchString = false
         searchField.sendsSearchStringImmediately = false
@@ -634,6 +675,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         tableView.dataSource = self
         tableView.target = self
         tableView.doubleAction = #selector(tableDoubleClicked)
+        tableView.setAccessibilityLabel("Clipboard history")
+        tableView.setAccessibilityIdentifier("popup.list")
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
         column.resizingMask = .autoresizingMask
         tableView.addTableColumn(column)
@@ -651,6 +694,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         statusLabel.font = NSFont.systemFont(ofSize: 12)
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
+        statusLabel.setAccessibilityLabel("Status")
+        statusLabel.setAccessibilityIdentifier("popup.status")
 
         let spinner = NSProgressIndicator()
         spinner.style = .spinning
@@ -662,6 +707,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         hintLabel.alignment = .center
         hintLabel.font = NSFont.systemFont(ofSize: 10)
         hintLabel.textColor = .secondaryLabelColor
+        hintLabel.setAccessibilityIdentifier("popup.hint")
 
         for view in [header, searchField, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
             effectView.addSubview(view)
@@ -732,6 +778,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         textLabel.font = NSFont.systemFont(ofSize: 12)
         textLabel.maximumNumberOfLines = 3
         textLabel.lineBreakMode = .byTruncatingTail
+        textLabel.setAccessibilityLabel("Preview")
+        textLabel.setAccessibilityIdentifier("popup.preview")
 
         let metaLabel = NSTextField(labelWithString: "")
         metaLabel.font = NSFont.systemFont(ofSize: 10)
@@ -834,5 +882,6 @@ private final class PopupItemCellView: NSTableCellView {
         titleLabel.stringValue = viewModel.title
         subtitleLabel.stringValue = viewModel.subtitle
         pinLabel.isHidden = !viewModel.isPinned
+        setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
     }
 }
