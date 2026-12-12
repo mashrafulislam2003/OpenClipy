@@ -1,0 +1,90 @@
+import XCTest
+@testable import OpenClipy
+
+final class PopupFormattingTests: XCTestCase {
+    private func item(
+        preview: String? = "hello",
+        type: ClipboardContentType? = .text,
+        pinned: Bool = false,
+        capturedAt: TimeInterval = 1_000,
+        application: String? = "Example"
+    ) -> ClipboardItem {
+        ClipboardItem(
+            primaryType: type,
+            previewText: preview,
+            source: ClipboardSource(bundleIdentifier: "com.example", applicationName: application),
+            capturedAt: Date(timeIntervalSince1970: capturedAt),
+            contentFingerprint: "fp",
+            representations: [],
+            isPinned: pinned
+        )
+    }
+
+    func testTypeBadges() {
+        XCTAssertEqual(PopupFormatting.badge(for: .text), "TXT")
+        XCTAssertEqual(PopupFormatting.badge(for: .richText), "RTF")
+        XCTAssertEqual(PopupFormatting.badge(for: .html), "HTM")
+        XCTAssertEqual(PopupFormatting.badge(for: .image), "IMG")
+        XCTAssertEqual(PopupFormatting.badge(for: .link), "URL")
+        XCTAssertEqual(PopupFormatting.badge(for: .file), "FIL")
+        XCTAssertEqual(PopupFormatting.badge(for: .color), "CLR")
+        XCTAssertEqual(PopupFormatting.badge(for: nil), "?")
+    }
+
+    func testTitleUsesPreviewAndReplacesNewlines() {
+        let record = PopupFormatting.viewModel(for: item(preview: "line one\nline two"))
+        XCTAssertEqual(record.title, "line one line two")
+    }
+
+    func testTitleTruncatesLongPreview() {
+        let long = String(repeating: "a", count: 200)
+        let record = PopupFormatting.viewModel(for: item(preview: long))
+
+        XCTAssertEqual(record.title.count, PopupFormatting.titleLimit + 1)
+        XCTAssertTrue(record.title.hasSuffix("…"))
+    }
+
+    func testTitleFallsBackForImage() {
+        let record = PopupFormatting.viewModel(for: item(preview: nil, type: .image))
+        XCTAssertEqual(record.title, "Image")
+    }
+
+    func testSubtitleIncludesPinTypeTimeAndApplication() {
+        let now = Date(timeIntervalSince1970: 2_000)
+        let record = PopupFormatting.viewModel(for: item(pinned: true), now: now)
+
+        XCTAssertTrue(record.subtitle.hasPrefix("Pinned · Text · "))
+        XCTAssertTrue(record.subtitle.hasSuffix(" · Example"))
+    }
+
+    func testSubtitleOmitsMissingApplication() {
+        let record = PopupFormatting.viewModel(for: item(application: nil))
+        XCTAssertFalse(record.subtitle.hasSuffix(" · "))
+    }
+
+    func testRelativeTimestamp() {
+        let now = Date(timeIntervalSince1970: 100_000)
+
+        XCTAssertEqual(
+            PopupFormatting.relativeTimestamp(from: now.addingTimeInterval(-30), now: now),
+            "just now"
+        )
+
+        let hourly = PopupFormatting.relativeTimestamp(
+            from: now.addingTimeInterval(-3_600),
+            now: now
+        )
+        XCTAssertTrue(hourly.contains("1"))
+        XCTAssertTrue(hourly.hasSuffix("ago"))
+    }
+
+    func testViewModelMappingPreservesOrderAndPin() {
+        let records = PopupFormatting.viewModels(
+            for: [item(preview: "first"), item(preview: "second", pinned: true)]
+        )
+
+        XCTAssertEqual(records.map { $0.title }, ["first", "second"])
+        XCTAssertTrue(records[1].isPinned)
+        XCTAssertFalse(records[0].isPinned)
+    }
+}

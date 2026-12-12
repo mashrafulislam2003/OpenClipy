@@ -3,6 +3,12 @@
 **Document status:** Draft v0.1  
 **Design principle:** Fast at the point of capture; powerful when managing history.
 
+> **Implementation status (Phase 09):** the Quick Popup exists as an AppKit panel
+> opened from the menu bar. There is no global shortcut yet (Phase 10) and no
+> search field (Q-02). Placement, size and dismissal are provisional pending Q-03.
+> Selecting an item restores it to the clipboard only; automatic paste is not
+> implemented (Q-04). The Full Manager remains a placeholder.
+
 ## 1. Product experience
 
 OpenClipy is a native macOS clipboard manager designed to make clipboard history immediately useful without forcing users into a complex workflow.

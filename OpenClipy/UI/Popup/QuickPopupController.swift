@@ -1,0 +1,664 @@
+import AppKit
+
+final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSource, NSTableViewDelegate {
+    private let history: PopupHistoryProviding
+    private let writer: ClipboardItemWriting
+    private let attachments: SynchronousAttachmentStoring
+    private let logger: Logging
+    private let events: EventSubscribing?
+    private let now: () -> Date
+    private let loadQueue: DispatchQueue
+    private let previewQueue: DispatchQueue
+    private let itemLimit: Int
+
+    private var panel: QuickPopupPanel?
+    private var tableView: NSTableView?
+    private var scrollView: NSScrollView?
+    private var statusLabel: NSTextField?
+    private var spinner: NSProgressIndicator?
+    private var countLabel: NSTextField?
+    private var previewTextLabel: NSTextField?
+    private var previewMetaLabel: NSTextField?
+    private var previewImageView: NSImageView?
+    private var previewLeadingConstraint: NSLayoutConstraint?
+
+    private var items: [PopupItemViewModel] = []
+    private var selectedIndex = -1
+    private var isLoading = false
+    private var loadError: AppError?
+    private var generation = 0
+    private var previewGeneration = 0
+    private var eventSubscription: EventSubscription?
+    private var globalMonitor: Any?
+
+    init(
+        history: PopupHistoryProviding,
+        writer: ClipboardItemWriting,
+        attachments: SynchronousAttachmentStoring,
+        logger: Logging,
+        events: EventSubscribing? = nil,
+        now: @escaping () -> Date = Date.init,
+        loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.load", qos: .userInitiated),
+        previewQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.preview", qos: .utility),
+        itemLimit: Int = 100
+    ) {
+        self.history = history
+        self.writer = writer
+        self.attachments = attachments
+        self.logger = logger
+        self.events = events
+        self.now = now
+        self.loadQueue = loadQueue
+        self.previewQueue = previewQueue
+        self.itemLimit = itemLimit
+    }
+
+    deinit {
+        removeGlobalMonitor()
+    }
+
+    var isVisible: Bool {
+        panel?.isVisible ?? false
+    }
+
+    func show() {
+        let panel = makePanelIfNeeded()
+        position(panel)
+        NSApp.activate(ignoringOtherApps: true)
+        panel.makeKeyAndOrderFront(nil)
+        if let tableView = tableView {
+            panel.makeFirstResponder(tableView)
+        }
+        installGlobalMonitor()
+        subscribeToHistoryChanges()
+        reload()
+    }
+
+    func hide() {
+        previewGeneration += 1
+        panel?.orderOut(nil)
+        removeGlobalMonitor()
+        eventSubscription?.cancel()
+        eventSubscription = nil
+    }
+
+    func close() {
+        hide()
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int {
+        items.count
+    }
+
+    func tableView(
+        _ tableView: NSTableView,
+        viewFor tableColumn: NSTableColumn?,
+        row: Int
+    ) -> NSView? {
+        guard row < items.count else {
+            return nil
+        }
+
+        let identifier = NSUserInterfaceItemIdentifier("PopupItemCell")
+        let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? PopupItemCellView
+            ?? PopupItemCellView(identifier: identifier)
+        cell.configure(with: items[row])
+        return cell
+    }
+
+    func tableViewSelectionDidChange(_ notification: Notification) {
+        if let tableView = tableView, tableView.selectedRow >= 0 {
+            selectedIndex = tableView.selectedRow
+        }
+        updatePreviewForSelection()
+    }
+
+    func reload() {
+        guard isVisible else {
+            return
+        }
+
+        generation += 1
+        let currentGeneration = generation
+        setLoading(true)
+
+        loadQueue.async { [weak self] in
+            guard let self = self else {
+                return
+            }
+
+            let result: Result<[ClipboardItem], AppError>
+            do {
+                result = .success(try self.history.recentItems(limit: self.itemLimit))
+            } catch let error as AppError {
+                result = .failure(error)
+            } catch {
+                result = .failure(.storageFailure(operation: "load_history"))
+            }
+
+            DispatchQueue.main.async {
+                guard currentGeneration == self.generation else {
+                    return
+                }
+                self.apply(result)
+            }
+        }
+    }
+
+    func reloadSynchronously() {
+        generation += 1
+        do {
+            apply(.success(try history.recentItems(limit: itemLimit)))
+        } catch let error as AppError {
+            apply(.failure(error))
+        } catch {
+            apply(.failure(.storageFailure(operation: "load_history")))
+        }
+    }
+
+    var displayedItemCount: Int {
+        items.count
+    }
+
+    var statusMessage: String? {
+        guard let statusLabel = statusLabel, !statusLabel.isHidden else {
+            return nil
+        }
+        return statusLabel.stringValue
+    }
+
+    func selectItem(at index: Int) {
+        guard index >= 0, index < items.count else {
+            return
+        }
+
+        selectedIndex = index
+        if let tableView = tableView {
+            tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        }
+        updatePreviewForSelection()
+    }
+
+    func restoreSelection() {
+        guard selectedIndex >= 0, selectedIndex < items.count else {
+            return
+        }
+
+        restore(items[selectedIndex])
+    }
+
+    private func restore(_ record: PopupItemViewModel) {
+        do {
+            try writer.write(record.item)
+            logger.log(
+                LogEvent(
+                    category: "popup",
+                    name: "item_restored",
+                    values: ["representations": .count(record.item.representations.count)]
+                )
+            )
+            hide()
+        } catch let error as AppError {
+            showError(error)
+        } catch {
+            showError(.clipboardFailure(operation: "restore_item"))
+        }
+    }
+
+    @objc private func tableDoubleClicked() {
+        restoreSelection()
+    }
+
+    private func apply(_ result: Result<[ClipboardItem], AppError>) {
+        switch result {
+        case .success(let items):
+            self.items = PopupFormatting.viewModels(for: items, now: now())
+            loadError = nil
+        case .failure(let error):
+            self.items = []
+            loadError = error
+        }
+
+        setLoading(false)
+        tableView?.reloadData()
+
+        if items.isEmpty {
+            selectedIndex = -1
+            tableView?.deselectAll(nil)
+            showStatus(emptyMessage())
+        } else {
+            selectedIndex = 0
+            tableView?.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+            tableView?.scrollRowToVisible(0)
+            hideStatus()
+        }
+
+        updateCountLabel()
+        updatePreviewForSelection()
+    }
+
+    private func emptyMessage() -> String {
+        if loadError != nil {
+            return "Couldn't load clipboard history.\nTry again in a moment."
+        }
+        return "No clipboard history yet.\nCopy something and it will appear here."
+    }
+
+    private func setLoading(_ loading: Bool) {
+        isLoading = loading
+        if loading {
+            spinner?.startAnimation(nil)
+            showStatus("Loading…")
+        } else {
+            spinner?.stopAnimation(nil)
+        }
+    }
+
+    private func showStatus(_ message: String) {
+        statusLabel?.stringValue = message
+        statusLabel?.isHidden = false
+        spinner?.isHidden = !isLoading
+    }
+
+    private func hideStatus() {
+        statusLabel?.isHidden = true
+        spinner?.isHidden = true
+    }
+
+    private func showError(_ error: AppError) {
+        loadError = error
+        let description = error.errorDescription ?? "Something went wrong."
+        showStatus(description)
+        logger.log(
+            LogEvent(
+                category: "popup",
+                name: "restore_failed",
+                level: .error,
+                values: ["operation": .identifier("restore_item")]
+            )
+        )
+    }
+
+    private func updateCountLabel() {
+        guard !isLoading else {
+            countLabel?.stringValue = ""
+            return
+        }
+        countLabel?.stringValue = items.count == 1 ? "1 item" : "\(items.count) items"
+    }
+
+    private func updatePreviewForSelection() {
+        let row = tableView.map { $0.selectedRow >= 0 ? $0.selectedRow : selectedIndex } ?? selectedIndex
+        guard row >= 0, row < items.count else {
+            clearPreview()
+            return
+        }
+
+        let record = items[row]
+        let item = record.item
+
+        previewTextLabel?.stringValue = item.previewText
+            ?? PopupFormatting.placeholderTitle(for: item.primaryType)
+        previewMetaLabel?.stringValue = record.subtitle
+
+        guard let path = imageAttachmentPath(for: item) else {
+            previewGeneration += 1
+            previewImageView?.isHidden = true
+            previewLeadingConstraint?.constant = 0
+            return
+        }
+
+        previewGeneration += 1
+        let currentGeneration = previewGeneration
+        previewImageView?.isHidden = true
+        previewLeadingConstraint?.constant = 0
+
+        previewQueue.async { [weak self] in
+            guard let self = self else {
+                return
+            }
+
+            let image: NSImage?
+            if let data = try? self.attachments.load(relativePath: path),
+               let thumbnail = ThumbnailGenerator.makeThumbnail(from: data, maxPixelSize: 96) {
+                image = NSImage(data: thumbnail.pngData)
+            } else {
+                image = nil
+            }
+
+            DispatchQueue.main.async {
+                guard currentGeneration == self.previewGeneration else {
+                    return
+                }
+
+                if let image = image {
+                    self.previewImageView?.image = image
+                    self.previewImageView?.isHidden = false
+                    self.previewLeadingConstraint?.constant = 66
+                } else {
+                    self.previewImageView?.isHidden = true
+                    self.previewLeadingConstraint?.constant = 0
+                }
+            }
+        }
+    }
+
+    private func clearPreview() {
+        previewGeneration += 1
+        previewTextLabel?.stringValue = ""
+        previewMetaLabel?.stringValue = ""
+        previewImageView?.isHidden = true
+        previewImageView?.image = nil
+        previewLeadingConstraint?.constant = 0
+    }
+
+    private func imageAttachmentPath(for item: ClipboardItem) -> String? {
+        item.representations.first { representation in
+            guard representation.attachmentRelativePath != nil else {
+                return false
+            }
+            return representation.pasteboardType == ClipboardTypeDetector.pngType
+                || representation.pasteboardType == ClipboardTypeDetector.tiffType
+        }?.attachmentRelativePath
+    }
+
+    private func subscribeToHistoryChanges() {
+        guard eventSubscription == nil, let events = events else {
+            return
+        }
+
+        eventSubscription = events.subscribe { [weak self] event in
+            guard event == .historyChanged, let self = self, self.isVisible else {
+                return
+            }
+            DispatchQueue.main.async {
+                self.reload()
+            }
+        }
+    }
+
+    private func installGlobalMonitor() {
+        guard globalMonitor == nil else {
+            return
+        }
+
+        globalMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown]
+        ) { [weak self] _ in
+            DispatchQueue.main.async {
+                self?.hide()
+            }
+        }
+    }
+
+    private func removeGlobalMonitor() {
+        if let monitor = globalMonitor {
+            NSEvent.removeMonitor(monitor)
+            globalMonitor = nil
+        }
+    }
+
+    private func position(_ panel: NSPanel) {
+        let mouseLocation = NSEvent.mouseLocation
+        let screen = NSScreen.screens.first {
+            NSMouseInRect(mouseLocation, $0.frame, false)
+        } ?? NSScreen.main
+        let visibleFrame = screen?.visibleFrame ?? CGRect(x: 0, y: 0, width: 1_440, height: 900)
+        panel.setFrame(PopupLayout.frame(inVisibleFrame: visibleFrame), display: false)
+    }
+
+    private func makePanelIfNeeded() -> QuickPopupPanel {
+        if let panel = panel {
+            return panel
+        }
+
+        let panel = QuickPopupPanel(
+            contentRect: NSRect(origin: .zero, size: PopupLayout.defaultSize),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        panel.hidesOnDeactivate = false
+        panel.animationBehavior = .utilityWindow
+        panel.onConfirm = { [weak self] in self?.restoreSelection() }
+        panel.onCancel = { [weak self] in self?.hide() }
+        panel.contentView = makeContentView()
+
+        self.panel = panel
+        return panel
+    }
+
+    private func makeContentView() -> NSView {
+        let effectView = NSVisualEffectView()
+        effectView.material = .popover
+        effectView.blendingMode = .behindWindow
+        effectView.state = .active
+        effectView.wantsLayer = true
+        effectView.layer?.cornerRadius = 12
+        effectView.layer?.masksToBounds = true
+
+        let titleLabel = NSTextField(labelWithString: "OpenClipy")
+        titleLabel.font = NSFont.boldSystemFont(ofSize: 13)
+
+        let countLabel = NSTextField(labelWithString: "")
+        countLabel.font = NSFont.systemFont(ofSize: 11)
+        countLabel.textColor = .secondaryLabelColor
+        countLabel.alignment = .right
+
+        let header = NSView()
+        header.addSubview(titleLabel)
+        header.addSubview(countLabel)
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        countLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        let previewContainer = makePreviewContainer()
+
+        let tableView = NSTableView()
+        tableView.headerView = nil
+        tableView.rowHeight = 46
+        tableView.intercellSpacing = .zero
+        tableView.backgroundColor = .clear
+        tableView.focusRingType = .none
+        tableView.selectionHighlightStyle = .regular
+        tableView.delegate = self
+        tableView.dataSource = self
+        tableView.target = self
+        tableView.doubleAction = #selector(tableDoubleClicked)
+        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
+        column.resizingMask = .autoresizingMask
+        tableView.addTableColumn(column)
+
+        let scrollView = NSScrollView()
+        scrollView.documentView = tableView
+        scrollView.hasVerticalScroller = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.scrollerStyle = .overlay
+
+        let statusLabel = NSTextField(labelWithString: "")
+        statusLabel.alignment = .center
+        statusLabel.textColor = .secondaryLabelColor
+        statusLabel.font = NSFont.systemFont(ofSize: 12)
+        statusLabel.maximumNumberOfLines = 2
+        statusLabel.isHidden = true
+
+        let spinner = NSProgressIndicator()
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        spinner.isHidden = true
+
+        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ copy    esc close")
+        hintLabel.alignment = .center
+        hintLabel.font = NSFont.systemFont(ofSize: 10)
+        hintLabel.textColor = .secondaryLabelColor
+
+        for view in [header, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
+            effectView.addSubview(view)
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: effectView.topAnchor, constant: 12),
+            header.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
+            header.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
+            header.heightAnchor.constraint(equalToConstant: 20),
+
+            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            countLabel.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
+
+            previewContainer.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            previewContainer.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
+            previewContainer.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
+            previewContainer.heightAnchor.constraint(equalToConstant: 92),
+
+            scrollView.topAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: 8),
+            scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 10),
+            scrollView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -10),
+            scrollView.bottomAnchor.constraint(equalTo: hintLabel.topAnchor, constant: -6),
+
+            statusLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+            statusLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
+            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: scrollView.leadingAnchor, constant: 24),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: scrollView.trailingAnchor, constant: -24),
+
+            spinner.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
+            spinner.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
+
+            hintLabel.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
+            hintLabel.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
+            hintLabel.bottomAnchor.constraint(equalTo: effectView.bottomAnchor, constant: -8),
+            hintLabel.heightAnchor.constraint(equalToConstant: 14)
+        ])
+
+        self.tableView = tableView
+        self.scrollView = scrollView
+        self.statusLabel = statusLabel
+        self.spinner = spinner
+        self.countLabel = countLabel
+
+        return effectView
+    }
+
+    private func makePreviewContainer() -> NSView {
+        let container = NSView()
+
+        let imageView = NSImageView()
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.isHidden = true
+        imageView.wantsLayer = true
+        imageView.layer?.cornerRadius = 4
+        imageView.layer?.masksToBounds = true
+
+        let textLabel = NSTextField(wrappingLabelWithString: "")
+        textLabel.font = NSFont.systemFont(ofSize: 12)
+        textLabel.maximumNumberOfLines = 3
+        textLabel.lineBreakMode = .byTruncatingTail
+
+        let metaLabel = NSTextField(labelWithString: "")
+        metaLabel.font = NSFont.systemFont(ofSize: 10)
+        metaLabel.textColor = .secondaryLabelColor
+        metaLabel.lineBreakMode = .byTruncatingTail
+
+        container.addSubview(imageView)
+        container.addSubview(textLabel)
+        container.addSubview(metaLabel)
+        for view in [imageView, textLabel, metaLabel] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+
+        let leading = textLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor)
+
+        NSLayoutConstraint.activate([
+            imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            imageView.topAnchor.constraint(equalTo: container.topAnchor),
+            imageView.widthAnchor.constraint(equalToConstant: 56),
+            imageView.heightAnchor.constraint(equalToConstant: 56),
+
+            leading,
+            textLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            textLabel.topAnchor.constraint(equalTo: container.topAnchor),
+
+            metaLabel.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
+            metaLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            metaLabel.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
+
+        self.previewImageView = imageView
+        self.previewTextLabel = textLabel
+        self.previewMetaLabel = metaLabel
+        self.previewLeadingConstraint = leading
+
+        return container
+    }
+}
+
+private final class PopupItemCellView: NSTableCellView {
+    private let badgeLabel = NSTextField(labelWithString: "")
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let subtitleLabel = NSTextField(labelWithString: "")
+    private let pinLabel = NSTextField(labelWithString: "●")
+
+    init(identifier: NSUserInterfaceItemIdentifier) {
+        super.init(frame: .zero)
+        self.identifier = identifier
+
+        badgeLabel.font = NSFont.userFixedPitchFont(ofSize: 10)
+        badgeLabel.textColor = .secondaryLabelColor
+
+        titleLabel.font = NSFont.systemFont(ofSize: 13)
+        titleLabel.lineBreakMode = .byTruncatingTail
+
+        subtitleLabel.font = NSFont.systemFont(ofSize: 11)
+        subtitleLabel.textColor = .secondaryLabelColor
+        subtitleLabel.lineBreakMode = .byTruncatingTail
+
+        pinLabel.font = NSFont.systemFont(ofSize: 9)
+        pinLabel.textColor = .systemBlue
+        pinLabel.alignment = .right
+
+        for view in [badgeLabel, titleLabel, subtitleLabel, pinLabel] {
+            addSubview(view)
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+
+        NSLayoutConstraint.activate([
+            badgeLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 12),
+            badgeLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            badgeLabel.widthAnchor.constraint(equalToConstant: 32),
+
+            titleLabel.leadingAnchor.constraint(equalTo: badgeLabel.trailingAnchor, constant: 10),
+            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
+            titleLabel.trailingAnchor.constraint(equalTo: pinLabel.leadingAnchor, constant: -8),
+
+            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
+            subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+
+            pinLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            pinLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            pinLabel.widthAnchor.constraint(equalToConstant: 10)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("PopupItemCellView does not support NSCoder")
+    }
+
+    func configure(with viewModel: PopupItemViewModel) {
+        badgeLabel.stringValue = viewModel.typeBadge
+        titleLabel.stringValue = viewModel.title
+        subtitleLabel.stringValue = viewModel.subtitle
+        pinLabel.isHidden = !viewModel.isPinned
+    }
+}

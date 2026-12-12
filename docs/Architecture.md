@@ -978,3 +978,100 @@ running without persistence.
 - The polling interval remains the 0.5 s candidate (Q-06 open).
 - No UI indicates monitoring or storage state yet.
 - Storage growth from pinned items is unbounded by design until settings exist.
+
+## 25. Phase 09 implementation record — quick popup
+
+Implements the floating clipboard popup with list, previews, keyboard navigation
+and restore-to-clipboard. The Full Manager remains a placeholder and no global
+shortcut exists yet.
+
+### 25.1 Components
+
+| File | Role |
+|---|---|
+| `UI/Popup/QuickPopupPanel.swift` | Borderless `NSPanel` subclass that can become key and routes Return/Escape |
+| `UI/Popup/QuickPopupController.swift` | Window construction, list data source, selection, previews, loading/empty/error states, restore, dismissal |
+| `UI/Popup/PopupLayout.swift` | Pure geometry: centered horizontally, inset from the top of the active screen |
+| `UI/Popup/PopupFormatting.swift` | View models, type badges, titles, subtitles and relative timestamps |
+| `UI/Popup/PopupHistoryProviding.swift` | Narrow history contract used by the popup |
+| `Clipboard/PasteboardWriter.swift` | Restores inline text and attachment data to `NSPasteboard` |
+
+### 25.2 Window behavior
+
+- Borderless `NSPanel`, non-activating style, transparent background with a
+  `NSVisualEffectView` (popover material, 12 pt corner radius), floating level,
+  joins all spaces and appears over full-screen apps.
+- Positioned on the screen containing the mouse pointer: horizontally centered,
+  80 pt from the top, clamped to the visible frame.
+- The app activates on show and the table becomes first responder. A global
+  mouse-down monitor closes the popup; Escape also closes it.
+- **Provisional:** placement, size and dismissal follow `Design.md`'s open
+  decisions and Q-03; this is a prototype, not a final interaction contract.
+
+### 25.3 List and previews
+
+- Loads the most recent 100 entries off the main thread with a generation guard,
+  then reloads on main. A `historyChanged` subscription refreshes the list while
+  visible.
+- Rows show a type badge (TXT/RTF/HTM/IMG/URL/FIL/CLR), up to 80 characters of
+  preview (newlines flattened), a subtitle (pin state, type, relative time,
+  source app) and a pin indicator.
+- Relative times use `DateComponentsFormatter` because
+  `RelativeDateTimeFormatter` requires macOS 10.15.
+- The preview area shows the text preview (or a type placeholder) and metadata.
+  Image entries load a 96 px thumbnail from the attachment on a background queue
+  through ImageIO; stale results are discarded by generation. HTML is never
+  rendered.
+- Empty, loading and error states replace the list; load errors keep the popup
+  usable.
+
+### 25.4 Keyboard and selection
+
+| Input | Action |
+|---|---|
+| ↑ / ↓ | Move selection (NSTableView) |
+| Return / Enter | Restore the selected item and close |
+| Double-click | Restore the selected item and close |
+| Escape | Close without changing the clipboard |
+
+The first row is selected after every load. Restore failures keep the popup open
+and display the error description.
+
+### 25.5 Restore behavior
+
+- `GeneralPasteboardWriter` writes all representations of the selected entry in
+  one `NSPasteboardItem`, reading inline text from `textValue` and binary data
+  from the attachment store.
+- The pasteboard is cleared first, then written; an empty entry or an entry whose
+  data cannot be resolved raises `clipboardFailure` instead of writing partial
+  garbage.
+- Restore-to-clipboard only. Automatic paste remains unimplemented and
+  unapproved (Q-04).
+- Own-write suppression is still absent; restoring content re-enters the monitor,
+  but the history fingerprint rule bumps the existing entry rather than creating a
+  duplicate.
+
+### 25.6 Wiring
+
+`ApplicationEnvironment` now exposes a clipboard writer.
+`ApplicationCoordinator` owns the popup controller and opens it from the menu bar
+("Open Clipboard Popup"); the global shortcut arrives with Phase 10.
+
+### 25.7 Explicitly not implemented
+
+- Global shortcut (Phase 10), search field (Q-02), pin/delete actions from the
+  popup, categories/collections/tags, the Full Manager UI.
+- VoiceOver and full accessibility audit; only standard AppKit controls and
+  labels are used so far.
+- Multiple-display and macOS 10.13 interaction testing.
+
+### 25.8 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 21 popup checks: layout geometry, badges, titles,
+  subtitles, relative timestamps, writer restore paths, controller load/select/
+  restore and empty/error handling.
+- A window smoke test created the real panel, showed it, loaded one item, and
+  hid it successfully.
+- The app launches and the menu bar exposes the popup command.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

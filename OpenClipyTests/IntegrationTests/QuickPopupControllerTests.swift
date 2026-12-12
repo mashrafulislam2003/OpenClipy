@@ -1,0 +1,160 @@
+import AppKit
+import XCTest
+@testable import OpenClipy
+
+private final class FakePopupHistory: PopupHistoryProviding {
+    var items: [ClipboardItem] = []
+    var error: AppError?
+
+    func recentItems(limit: Int) throws -> [ClipboardItem] {
+        if let error = error {
+            throw error
+        }
+        return Array(items.prefix(limit))
+    }
+}
+
+private final class FakeItemWriter: ClipboardItemWriting {
+    private(set) var written: [ClipboardItem] = []
+    var error: Error?
+
+    func write(_ item: ClipboardItem) throws {
+        if let error = error {
+            throw error
+        }
+        written.append(item)
+    }
+}
+
+final class QuickPopupControllerTests: XCTestCase {
+    private var history: FakePopupHistory!
+    private var writer: FakeItemWriter!
+    private var logger: RecordingLogger!
+    private var controller: QuickPopupController!
+
+    private func makeItem(_ preview: String, pinned: Bool = false) -> ClipboardItem {
+        ClipboardItem(
+            primaryType: .text,
+            previewText: preview,
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp-\(preview)",
+            representations: [
+                ClipboardRepresentation(
+                    pasteboardType: ClipboardTypeDetector.textType,
+                    storageKind: .inline,
+                    textValue: preview,
+                    byteCount: preview.utf8.count
+                )
+            ],
+            isPinned: pinned
+        )
+    }
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        history = FakePopupHistory()
+        writer = FakeItemWriter()
+        logger = RecordingLogger()
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OpenClipyPopup-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let store = FileSystemAttachmentStore(
+            location: ApplicationStorageLocation(baseDirectory: directory)
+        )
+        controller = QuickPopupController(
+            history: history,
+            writer: writer,
+            attachments: store,
+            logger: logger,
+            loadQueue: .main
+        )
+        addTeardownBlock {
+            try? FileManager.default.removeItem(at: directory)
+        }
+    }
+
+    override func tearDownWithError() throws {
+        controller.hide()
+        controller = nil
+        history = nil
+        writer = nil
+        logger = nil
+        try super.tearDownWithError()
+    }
+
+    func testLoadsItemsAndSelectsFirstRow() {
+        history.items = [makeItem("one"), makeItem("two")]
+
+        controller.show()
+        controller.reloadSynchronously()
+
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertEqual(controller.displayedItemCount, 2)
+        XCTAssertNil(controller.statusMessage)
+    }
+
+    func testEmptyHistoryShowsMessage() {
+        controller.show()
+        controller.reloadSynchronously()
+
+        XCTAssertEqual(controller.displayedItemCount, 0)
+        XCTAssertEqual(
+            controller.statusMessage,
+            "No clipboard history yet.\nCopy something and it will appear here."
+        )
+    }
+
+    func testLoadErrorShowsMessage() {
+        history.error = .storageFailure(operation: "test")
+        controller.show()
+        controller.reloadSynchronously()
+
+        XCTAssertEqual(controller.displayedItemCount, 0)
+        XCTAssertTrue(controller.statusMessage?.contains("Couldn't load") == true)
+    }
+
+    func testRestoreSelectionWritesSelectedItemAndHides() {
+        history.items = [makeItem("first"), makeItem("second")]
+        controller.show()
+        controller.reloadSynchronously()
+
+        controller.selectItem(at: 1)
+        controller.restoreSelection()
+
+        XCTAssertEqual(writer.written.count, 1)
+        XCTAssertEqual(writer.written.first?.previewText, "second")
+        XCTAssertFalse(controller.isVisible)
+    }
+
+    func testRestoreFailureKeepsPopupOpenAndReports() {
+        history.items = [makeItem("first")]
+        writer.error = AppError.clipboardFailure(operation: "test")
+
+        controller.show()
+        controller.reloadSynchronously()
+        controller.restoreSelection()
+
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertTrue(writer.written.isEmpty)
+        XCTAssertEqual(controller.statusMessage, "A clipboard operation failed: test.")
+    }
+
+    func testHideMakesPopupInvisible() {
+        controller.show()
+        XCTAssertTrue(controller.isVisible)
+
+        controller.hide()
+        XCTAssertFalse(controller.isVisible)
+    }
+
+    func testSelectingOutOfRangeIsIgnored() {
+        history.items = [makeItem("only")]
+        controller.show()
+        controller.reloadSynchronously()
+
+        controller.selectItem(at: 5)
+        controller.restoreSelection()
+
+        XCTAssertEqual(writer.written.first?.previewText, "only")
+    }
+}

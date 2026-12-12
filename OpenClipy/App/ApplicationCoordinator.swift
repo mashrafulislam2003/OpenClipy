@@ -4,6 +4,7 @@ final class ApplicationCoordinator {
     private let environment: ApplicationEnvironment
     private let menuBarController: MenuBarController
     private let managerWindowController: ManagerWindowController
+    private let popupController: QuickPopupController
 
     private(set) var isRunning = false
 
@@ -15,6 +16,13 @@ final class ApplicationCoordinator {
         self.environment = environment
         self.menuBarController = menuBarController
         self.managerWindowController = managerWindowController
+        self.popupController = QuickPopupController(
+            history: environment.history,
+            writer: environment.clipboardWriter,
+            attachments: environment.storage.attachments,
+            logger: environment.logger,
+            events: environment.events
+        )
     }
 
     func start() {
@@ -23,6 +31,9 @@ final class ApplicationCoordinator {
         }
 
         isRunning = true
+        menuBarController.onOpenPopup = { [weak self] in
+            self?.showPopup()
+        }
         menuBarController.onOpenManager = { [weak self] in
             self?.showManager()
         }
@@ -40,8 +51,13 @@ final class ApplicationCoordinator {
 
         isRunning = false
         environment.capturePipeline.stop()
+        popupController.hide()
         menuBarController.uninstall()
         managerWindowController.close()
+    }
+
+    func showPopup() {
+        popupController.show()
     }
 
     func showManager() {

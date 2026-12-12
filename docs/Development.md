@@ -75,7 +75,7 @@ sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 | `OpenClipy/Organization/` | Category value type, classifier protocol |
 | `OpenClipy/Search/` | Query value type, search protocol |
 | `OpenClipy/Hotkeys/` | Hotkey value type, registration protocol |
-| `OpenClipy/UI/Popup/` | Popup presentation protocol |
+| `OpenClipy/UI/Popup/` | Popup panel, controller, layout, formatting, history protocol |
 | `OpenClipy/UI/Settings/`, `Components/` | Empty folders reserved for their phases |
 | `OpenClipy/Support/` | Configuration, preferences, logging, errors, event bus |
 | `OpenClipyTests/UnitTests/` | Fast, deterministic tests |
@@ -161,13 +161,14 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: twenty-five unit-test files (models, retention rules,
+- Current coverage: twenty-seven unit-test files (models, retention rules,
   storage location, event bus, preferences, configuration, logging, errors,
   fingerprints, type detection, duplicate detection, monitor behaviour, format
   processing, thumbnails, URL/file/color parsing, orchestration, SQLite behaviour,
-  migrations, repository CRUD, attachments, maintenance, history service) and
-  five integration tests (bundle configuration, pasteboard reads, processing
-  pipelines, storage lifecycle, automatic capture).
+  migrations, repository CRUD, attachments, maintenance, history service, popup
+  layout and formatting) and seven integration tests (bundle configuration,
+  pasteboard reads and writes, processing pipelines, storage lifecycle, automatic
+  capture, popup controller behaviour).
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

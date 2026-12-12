@@ -7,6 +7,7 @@ final class ApplicationEnvironment {
     let events: EventBus
     let clipboardReader: ClipboardReading
     let clipboardMonitor: ClipboardMonitoring
+    let clipboardWriter: ClipboardItemWriting
     let storage: StorageStack
     let history: ClipboardHistoryService
     let capturePipeline: HistoryCapturePipeline
@@ -17,6 +18,7 @@ final class ApplicationEnvironment {
         preferences: Preferences,
         clipboardReader: ClipboardReading,
         clipboardMonitor: ClipboardMonitoring,
+        clipboardWriter: ClipboardItemWriting,
         storage: StorageStack,
         history: ClipboardHistoryService,
         capturePipeline: HistoryCapturePipeline,
@@ -27,6 +29,7 @@ final class ApplicationEnvironment {
         self.preferences = preferences
         self.clipboardReader = clipboardReader
         self.clipboardMonitor = clipboardMonitor
+        self.clipboardWriter = clipboardWriter
         self.storage = storage
         self.history = history
         self.capturePipeline = capturePipeline
@@ -50,6 +53,7 @@ final class ApplicationEnvironment {
             location: configuration.storageLocation,
             fileManager: fileManager
         )
+        let clipboardWriter = GeneralPasteboardWriter(attachments: storage.attachments)
 
         let history = ClipboardHistoryService(
             store: storage.repository,
@@ -72,6 +76,7 @@ final class ApplicationEnvironment {
             preferences: preferences,
             clipboardReader: clipboardReader,
             clipboardMonitor: clipboardMonitor,
+            clipboardWriter: clipboardWriter,
             storage: storage,
             history: history,
             capturePipeline: capturePipeline,

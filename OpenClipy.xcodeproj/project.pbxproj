@@ -87,6 +87,16 @@
 		A20000000000000000000067 /* RetentionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000067 /* RetentionManagerTests.swift */; };
 		A20000000000000000000068 /* ClipboardHistoryServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000068 /* ClipboardHistoryServiceTests.swift */; };
 		A20000000000000000000069 /* HistoryCaptureIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000069 /* HistoryCaptureIntegrationTests.swift */; };
+		A20000000000000000000070 /* PasteboardWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000070 /* PasteboardWriter.swift */; };
+		A20000000000000000000071 /* QuickPopupPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000071 /* QuickPopupPanel.swift */; };
+		A20000000000000000000072 /* PopupLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000072 /* PopupLayout.swift */; };
+		A20000000000000000000073 /* PopupFormatting.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000073 /* PopupFormatting.swift */; };
+		A20000000000000000000074 /* QuickPopupController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000074 /* QuickPopupController.swift */; };
+		A20000000000000000000075 /* PopupHistoryProviding.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000075 /* PopupHistoryProviding.swift */; };
+		A20000000000000000000076 /* PopupLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000076 /* PopupLayoutTests.swift */; };
+		A20000000000000000000077 /* PopupFormattingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000077 /* PopupFormattingTests.swift */; };
+		A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000078 /* PasteboardWriterTests.swift */; };
+		A20000000000000000000079 /* QuickPopupControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000079 /* QuickPopupControllerTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -190,6 +200,16 @@
 		A10000000000000000000067 /* RetentionManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RetentionManagerTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000068 /* ClipboardHistoryServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000069 /* HistoryCaptureIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryCaptureIntegrationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000070 /* PasteboardWriter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardWriter.swift; sourceTree = "<group>"; };
+		A10000000000000000000071 /* QuickPopupPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPopupPanel.swift; sourceTree = "<group>"; };
+		A10000000000000000000072 /* PopupLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupLayout.swift; sourceTree = "<group>"; };
+		A10000000000000000000073 /* PopupFormatting.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupFormatting.swift; sourceTree = "<group>"; };
+		A10000000000000000000074 /* QuickPopupController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPopupController.swift; sourceTree = "<group>"; };
+		A10000000000000000000075 /* PopupHistoryProviding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupHistoryProviding.swift; sourceTree = "<group>"; };
+		A10000000000000000000076 /* PopupLayoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupLayoutTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000077 /* PopupFormattingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopupFormattingTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000078 /* PasteboardWriterTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PasteboardWriterTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000079 /* QuickPopupControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickPopupControllerTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -322,6 +342,7 @@
 		A0000000000000000000000B /* Clipboard */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000070 /* PasteboardWriter.swift */,
 				A10000000000000000000038 /* ClipboardProcessingModels.swift */,
 				A10000000000000000000039 /* ClipboardTextProcessors.swift */,
 				A10000000000000000000040 /* ClipboardImageProcessors.swift */,
@@ -396,6 +417,11 @@
 		A00000000000000000000014 /* Popup */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000071 /* QuickPopupPanel.swift */,
+				A10000000000000000000072 /* PopupLayout.swift */,
+				A10000000000000000000073 /* PopupFormatting.swift */,
+				A10000000000000000000074 /* QuickPopupController.swift */,
+				A10000000000000000000075 /* PopupHistoryProviding.swift */,
 				A10000000000000000000013 /* PopupPresenting.swift */,
 			);
 			path = Popup;
@@ -427,6 +453,8 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000076 /* PopupLayoutTests.swift */,
+				A10000000000000000000077 /* PopupFormattingTests.swift */,
 				A10000000000000000000067 /* RetentionManagerTests.swift */,
 				A10000000000000000000068 /* ClipboardHistoryServiceTests.swift */,
 				A10000000000000000000057 /* SQLiteDatabaseTests.swift */,
@@ -460,6 +488,8 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000078 /* PasteboardWriterTests.swift */,
+				A10000000000000000000079 /* QuickPopupControllerTests.swift */,
 				A10000000000000000000069 /* HistoryCaptureIntegrationTests.swift */,
 				A10000000000000000000062 /* StorageIntegrationTests.swift */,
 				A10000000000000000000049 /* ClipboardProcessorIntegrationTests.swift */,
@@ -570,6 +600,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000070 /* PasteboardWriter.swift in Sources */,
+				A20000000000000000000071 /* QuickPopupPanel.swift in Sources */,
+				A20000000000000000000072 /* PopupLayout.swift in Sources */,
+				A20000000000000000000073 /* PopupFormatting.swift in Sources */,
+				A20000000000000000000074 /* QuickPopupController.swift in Sources */,
+				A20000000000000000000075 /* PopupHistoryProviding.swift in Sources */,
 				A20000000000000000000063 /* HistoryStore.swift in Sources */,
 				A20000000000000000000064 /* RetentionManager.swift in Sources */,
 				A20000000000000000000065 /* ClipboardHistoryService.swift in Sources */,
@@ -623,6 +659,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000076 /* PopupLayoutTests.swift in Sources */,
+				A20000000000000000000077 /* PopupFormattingTests.swift in Sources */,
 				A20000000000000000000067 /* RetentionManagerTests.swift in Sources */,
 				A20000000000000000000068 /* ClipboardHistoryServiceTests.swift in Sources */,
 				A20000000000000000000057 /* SQLiteDatabaseTests.swift in Sources */,
@@ -656,6 +694,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */,
+				A20000000000000000000079 /* QuickPopupControllerTests.swift in Sources */,
 				A20000000000000000000069 /* HistoryCaptureIntegrationTests.swift in Sources */,
 				A20000000000000000000062 /* StorageIntegrationTests.swift in Sources */,
 				A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */,

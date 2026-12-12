@@ -1,6 +1,7 @@
 import AppKit
 
 final class MenuBarController {
+    var onOpenPopup: (() -> Void)?
     var onOpenManager: (() -> Void)?
     var onQuit: (() -> Void)?
 
@@ -16,6 +17,7 @@ final class MenuBarController {
         item.button?.setAccessibilityLabel("OpenClipy menu")
 
         let menu = NSMenu()
+        menu.addItem(makeItem(title: "Open Clipboard Popup", action: #selector(openPopup), keyEquivalent: ""))
         menu.addItem(makeItem(title: "Open OpenClipy", action: #selector(openManager), keyEquivalent: ""))
         menu.addItem(.separator())
         menu.addItem(makeItem(title: "Quit OpenClipy", action: #selector(quit), keyEquivalent: "q"))
@@ -37,6 +39,10 @@ final class MenuBarController {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: keyEquivalent)
         item.target = self
         return item
+    }
+
+    @objc private func openPopup() {
+        onOpenPopup?()
     }
 
     @objc private func openManager() {
