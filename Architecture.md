@@ -1,0 +1,438 @@
+# OpenClipy — Technical Architecture
+
+**Document status:** Draft v0.1  
+**Target:** Native macOS application, minimum macOS 10.13 High Sierra  
+**Primary stack:** Swift + AppKit
+
+## 1. Architecture objectives
+
+OpenClipy must provide reliable clipboard history while remaining compatible with older macOS releases and Intel Macs. The architecture prioritizes:
+
+- Compatibility with the macOS 10.13 deployment target.
+- Low idle CPU and memory usage.
+- Separation between pasteboard capture, domain logic, persistence and UI.
+- Safe storage of text and binary attachments.
+- Consistent behavior between the quick popup and full manager.
+- Local-first privacy and no network dependency for core functionality.
+- Testability of classification, retention, organization and storage logic.
+
+## 2. Confirmed platform decisions
+
+| Concern | Decision |
+|---|---|
+| Minimum OS | macOS 10.13 High Sierra |
+| Language | Swift |
+| UI framework | AppKit |
+| App interaction | Menu-bar utility with quick popup and full manager window |
+| History default | 500 items |
+| Retention default | 7 days |
+| Intended clipboard types | Text, RTF, images, URLs, files/folders, code, HTML and colors |
+| Organization | Automatic categories, pins, collections and tags; automatic + manual |
+
+The deployment target is an explicit requirement that must be validated by compiling and testing on the oldest supported environment. Do not assume that a modern Xcode toolchain, current SDK or newer Swift feature automatically supports macOS 10.13 at runtime.
+
+## 3. High-level architecture
+
+Use a layered architecture with dependency direction toward domain abstractions:
+
+```text
+┌────────────────────────────────────────────────────────────┐
+│                         App Layer                           │
+│ AppDelegate · ApplicationCoordinator · MenuBarController    │
+└──────────────────────────────┬─────────────────────────────┘
+                               │
+┌──────────────────────────────▼─────────────────────────────┐
+│                         UI Layer                            │
+│ Quick Popup · Full Manager · Settings · View Models         │
+└──────────────────────────────┬─────────────────────────────┘
+                               │
+┌──────────────────────────────▼─────────────────────────────┐
+│                       Service Layer                         │
+│ History · Search · Organization · Retention · Hotkeys       │
+└───────────────┬──────────────────────────────┬─────────────┘
+                │                              │
+┌───────────────▼──────────────┐  ┌────────────▼─────────────┐
+│      Clipboard Adapter       │  │      Storage Layer       │
+│ NSPasteboard Reader/Writer   │  │ SQLite + Attachment     │
+│ Type Detection / Monitor     │  │ Store + Migrations      │
+└──────────────────────────────┘  └──────────────────────────┘
+```
+
+The UI must not access SQLite or `NSPasteboard` directly. It calls services, which depend on protocols or narrow adapters.
+
+## 4. Application lifecycle and surfaces
+
+### 4.1 App lifecycle
+
+- Use an AppKit application lifecycle, normally coordinated by `AppDelegate` and an `ApplicationCoordinator`.
+- Configure the application as a menu-bar utility if the final product interaction confirms that behavior.
+- Create a status item using `NSStatusItem`.
+- Start storage and migration checks before enabling history capture.
+- Register the global hotkey after required services are ready.
+- Start clipboard monitoring only when the user-facing monitoring preference is enabled.
+- Shut down observers, timers, hotkeys and pending writes cleanly.
+
+### 4.2 Quick popup
+
+Use an AppKit panel/popover implementation selected after interaction prototyping. `NSPanel` is a candidate for a floating, keyboard-focused window; `NSPopover` may be suitable if its anchoring and focus behavior meet requirements. Do not commit to either before testing focus, outside-click dismissal, multiple displays and full-screen app behavior on macOS 10.13+.
+
+### 4.3 Full manager
+
+Use a standard `NSWindow` with a split-view style layout. It should read from the same `HistoryService` and organization services as the popup.
+
+## 5. Clipboard monitoring and capture
+
+### 5.1 Pasteboard abstraction
+
+Create a protocol boundary, for example:
+
+```swift
+protocol ClipboardReading {
+    func currentChangeCount() -> Int
+    func readCurrentItems() throws -> [CapturedClipboardItem]
+}
+```
+
+The concrete AppKit adapter uses `NSPasteboard.general` and its pasteboard items/types.
+
+### 5.2 Change detection
+
+A practical initial implementation can observe `NSPasteboard.changeCount` on a scheduled background-capable polling loop. The polling interval must be benchmarked; an early prototype may test approximately 0.5–1.0 seconds, but this is not a final product requirement.
+
+Requirements:
+- Do not poll aggressively while monitoring is paused.
+- Do not perform image decoding, hashing or database writes on the main thread.
+- Compare the observed change count with the last processed value.
+- Handle rapid successive changes and transient pasteboard contents defensively.
+- Avoid reprocessing the same change count.
+- Measure idle CPU usage and capture latency on supported hardware.
+
+### 5.3 Capture pipeline
+
+Proposed pipeline:
+
+1. Detect a new pasteboard change.
+2. Snapshot available pasteboard items and type identifiers as safely as possible.
+3. Extract supported representations into a normalized capture model.
+4. Determine a primary display type and preview.
+5. Compute a content fingerprint for deduplication.
+6. Persist metadata and binary attachments.
+7. Run category classification and update the search index, once specified.
+8. Publish a history-changed event to the UI.
+
+The capture pipeline must tolerate unavailable or lazily provided pasteboard data. It should not assume that all data can be read synchronously or that a source application will keep providing it indefinitely.
+
+### 5.4 Type handling strategy
+
+| Logical type | Capture approach | Important caveat |
+|---|---|---|
+| Plain text | Read string representation and preserve text | Encoding and very large payload handling |
+| RTF | Preserve RTF data where available; derive plain preview | Some apps expose alternate rich formats |
+| HTML | Preserve HTML representation when available; derive safe preview | Avoid rendering untrusted HTML as active content |
+| Image | Read supported image representations and store attachment | Multiple formats/representations may coexist; enforce a future size policy |
+| URL | Preserve URL/string representation | URL metadata may not be available |
+| File/folder | Preserve file URL or file-promise metadata when supported | A reference is not the same as copying the file's contents |
+| Code | Initially treat as text with optional language metadata | Language detection/highlighting is not confirmed |
+| Color | Detect supported color pasteboard types and normalize values | Representation varies by source app and color space |
+
+Store original type identifiers when practical so that future versions can improve restoration fidelity.
+
+### 5.5 Sensitive content and exclusions
+
+The system must eventually support a user-visible pause control and app exclusions. The exact exclusion mechanism and sensitive-content detection policy remain open. Do not claim complete protection against capturing passwords or secrets: clipboard monitoring is inherently subject to timing and source-app behavior.
+
+## 6. Domain model
+
+A suggested logical model:
+
+```text
+ClipboardEntry
+- id: UUID
+- primaryType: ClipboardContentType
+- previewText: String?
+- sourceApplicationBundleID: String?
+- sourceApplicationName: String?
+- capturedAt: Date
+- lastUsedAt: Date?
+- contentFingerprint: String
+- isPinned: Bool
+- categoryID: UUID?
+- representations: [ClipboardRepresentation]
+
+ClipboardRepresentation
+- id: UUID
+- entryID: UUID
+- pasteboardType: String
+- storageKind: inline | attachment | reference
+- textValue: String?
+- attachmentRelativePath: String?
+- metadata: serialized structured metadata?
+
+Category
+- id: UUID
+- name: String
+- systemKey: String
+
+Collection
+- id: UUID
+- name: String
+- createdAt: Date
+- sortOrder: Int
+
+Tag
+- id: UUID
+- name: String
+- colorToken: String?
+
+ClipboardEntryCollection
+- entryID: UUID
+- collectionID: UUID
+
+ClipboardEntryTag
+- entryID: UUID
+- tagID: UUID
+```
+
+This is a logical model; physical schema and migration details should be finalized after validating query patterns and data volume. Categories are primarily system-managed; collections and tags are user-managed. Whether users can create custom categories remains undecided.
+
+## 7. Persistence and storage
+
+### 7.1 Storage location
+
+Recommended default application support directory:
+
+```text
+~/Library/Application Support/OpenClipy/
+├── OpenClipy.sqlite
+├── Attachments/
+│   ├── <content-hash>.<ext>
+│   └── ...
+├── Thumbnails/
+└── Exports/
+```
+
+Resolve the path through Foundation's user Application Support directory APIs rather than hard-coding the home directory string. Do not store clipboard history in the app bundle or temporary directory.
+
+### 7.2 Database
+
+Use SQLite through the system `sqlite3` library or a carefully selected compatible wrapper. A direct SQLite layer minimizes dependency and deployment-target risk.
+
+Responsibilities:
+- Persist item metadata, representations, categories, collections, tags and relationships.
+- Use transactions for multi-step changes.
+- Use prepared statements and parameter binding.
+- Add schema versioning and sequential migrations.
+- Protect concurrent access with a serial database queue or a well-defined connection strategy.
+- Handle database corruption or migration failure without silently deleting user data.
+
+### 7.3 Attachments
+
+Store binary image and other large payloads outside SQLite. Use content-addressed or collision-safe filenames, atomic writes and metadata references. Clean up orphaned attachments only after confirming they are not referenced by any record.
+
+### 7.4 Retention
+
+Initial defaults:
+- Maximum count: 500 entries.
+- Maximum age: 7 days.
+
+The exact cleanup semantics are not approved yet. Before implementing destructive cleanup, confirm:
+- Whether an item is deleted when either limit is exceeded or only when both are exceeded.
+- Whether pinned items bypass age-based cleanup.
+- Whether pinned items count toward the count limit.
+- Whether the user can change or disable either limit.
+
+Implement cleanup as a dedicated `RetentionManager` with testable policy inputs, not as scattered SQL deletion logic.
+
+## 8. Organization services
+
+### 8.1 Automatic categories
+
+A deterministic classifier should assign a category based on detected content representations. Classification should be explainable and should not mutate the underlying clipboard payload.
+
+Potential initial categories: Text, Rich Text, Image, Link, File, Code and Color. The final taxonomy is not approved.
+
+### 8.2 Pins
+
+Pin state belongs to a history entry. The UI and retention policy must share the same pin semantics.
+
+### 8.3 Collections
+
+Collections are user-created named groups. Model membership as a many-to-many relationship unless discovery confirms a strict one-collection-per-item rule.
+
+### 8.4 Tags
+
+Tags are user-created labels and should support many-to-many relationships. Normalize tag names consistently while preserving display casing.
+
+## 9. Search architecture — pending specification
+
+Search features have not yet been selected by the product owner. Do not finalize the search UI or add expensive indexing dependencies yet.
+
+Potential capabilities under consideration:
+- Instant text search.
+- Fuzzy matching.
+- Filters by content type, date, source app, tag and collection.
+- Advanced combined filters.
+- OCR over images.
+- Code-aware search and language filters.
+
+A first implementation could use SQLite queries and an indexed text column; SQLite FTS availability and tokenizer behavior must be validated on the system SQLite versions present on supported macOS releases. Do not assume the system SQLite build exposes identical optional extensions on every supported OS. OCR should be treated as an optional, availability-gated subsystem and benchmarked for CPU, memory and privacy implications.
+
+## 10. Global keyboard shortcut
+
+A Carbon `RegisterEventHotKey` implementation is a candidate for global shortcut registration compatible with older macOS versions. Encapsulate it behind a `GlobalHotKeyManaging` protocol.
+
+Requirements:
+- Shortcut is configurable if the final settings scope includes customization.
+- Registration conflicts must be surfaced clearly.
+- Unregister on shutdown and when changing shortcuts.
+- Do not silently fall back to an unexpected shortcut.
+- Test keyboard layouts, modifier combinations, full-screen apps and macOS version behavior.
+
+The default shortcut has not been confirmed. A prior suggestion of `⌘ + Shift + V` is only a candidate, not an approved decision.
+
+## 11. Clipboard restoration and paste behavior
+
+Provide a `ClipboardWriting` abstraction that restores captured representations to `NSPasteboard` where possible.
+
+Keep two distinct operations:
+
+1. **Restore/Copy:** write the selected item's available representations to the general pasteboard.
+2. **Paste into target app:** restore the item, then attempt to trigger paste in the previously active app.
+
+The second operation may require Accessibility permission and can be unreliable across apps and secure contexts. It must not be the only way to use OpenClipy. The default selection behavior remains undecided and must be confirmed before release.
+
+## 12. Concurrency and performance
+
+The app targets older hardware; design for low overhead.
+
+- Main thread: AppKit UI and UI state only.
+- Monitoring queue: change detection and capture coordination.
+- Processing queue: decoding, normalization, hashing, thumbnails and classification.
+- Database queue: serialized persistence operations.
+- Cleanup queue: retention and orphan attachment maintenance.
+
+Avoid unbounded queues and duplicate processing. Apply back-pressure if a large pasteboard payload takes time to process. Measure idle CPU, memory footprint, popup launch latency, capture latency and database growth with realistic workloads.
+
+Do not use Swift concurrency (`async`/`await`, actors or APIs requiring newer OS runtimes) in the baseline implementation unless a compatibility-safe architecture is proven. GCD and `OperationQueue` are suitable baseline mechanisms.
+
+## 13. Compatibility strategy
+
+### 13.1 API discipline
+
+- Configure the deployment target as macOS 10.13.
+- Build with a toolchain that can still target the required OS, or document the exact build environment needed.
+- Audit availability annotations and runtime behavior.
+- Use `#available` checks for newer APIs and provide fallbacks.
+- Avoid making newer frameworks a hard dependency for baseline functionality.
+
+### 13.2 Hardware
+
+The product goal includes older Intel Macs. Apple Silicon support should be tested separately; the macOS 10.13 minimum inherently limits which hardware/OS combinations are possible. Produce and validate appropriate architecture builds rather than assuming one artifact covers every target.
+
+### 13.3 Test matrix
+
+At minimum, plan tests for:
+- macOS 10.13 on supported Intel hardware or a reliable test environment.
+- A later Intel macOS release, including the developer's Ventura environment.
+- Current macOS release(s) selected for distribution.
+- Intel and Apple Silicon builds where supported by the chosen OS range.
+
+## 14. Security and privacy architecture
+
+- Core app operation is local-only.
+- No network service is required for clipboard capture, history, search or organization.
+- Do not include clipboard content in logs, analytics or crash reports.
+- Keep permissions optional where possible and explain their purpose.
+- Restrict file access to the user's application data and user-selected resources.
+- Consider macOS file protection and backup implications; do not claim database encryption unless it is implemented and tested.
+- Document what is stored, where it is stored and how the user can clear it.
+
+## 15. Error handling and recovery
+
+Handle at least:
+- Pasteboard data becoming unavailable during capture.
+- Unsupported or malformed representations.
+- Attachment write/read failure.
+- Database open, write or migration failure.
+- Global hotkey registration conflict.
+- Permission denial.
+- Insufficient disk space.
+- Corrupt or orphaned attachment files.
+
+Failures should not crash the menu-bar app or silently destroy history. Use structured error reporting and offer recovery steps where possible.
+
+## 16. Suggested implementation phases
+
+These are sequencing recommendations, not a finalized release commitment.
+
+### Phase A — Technical validation
+- Confirm Xcode/toolchain strategy for macOS 10.13.
+- Build a minimal AppKit menu-bar application.
+- Prototype global hotkey registration.
+- Prototype pasteboard change detection and type enumeration.
+- Measure idle CPU and capture latency on older Intel hardware.
+
+### Phase B — Core history foundation
+- Domain models and SQLite repository.
+- Text and URL capture/restoration.
+- Deduplication and history ordering.
+- Attachment storage for images.
+- Basic retention framework with policy kept configurable until approved.
+
+### Phase C — Primary experience
+- Quick Popup.
+- Full Manager.
+- Keyboard navigation and basic search after search requirements are confirmed.
+- Restore-to-clipboard behavior.
+
+### Phase D — Organization and format breadth
+- Automatic categories.
+- Pins, collections and tags.
+- RTF, HTML, file references and color handling.
+- Improved image handling and previews.
+
+### Phase E — Hardening and release
+- Privacy controls and app exclusions.
+- Accessibility and error states.
+- Compatibility matrix, performance and data migration tests.
+- Signing, notarization and distribution workflow.
+
+## 17. Architecture decisions still required
+
+1. Search feature set and indexing engine.
+2. Exact popup implementation and focus/dismissal rules.
+3. Restore-only versus automatic paste behavior.
+4. Clipboard type fidelity and maximum payload sizes.
+5. Monitoring interval and capture/exclusion policy.
+6. Retention precedence and pinned-item exceptions.
+7. Database encryption, backup and export/import requirements.
+8. Default and customizable global shortcuts.
+9. Launch-at-login and menu-bar lifecycle details.
+10. License, distribution channel, signing/notarization and update mechanism.
+11. Final MVP scope and acceptance criteria.
+
+## 18. Architecture decision record policy
+
+Record consequential decisions in a lightweight `docs/decisions/` directory using numbered records, for example:
+
+```text
+docs/decisions/
+├── 0001-native-appkit.md
+├── 0002-local-sqlite-storage.md
+└── 0003-clipboard-retention-policy.md
+```
+
+Each record should include context, decision, alternatives considered, consequences, compatibility impact and status. Only mark a decision accepted after product-owner approval.
+
+## 19. Initial acceptance criteria
+
+The architecture foundation is validated when:
+- The app builds for macOS 10.13 with the chosen toolchain.
+- The menu-bar app can run without a main window.
+- Clipboard changes can be detected without blocking the UI.
+- Supported representations can be enumerated and captured safely.
+- Text history can be persisted and restored.
+- Attachments can be stored and retrieved independently of SQLite.
+- The popup and full manager can consume the same history service.
+- Tests cover core persistence, deduplication and retention policy boundaries.
+- Clipboard payloads are absent from logs and network traffic.
