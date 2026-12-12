@@ -49,6 +49,7 @@ struct SearchFilters: Equatable {
     var applicationIdentifiers: Set<String> = []
     var tagNames: Set<String> = []
     var collectionIDs: Set<UUID> = []
+    var categoryKeys: Set<String> = []
 
     var isEmpty: Bool {
         contentTypes.isEmpty
@@ -56,6 +57,7 @@ struct SearchFilters: Equatable {
             && applicationIdentifiers.isEmpty
             && tagNames.isEmpty
             && collectionIDs.isEmpty
+            && categoryKeys.isEmpty
     }
 }
 

@@ -125,7 +125,7 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-ORG-01 | Assign deterministic, explainable automatic categories from detected content. | C (taxonomy U) |
+| FR-ORG-01 | Assign deterministic, explainable automatic categories from detected content. | C — system taxonomy approved (0003); custom categories open |
 | FR-ORG-02 | Allow pinning entries. | C (retention interaction U) |
 | FR-ORG-03 | Allow user-created collections with many-to-many membership. | C |
 | FR-ORG-04 | Allow user-created tags with many-to-many relationships and consistent normalization. | C |

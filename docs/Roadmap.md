@@ -28,7 +28,7 @@ be approved by the product owner first — they are listed in
 | 12 | Restore-to-clipboard behavior | Primary experience | In progress — restore implemented for popup; own-write suppression and paste behavior pending |
 | 13 | Full Manager window shell | Primary experience | In progress — window, list/grid, previews, categories and bulk actions implemented; search and organization panes pending |
 | 14 | Keyboard navigation and accessibility baseline | Primary experience | Planned — not started |
-| 15 | Automatic category classifier | Organization | Planned — not started |
+| 15 | Automatic category classifier | Organization | In progress — deterministic classifier, manual correction and search integration implemented; custom categories pending |
 | 16 | Pinned items | Organization | Planned — not started |
 | 17 | Collections | Organization | Planned — not started |
 | 18 | Tags | Organization | Planned — not started |

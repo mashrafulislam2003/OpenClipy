@@ -3,6 +3,7 @@ import Foundation
 final class ClipboardHistoryService: HistoryServicing {
     private let store: HistoryStore
     private let processor: ClipboardProcessing
+    private let classifier: Categorizing
     private let attachments: SynchronousAttachmentStoring
     private let maintenance: StorageMaintenanceService
     private let retention: RetentionManager
@@ -24,6 +25,7 @@ final class ClipboardHistoryService: HistoryServicing {
         attachments: SynchronousAttachmentStoring,
         maintenance: StorageMaintenanceService,
         processor: ClipboardProcessing = ClipboardContentProcessor(),
+        classifier: Categorizing = CategoryClassifier(),
         retention: RetentionManager = RetentionManager(),
         events: EventPublishing? = nil,
         logger: Logging? = nil,
@@ -32,6 +34,7 @@ final class ClipboardHistoryService: HistoryServicing {
     ) {
         self.store = store
         self.processor = processor
+        self.classifier = classifier
         self.attachments = attachments
         self.maintenance = maintenance
         self.retention = retention
@@ -69,13 +72,18 @@ final class ClipboardHistoryService: HistoryServicing {
         } else {
             let content = processor.process(snapshot)
             let representations = try makeRepresentations(from: content.representations)
+            let classification = classifier.classify(
+                contentType: content.primaryType,
+                previewText: content.previewText
+            )
             entry = ClipboardItem(
                 primaryType: content.primaryType,
                 previewText: content.previewText,
                 source: snapshot.source,
                 capturedAt: capturedAt,
                 contentFingerprint: fingerprint,
-                representations: representations
+                representations: representations,
+                categoryKey: classification.primaryKey
             )
             try store.insert(entry)
         }
@@ -121,6 +129,26 @@ final class ClipboardHistoryService: HistoryServicing {
 
         try store.update(updated)
         events?.publish(.historyChanged)
+    }
+
+    func setCategory(_ categoryKey: String?, for ids: [UUID]) throws {
+        guard !ids.isEmpty else {
+            return
+        }
+
+        if let categoryKey = categoryKey, SystemCategory(rawValue: categoryKey) == nil {
+            throw AppError.storageFailure(operation: "invalid_category")
+        }
+
+        try store.updateCategory(categoryKey, for: ids)
+        events?.publish(.historyChanged)
+        logger?.log(
+            LogEvent(
+                category: "history",
+                name: "category_updated",
+                values: ["entries": .count(ids.count)]
+            )
+        )
     }
 
     func remove(id: UUID) throws {

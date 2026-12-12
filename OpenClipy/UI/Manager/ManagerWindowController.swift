@@ -5,7 +5,7 @@ enum ManagerViewMode {
     case grid
 }
 
-final class ManagerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSWindowDelegate {
+final class ManagerWindowController: NSWindowController, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate, NSWindowDelegate, NSMenuDelegate {
     private let history: ManagerHistoryProviding
     private let writer: ClipboardItemWriting
     private let logger: Logging
@@ -322,6 +322,24 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
         searchWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: workItem)
+    }
+
+    func setCategoryForSelection(_ categoryKey: String?) {
+        let ids = makeSelection().items.map { $0.id }
+        guard !ids.isEmpty else {
+            return
+        }
+
+        do {
+            try history.setCategory(categoryKey, for: ids)
+            reloadSynchronously()
+            let title = categoryKey.flatMap { SystemCategory(rawValue: $0)?.displayName } ?? "Uncategorized"
+            showTransientStatus("Category set to \(title)")
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.storageFailure(operation: "set_category"))
+        }
     }
 
     func selectCategory(_ category: ManagerCategory) {
@@ -941,9 +959,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             applicationPopUp.widthAnchor.constraint(equalToConstant: 160)
         ])
 
+        let contextMenu = NSMenu()
+        contextMenu.delegate = self
+
         let table = NSTableView()
         table.headerView = nil
         table.rowHeight = 46
+        table.menu = contextMenu
         table.intercellSpacing = .zero
         table.backgroundColor = .clear
         table.allowsMultipleSelection = true
@@ -978,6 +1000,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         collection.allowsMultipleSelection = true
         collection.allowsEmptySelection = true
         collection.backgroundColors = [.clear]
+        collection.menu = contextMenu
         collection.register(
             ManagerGridItem.self,
             forItemWithIdentifier: ManagerGridItem.reuseIdentifier
@@ -1143,6 +1166,90 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         applicationFilter = applicationPopUp?.selectedItem?.representedObject as? String
         applyFilterPreservingSelection()
         updateState()
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        selectItemUnderPointer()
+        menu.removeAllItems()
+
+        let selection = makeSelection()
+
+        let copyItem = NSMenuItem(title: "Copy", action: #selector(copyTapped), keyEquivalent: "")
+        copyItem.target = self
+        copyItem.isEnabled = selection.canCopy
+        menu.addItem(copyItem)
+
+        let pinItem = NSMenuItem(title: selection.pinActionTitle, action: #selector(pinTapped), keyEquivalent: "")
+        pinItem.target = self
+        pinItem.isEnabled = selection.canModify
+        menu.addItem(pinItem)
+
+        let deleteItem = NSMenuItem(title: "Delete", action: #selector(deleteTapped), keyEquivalent: "")
+        deleteItem.target = self
+        deleteItem.isEnabled = selection.canModify
+        menu.addItem(deleteItem)
+
+        menu.addItem(.separator())
+
+        let categoryItem = NSMenuItem(title: "Set Category", action: nil, keyEquivalent: "")
+        categoryItem.isEnabled = selection.canModify
+        let categoryMenu = NSMenu()
+        for category in SystemCategory.allCases {
+            let item = NSMenuItem(
+                title: category.displayName,
+                action: #selector(categoryChosen(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = category.rawValue
+            categoryMenu.addItem(item)
+        }
+        categoryMenu.addItem(.separator())
+        let uncategorized = NSMenuItem(
+            title: "Uncategorized",
+            action: #selector(categoryChosen(_:)),
+            keyEquivalent: ""
+        )
+        uncategorized.target = self
+        uncategorized.representedObject = ""
+        categoryMenu.addItem(uncategorized)
+        categoryItem.submenu = categoryMenu
+        menu.addItem(categoryItem)
+
+        menu.addItem(.separator())
+
+        let clearItem = NSMenuItem(title: "Clear History…", action: #selector(clearTapped), keyEquivalent: "")
+        clearItem.target = self
+        clearItem.isEnabled = !allItems.isEmpty
+        menu.addItem(clearItem)
+    }
+
+    private func selectItemUnderPointer() {
+        guard let window = window else {
+            return
+        }
+
+        let location = window.mouseLocationOutsideOfEventStream
+
+        if viewMode == .list, let table = itemTable {
+            let point = table.convert(location, from: nil)
+            let row = table.row(at: point)
+            if row >= 0 {
+                table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
+            }
+        } else if let collection = collectionView {
+            let point = collection.convert(location, from: nil)
+            if let indexPath = collection.indexPathForItem(at: point) {
+                collection.selectItems(at: [indexPath], scrollPosition: [])
+            }
+        }
+    }
+
+    @objc private func categoryChosen(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String else {
+            return
+        }
+        setCategoryForSelection(rawValue.isEmpty ? nil : rawValue)
     }
 
     @objc private func viewModeChanged() {

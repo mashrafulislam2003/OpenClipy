@@ -1205,6 +1205,7 @@ match through substring rules. Scores are intentionally simple and not persisted
 | Application bundle identifier or name | `SearchMatcher` |
 | Tag names | SQL `EXISTS` join on `entry_tags`/`tags`, normalized with the same folding |
 | Collection identifiers | SQL `EXISTS` join on `entry_collections` |
+| Category keys | `entry.category_key` in SQL and `SearchMatcher` (phase 12) |
 
 Values within one filter are OR; different filters are AND. Tag/collection
 filters require storage-level joins because those relationships are not part of
@@ -1245,4 +1246,59 @@ filters require storage-level joins because those relationships are not part of
   subsequence, no-match behavior, type/date/application filters, service text
   matching, filter forwarding, SQL tag/collection joins, manager text/date/app
   filters and popup search through the service.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 28. Phase 12 implementation record — automatic categorization
+
+Adds a deterministic classifier, automatic assignment at capture time, manual
+correction and category-aware search. Decision:
+[`decisions/0003-category-taxonomy.md`](decisions/0003-category-taxonomy.md).
+
+### 28.1 Components
+
+| File | Role |
+|---|---|
+| `Organization/SystemCategory.swift` | Fixed system taxonomy, display names and classification result |
+| `Organization/CategoryClassifier.swift` | Content-type mapping, text pattern detection, code heuristic |
+| `History/ClipboardHistoryService.swift` | Assigns the primary category on insert, exposes `setCategory` |
+| `History/HistoryStore` / `SQLiteHistoryRepository` | Batch `updateCategory` |
+| `UI/Manager/ManagerCategory.swift` | Sidebar categories for Code, Email and Phone; pattern-aware matching |
+| `UI/Manager/ManagerWindowController.swift` | Context menu with Set Category / Uncategorized |
+| `Search/SearchFilters.swift`, `SearchMatcher`, repository | `categoryKeys` filter end to end |
+
+### 28.2 Rules
+
+- Content types map directly: image, file, color, rich text, HTML, link.
+- `mailto:` links become Email (Link alternate).
+- Text detection: email regex, phone regex (7–15 digits with formatting or ≥10
+  digits), URL regex, and a conservative code heuristic requiring structure plus
+  a signal score of at least 3.
+- Multiple detections produce a primary plus ordered alternates; only the primary
+  is persisted (`category_key`).
+- Unknown pasteboard types and empty previews stay uncategorized.
+- Manual correction accepts any system category or nil; unknown keys are
+  rejected with `invalid_category`. Corrections survive a re-copy.
+
+### 28.3 Integration
+
+- Capture assigns the category in `ClipboardHistoryService.record` before insert;
+  duplicate bumps keep the existing (possibly manually corrected) category.
+- Search filters by `categoryKeys` in SQL and in the local matcher.
+- The manager sidebar counts include Code, Email and Phone; right-click offers
+  Set Category for the selection.
+
+### 28.4 Explicitly not implemented
+
+- Persisting or filtering alternate categories (schema unchanged).
+- Custom categories, collections and tag management (Q-09 still partially open).
+- Language detection, syntax highlighting, machine learning or cloud inference.
+- Confidence values in the UI; classification is deterministic and silent.
+
+### 28.5 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 26 categorisation checks: every content type, email,
+  phone, URL, code versus prose, mailto, multiple classifications, automatic
+  history assignment, uncategorized content, search by category, manual
+  correction, invalid keys, re-copy persistence and manager category filtering.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.

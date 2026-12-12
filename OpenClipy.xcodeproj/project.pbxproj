@@ -112,6 +112,10 @@
 		A20000000000000000000092 /* SearchMatcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000092 /* SearchMatcherTests.swift */; };
 		A20000000000000000000093 /* ClipboardSearchServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000093 /* ClipboardSearchServiceTests.swift */; };
 		A20000000000000000000094 /* SQLiteSearchCandidatesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000094 /* SQLiteSearchCandidatesTests.swift */; };
+		A20000000000000000000095 /* SystemCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000095 /* SystemCategory.swift */; };
+		A20000000000000000000096 /* CategoryClassifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000096 /* CategoryClassifier.swift */; };
+		A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000097 /* CategoryClassifierTests.swift */; };
+		A20000000000000000000098 /* CategoryIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000098 /* CategoryIntegrationTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -240,6 +244,10 @@
 		A10000000000000000000092 /* SearchMatcherTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchMatcherTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000093 /* ClipboardSearchServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardSearchServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000094 /* SQLiteSearchCandidatesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SQLiteSearchCandidatesTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000095 /* SystemCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemCategory.swift; sourceTree = "<group>"; };
+		A10000000000000000000096 /* CategoryClassifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryClassifier.swift; sourceTree = "<group>"; };
+		A10000000000000000000097 /* CategoryClassifierTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryClassifierTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000098 /* CategoryIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CategoryIntegrationTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -412,6 +420,8 @@
 		A0000000000000000000000D /* Organization */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000095 /* SystemCategory.swift */,
+				A10000000000000000000096 /* CategoryClassifier.swift */,
 				A10000000000000000000009 /* ClipboardCategory.swift */,
 				A10000000000000000000010 /* OrganizationService.swift */,
 			);
@@ -492,6 +502,7 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000097 /* CategoryClassifierTests.swift */,
 				A10000000000000000000092 /* SearchMatcherTests.swift */,
 				A10000000000000000000093 /* ClipboardSearchServiceTests.swift */,
 				A10000000000000000000085 /* ManagerCategoryTests.swift */,
@@ -531,6 +542,7 @@
 		A00000000000000000000012 /* IntegrationTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000098 /* CategoryIntegrationTests.swift */,
 				A10000000000000000000094 /* SQLiteSearchCandidatesTests.swift */,
 				A10000000000000000000087 /* ManagerWindowControllerTests.swift */,
 				A10000000000000000000078 /* PasteboardWriterTests.swift */,
@@ -645,6 +657,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000095 /* SystemCategory.swift in Sources */,
+				A20000000000000000000096 /* CategoryClassifier.swift in Sources */,
 				A20000000000000000000088 /* SearchFilters.swift in Sources */,
 				A20000000000000000000089 /* SearchCandidatesProviding.swift in Sources */,
 				A20000000000000000000090 /* SearchMatcher.swift in Sources */,
@@ -713,6 +727,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */,
 				A20000000000000000000092 /* SearchMatcherTests.swift in Sources */,
 				A20000000000000000000093 /* ClipboardSearchServiceTests.swift in Sources */,
 				A20000000000000000000085 /* ManagerCategoryTests.swift in Sources */,
@@ -752,6 +767,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000098 /* CategoryIntegrationTests.swift in Sources */,
 				A20000000000000000000094 /* SQLiteSearchCandidatesTests.swift in Sources */,
 				A20000000000000000000087 /* ManagerWindowControllerTests.swift in Sources */,
 				A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */,

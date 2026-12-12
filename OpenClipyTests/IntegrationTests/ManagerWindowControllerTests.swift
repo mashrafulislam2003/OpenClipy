@@ -43,6 +43,24 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
     func clearAll() throws {
         items.removeAll()
     }
+
+    func setCategory(_ categoryKey: String?, for ids: [UUID]) throws {
+        for index in items.indices where ids.contains(items[index].id) {
+            let item = items[index]
+            items[index] = ClipboardItem(
+                id: item.id,
+                primaryType: item.primaryType,
+                previewText: item.previewText,
+                source: item.source,
+                capturedAt: item.capturedAt,
+                contentFingerprint: item.contentFingerprint,
+                representations: item.representations,
+                isPinned: item.isPinned,
+                categoryKey: categoryKey,
+                lastUsedAt: item.lastUsedAt
+            )
+        }
+    }
 }
 
 private final class FakeManagerWriter: ClipboardItemWriting {
@@ -69,7 +87,8 @@ final class ManagerWindowControllerTests: XCTestCase {
         pinned: Bool = false,
         capturedAt: TimeInterval = 0,
         bundleIdentifier: String? = nil,
-        application: String? = nil
+        application: String? = nil,
+        categoryKey: String? = nil
     ) -> ClipboardItem {
         ClipboardItem(
             primaryType: type,
@@ -88,7 +107,8 @@ final class ManagerWindowControllerTests: XCTestCase {
                     byteCount: preview.utf8.count
                 )
             ],
-            isPinned: pinned
+            isPinned: pinned,
+            categoryKey: categoryKey
         )
     }
 
@@ -253,6 +273,36 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(controller.displayedItemCount, 1)
         XCTAssertEqual(controller.displayedItemIDs, [history.items[0].id])
+    }
+
+    func testCategoryNavigationAndManualCorrection() {
+        history.items = [
+            makeItem("mail", categoryKey: "email"),
+            makeItem("plain")
+        ]
+        controller.reloadSynchronously()
+
+        controller.selectCategory(.email)
+        XCTAssertEqual(controller.displayedItemCount, 1)
+
+        controller.selectItems(at: [0])
+        XCTAssertEqual(controller.selectedItems().first?.previewText, "mail")
+
+        controller.setCategoryForSelection("code")
+        XCTAssertEqual(
+            history.items.first(where: { $0.previewText == "mail" })?.categoryKey,
+            "code"
+        )
+
+        controller.selectCategory(.code)
+        XCTAssertEqual(controller.displayedItemCount, 1)
+
+        controller.selectItems(at: [0])
+        controller.setCategoryForSelection(nil)
+        XCTAssertNil(history.items.first(where: { $0.previewText == "mail" })?.categoryKey)
+
+        controller.selectCategory(.all)
+        XCTAssertEqual(controller.displayedItemCount, 2)
     }
 
     func testViewModeSwitchPreservesItems() {

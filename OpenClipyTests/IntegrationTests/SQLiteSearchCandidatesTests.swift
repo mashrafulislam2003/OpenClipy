@@ -27,7 +27,11 @@ final class SQLiteSearchCandidatesTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    private func makeItem(_ preview: String, capturedAt: TimeInterval) -> ClipboardItem {
+    private func makeItem(
+        _ preview: String,
+        capturedAt: TimeInterval,
+        categoryKey: String? = nil
+    ) -> ClipboardItem {
         ClipboardItem(
             primaryType: .text,
             previewText: preview,
@@ -41,7 +45,8 @@ final class SQLiteSearchCandidatesTests: XCTestCase {
                     textValue: preview,
                     byteCount: preview.utf8.count
                 )
-            ]
+            ],
+            categoryKey: categoryKey
         )
     }
 

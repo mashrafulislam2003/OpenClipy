@@ -11,7 +11,9 @@
 > content-type navigation, previews and bulk pin/delete/copy actions. Search is
 > implemented as instant/fuzzy text plus type, date and application filters
 > (decision 0002); tag and collection filters exist in the service but have no UI
-> yet (Q-09).
+> yet (Q-09). Items are automatically categorized into system categories and can
+> be re-categorized from the manager context menu; custom categories, collections
+> and tags remain unimplemented.
 
 ## 1. Product experience
 

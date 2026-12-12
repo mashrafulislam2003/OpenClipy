@@ -118,6 +118,28 @@ final class SearchMatcherTests: XCTestCase {
         XCTAssertEqual(results.map { $0.previewText }, ["recent"])
     }
 
+    func testCategoryFilter() {
+        let emailItem = ClipboardItem(
+            primaryType: .text,
+            previewText: "mail",
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp-email",
+            representations: [],
+            categoryKey: "email"
+        )
+        let plainItem = item("plain")
+
+        var filters = SearchFilters()
+        filters.categoryKeys = ["email"]
+
+        let results = SearchMatcher.search(
+            [emailItem, plainItem],
+            query: SearchQuery(text: "", filters: filters),
+            limit: 10
+        )
+        XCTAssertEqual(results.map { $0.previewText }, ["mail"])
+    }
+
     func testApplicationFilter() {
         let items = [
             item("a", bundleIdentifier: "com.a"),

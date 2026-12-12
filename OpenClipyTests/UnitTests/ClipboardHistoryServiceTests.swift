@@ -65,6 +65,45 @@ final class ClipboardHistoryServiceTests: XCTestCase {
         ])
     }
 
+    func testAutomaticCategoriesAreAssignedOnCapture() throws {
+        let text = try service.record(snapshot: textSnapshot("plain text"))
+        XCTAssertEqual(text.categoryKey, "text")
+
+        let email = try service.record(
+            snapshot: textSnapshot("Contact alice@example.com for details")
+        )
+        XCTAssertEqual(email.categoryKey, "email")
+
+        let code = try service.record(
+            snapshot: textSnapshot("func hello() {\n    print(\"hi\")\n}")
+        )
+        XCTAssertEqual(code.categoryKey, "code")
+
+        let image = try service.record(snapshot: imageSnapshot())
+        XCTAssertEqual(image.categoryKey, "image")
+    }
+
+    func testManualCategoryCorrection() throws {
+        let entry = try service.record(snapshot: textSnapshot("hello"))
+
+        try service.setCategory("email", for: [entry.id])
+        XCTAssertEqual(try stack.repository.fetch(id: entry.id)?.categoryKey, "email")
+
+        try service.setCategory(nil, for: [entry.id])
+        XCTAssertNil(try stack.repository.fetch(id: entry.id)?.categoryKey)
+    }
+
+    func testInvalidManualCategoryIsRejected() throws {
+        let entry = try service.record(snapshot: textSnapshot("hello"))
+
+        XCTAssertThrowsError(try service.setCategory("bogus", for: [entry.id])) { error in
+            guard case .storageFailure(let operation) = error as? AppError else {
+                return XCTFail("Expected storage failure")
+            }
+            XCTAssertEqual(operation, "invalid_category")
+        }
+    }
+
     func testRecordsTextEntryWithInlineRepresentation() throws {
         let entry = try service.record(snapshot: textSnapshot("hello"))
 

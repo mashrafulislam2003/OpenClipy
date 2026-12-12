@@ -21,7 +21,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-06 | Monitoring interval, exclusions and sensitive-type handling | Capture policy (phases 3, 26) | Open |
 | Q-07 | Retention precedence and pinned-item semantics | Cleanup implementation (phase 9) | **Closed** — pins exempt from age and count |
 | Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
-| Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | Open |
+| Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | **Partially resolved** — system taxonomy approved (0003); custom categories, collections and tags open |
 | Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | Open |
 | Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
 | Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
@@ -183,6 +183,12 @@ load for "how do I move my history".
 
 ## Q-09 — Organization scope and category taxonomy
 
+**Partial decision (approved by the Phase 12 task, 2026-12-12):** fixed system
+categories Text, Rich Text, HTML, Image, Link, File, Color, Code, Email and
+Phone, with automatic assignment and manual correction. Record:
+[`decisions/0003-category-taxonomy.md`](decisions/0003-category-taxonomy.md).
+Custom categories, collections and tags remain open.
+
 **Context:** Categories are system-managed; collections and tags are user-managed.
 The final taxonomy, custom-category support, and collection/tag UX are open.
 
@@ -195,7 +201,8 @@ The final taxonomy, custom-category support, and collection/tag UX are open.
 **Recommendation (non-binding):** A; validate tag usage in usability testing before
 expanding to B.
 
-**Impact if unresolved:** phases 15–18 cannot start; MVP ships pins + type filter.
+**Outcome:** automatic categorization is implemented; collection and tag UI is
+still blocked on the remaining part of this decision.
 
 ## Q-10 — Launch at login, menu-bar behavior, appearance and settings structure
 

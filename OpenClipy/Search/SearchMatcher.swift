@@ -16,6 +16,13 @@ enum SearchMatcher {
             return false
         }
 
+        if !filters.categoryKeys.isEmpty {
+            guard let categoryKey = item.categoryKey,
+                  filters.categoryKeys.contains(categoryKey) else {
+                return false
+            }
+        }
+
         if !filters.applicationIdentifiers.isEmpty {
             let identifiers = [item.source.bundleIdentifier, item.source.applicationName]
                 .compactMap { $0 }

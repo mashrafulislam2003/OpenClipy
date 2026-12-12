@@ -132,6 +132,14 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
             })
         }
 
+        if !filters.categoryKeys.isEmpty {
+            let placeholders = Array(repeating: "?", count: filters.categoryKeys.count).joined(separator: ", ")
+            conditions.append("e.category_key IN (\(placeholders))")
+            bindings.append(contentsOf: filters.categoryKeys.sorted().map {
+                SQLiteValue.text($0)
+            })
+        }
+
         if !filters.collectionIDs.isEmpty {
             let placeholders = Array(repeating: "?", count: filters.collectionIDs.count).joined(separator: ", ")
             conditions.append(
@@ -215,6 +223,22 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
 
     func deleteAll() throws {
         try database.execute("DELETE FROM entries")
+    }
+
+    func updateCategory(_ categoryKey: String?, for ids: [UUID]) throws {
+        guard !ids.isEmpty else {
+            return
+        }
+
+        try database.transaction {
+            let placeholders = Array(repeating: "?", count: ids.count).joined(separator: ", ")
+            var bindings: [SQLiteValue] = [.optionalText(categoryKey)]
+            bindings.append(contentsOf: ids.map { SQLiteValue.text($0.uuidString) })
+            try database.execute(
+                "UPDATE entries SET category_key = ? WHERE id IN (\(placeholders))",
+                bindings
+            )
+        }
     }
 
     func count() throws -> Int {

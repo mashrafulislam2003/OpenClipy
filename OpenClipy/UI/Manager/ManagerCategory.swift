@@ -10,6 +10,9 @@ enum ManagerCategory: String, CaseIterable {
     case link
     case file
     case color
+    case code
+    case email
+    case phone
 
     var title: String {
         switch self {
@@ -31,13 +34,17 @@ enum ManagerCategory: String, CaseIterable {
             return "Files"
         case .color:
             return "Colors"
+        case .code:
+            return "Code"
+        case .email:
+            return "Email"
+        case .phone:
+            return "Phone"
         }
     }
 
     var contentType: ClipboardContentType? {
         switch self {
-        case .all, .pinned:
-            return nil
         case .text:
             return .text
         case .richText:
@@ -52,7 +59,17 @@ enum ManagerCategory: String, CaseIterable {
             return .file
         case .color:
             return .color
+        case .all, .pinned, .code, .email, .phone:
+            return nil
         }
+    }
+
+    var systemCategory: SystemCategory? {
+        SystemCategory(rawValue: rawValue)
+    }
+
+    var isPatternCategory: Bool {
+        self == .code || self == .email || self == .phone
     }
 
     func matches(_ item: ClipboardItem) -> Bool {
@@ -61,8 +78,16 @@ enum ManagerCategory: String, CaseIterable {
             return true
         case .pinned:
             return item.isPinned
+        case .code, .email, .phone:
+            return item.categoryKey == rawValue
         case .text, .richText, .html, .image, .link, .file, .color:
-            return item.primaryType == contentType
+            guard item.primaryType == contentType else {
+                return false
+            }
+            if let categoryKey = item.categoryKey, categoryKey != rawValue {
+                return false
+            }
+            return true
         }
     }
 }
