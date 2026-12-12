@@ -236,7 +236,7 @@ final class QuickPopupControllerTests: XCTestCase {
         history.items = [makeItem("paste me")]
         controller.show()
         controller.reloadSynchronously()
-        controller.selectItems(at: [0])
+        controller.selectItem(at: 0)
 
         controller.pasteSelection()
 
@@ -245,12 +245,71 @@ final class QuickPopupControllerTests: XCTestCase {
         XCTAssertFalse(controller.isVisible)
     }
 
+    func testReturnKeyPastesSelectedItemAndClosesPopup() throws {
+        history.items = [makeItem("enter paste")]
+        controller.show()
+        controller.reloadSynchronously()
+        controller.selectItem(at: 0)
+
+        let panel = try XCTUnwrap(controller.windowForTesting as? QuickPopupPanel)
+        let returnKey = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: panel.windowNumber,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
+        ))
+
+        panel.keyDown(with: returnKey)
+
+        XCTAssertEqual(pasteService.pasted.count, 1)
+        XCTAssertEqual(pasteService.pasted.first?.item.previewText, "enter paste")
+        XCTAssertFalse(controller.isVisible)
+    }
+
+    func testEnterInSearchFieldPastesSelectedItem() {
+        history.items = [makeItem("search paste")]
+        searchService.results = [makeItem("search paste")]
+
+        controller.show()
+        controller.setSearchText("search")
+
+        let handled = controller.control(
+            NSTextField(),
+            textView: NSTextView(),
+            doCommandBy: #selector(NSResponder.insertNewline(_:))
+        )
+
+        XCTAssertTrue(handled)
+        XCTAssertEqual(pasteService.pasted.count, 1)
+        XCTAssertEqual(pasteService.pasted.first?.item.previewText, "search paste")
+        XCTAssertFalse(controller.isVisible)
+    }
+
+    func testPasteClosesPopupEvenWhenStayOpenIsConfigured() {
+        history.items = [makeItem("paste once")]
+        settings.value.popupClosesAfterSelection = false
+
+        controller.show()
+        controller.reloadSynchronously()
+        controller.selectItem(at: 0)
+        controller.pasteSelection()
+
+        XCTAssertEqual(pasteService.pasted.count, 1)
+        XCTAssertFalse(controller.isVisible)
+    }
+
     func testPastePermissionErrorIsShown() {
         history.items = [makeItem("paste me")]
         pasteService.error = .permissionDenied(permission: "Accessibility")
         controller.show()
         controller.reloadSynchronously()
-        controller.selectItems(at: [0])
+        controller.selectItem(at: 0)
 
         controller.pasteSelection()
 
@@ -274,7 +333,7 @@ final class QuickPopupControllerTests: XCTestCase {
 
         controller.show()
         controller.reloadSynchronously()
-        controller.selectItems(at: [0])
+        controller.selectItem(at: 0)
         controller.restoreSelection()
 
         XCTAssertTrue(controller.isVisible)

@@ -45,6 +45,8 @@
 		A20000000000000000000025 /* AppConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* AppConfigurationTests.swift */; };
 		A20000000000000000000026 /* LoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* LoggingTests.swift */; };
 		A20000000000000000000027 /* AppErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* AppErrorTests.swift */; };
+		A20000000000000000000131 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
+		A20000000000000000000132 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
 		A20000000000000000000028 /* ClipboardFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* ClipboardFingerprint.swift */; };
 		A20000000000000000000029 /* ClipboardTypeDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* ClipboardTypeDetector.swift */; };
 		A20000000000000000000030 /* ClipboardDuplicateDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000030 /* ClipboardDuplicateDetector.swift */; };
@@ -207,6 +209,7 @@
 		A10000000000000000000025 /* AppConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigurationTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000026 /* LoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000027 /* AppErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppErrorTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000131 /* SharedTestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedTestHelpers.swift; sourceTree = "<group>"; };
 		A10000000000000000000028 /* ClipboardFingerprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardFingerprint.swift; sourceTree = "<group>"; };
 		A10000000000000000000029 /* ClipboardTypeDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardTypeDetector.swift; sourceTree = "<group>"; };
 		A10000000000000000000030 /* ClipboardDuplicateDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardDuplicateDetector.swift; sourceTree = "<group>"; };
@@ -568,6 +571,7 @@
 		A00000000000000000000010 /* OpenClipyTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000131 /* SharedTestHelpers.swift */,
 				A00000000000000000000011 /* UnitTests */,
 				A00000000000000000000012 /* IntegrationTests */,
 			);
@@ -873,6 +877,7 @@
 				A20000000000000000000025 /* AppConfigurationTests.swift in Sources */,
 				A20000000000000000000026 /* LoggingTests.swift in Sources */,
 				A20000000000000000000027 /* AppErrorTests.swift in Sources */,
+				A20000000000000000000131 /* SharedTestHelpers.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -892,6 +897,7 @@
 				A20000000000000000000087 /* ManagerWindowControllerTests.swift in Sources */,
 				A20000000000000000000078 /* PasteboardWriterTests.swift in Sources */,
 				A20000000000000000000079 /* QuickPopupControllerTests.swift in Sources */,
+				A20000000000000000000132 /* SharedTestHelpers.swift in Sources */,
 				A20000000000000000000069 /* HistoryCaptureIntegrationTests.swift in Sources */,
 				A20000000000000000000062 /* StorageIntegrationTests.swift in Sources */,
 				A20000000000000000000049 /* ClipboardProcessorIntegrationTests.swift in Sources */,

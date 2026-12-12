@@ -86,8 +86,8 @@ Light and dark appearance use standard AppKit semantic colors.
   keyboard-first selection.
 - **Full Manager** (`⌥⌘M`): list and grid modes, category sidebar, collections,
   tags, multi-select bulk actions and a detail preview pane.
-- Restore to the clipboard with `↩`; optional **Paste into Previous App** with
-  `⌥↩` requires Accessibility permission and only runs on explicit action.
+- Press `↩` to paste the selected item straight into the previous app
+  (Accessibility permission required); `⌘C` copies it to the clipboard instead.
 - Pause or resume monitoring from the menu bar or Settings.
 
 ### Search and organization
@@ -187,8 +187,8 @@ the “OC” status item to open the manager, settings or quit.
 | Show quick popup | `⌥⌘V` |
 | Show full manager | `⌥⌘M` |
 | Move selection | `↑` `↓` `Page Up` `Page Down` `Home` `End` |
-| Copy selected item | `↩` |
-| Paste into previous app | `⌥↩` (Accessibility required) |
+| Paste into previous app | `↩` / `⌥↩` (Accessibility required) |
+| Copy selected item | `⌘C` |
 | Search | `⌘F` |
 | Pin / unpin | `⌘P` |
 | Delete | `⌘⌫` |

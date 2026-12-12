@@ -26,8 +26,8 @@ in-app shortcuts.
    re-registered on a failed update. The app keeps working through the menu bar if
    any global shortcut cannot register.
 5. **In-app shortcuts:**
-   - Popup: `↑/↓` navigate, `↩` copy, `⌥↩` paste, `⌘C` copy, `⌘F` focus search,
-     `esc` close.
+   - Popup: `↑/↓` navigate, `↩`/`Enter` paste, `⌥↩` paste, `⌘C` copy,
+     `⌘F` focus search, `esc` close.
    - Manager: standard table/collection navigation, `⌘C` copy, `⌘P` pin/unpin,
      `⌘F` focus search, `Delete` delete selection.
 6. **No system-wide capture beyond registered combos**, no always-on event taps,

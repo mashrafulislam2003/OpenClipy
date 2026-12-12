@@ -1,7 +1,6 @@
 import AppKit
 
 final class QuickPopupPanel: NSPanel {
-    var onConfirm: (() -> Void)?
     var onPaste: (() -> Void)?
     var onCancel: (() -> Void)?
     var onCopyShortcut: (() -> Void)?
@@ -32,11 +31,7 @@ final class QuickPopupPanel: NSPanel {
 
         switch event.keyCode {
         case 36, 76:
-            if event.modifierFlags.contains(.option) {
-                onPaste?()
-            } else {
-                onConfirm?()
-            }
+            onPaste?()
         case 53:
             onCancel?()
         default:

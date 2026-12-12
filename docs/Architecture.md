@@ -1030,12 +1030,12 @@ shortcut exists yet.
 | Input | Action |
 |---|---|
 | ↑ / ↓ | Move selection (NSTableView) |
-| Return / Enter | Restore the selected item and close |
-| Double-click | Restore the selected item and close |
+| Return / Enter | Paste the selected item into the previous app and close |
+| Double-click | Restore the selected item to the clipboard and close |
 | Escape | Close without changing the clipboard |
 
-The first row is selected after every load. Restore failures keep the popup open
-and display the error description.
+The first row is selected after every load. Copy or paste failures keep the popup
+open and display the error description.
 
 ### 25.5 Restore behavior
 
@@ -1383,10 +1383,10 @@ own-write suppression. Decision:
 | File | Role |
 |---|---|
 | `Clipboard/PasteboardWriter.swift` | Writes every representation into one `NSPasteboardItem`; reports the resulting change count |
-| `Clipboard/ClipboardPasteService.swift` | Permission, secure-input, activation and synthetic `⌘V` posting; restore-only API |
+| `Clipboard/ClipboardPasteService.swift` | Permission, secure-input, activation and synthetic `⌘V` posting; restore and paste API |
 | `Clipboard/PasteboardMonitor.swift` | `ignoreChange(changeCount:)` adopts our own write as processed |
 | `App/ApplicationEnvironment.swift` | Wires writer change reporting to the monitor and builds the paste service |
-| `UI/Popup/QuickPopupPanel.swift`, `QuickPopupController.swift` | `⌥↩` paste, target capture, error display |
+| `UI/Popup/QuickPopupPanel.swift`, `QuickPopupController.swift` | `↩`/`⌥↩` paste, target capture, error display |
 | `UI/Manager/ManagerWindowController.swift` | Context action "Paste into Previous App", target tracking via `NSWorkspace` |
 
 ### 30.2 Restoration
@@ -1516,7 +1516,7 @@ Decision: [`decisions/0007-shortcuts.md`](decisions/0007-shortcuts.md).
 | `App/ApplicationEnvironment.swift` | Builds the service from preferences and the Carbon registrar |
 | `App/ApplicationCoordinator.swift` | Registers shortcuts at start, routes actions, unregisters at stop |
 | Manager | Keyboard Shortcuts sheet, `⌘C`/`⌘P`/`⌘F`/Delete handling |
-| Popup | `⌘C`, `⌘F` alongside arrows, `↩`, `⌥↩`, `esc` |
+| Popup | `⌘C`, `⌘F` alongside arrows, `↩`/`⌥↩` paste, `esc` |
 
 ### 32.2 Behavior
 

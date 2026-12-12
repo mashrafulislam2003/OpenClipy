@@ -171,6 +171,105 @@ final class ClipboardRestorationIntegrationTests: XCTestCase {
         XCTAssertEqual(reader.readCount, 0)
         monitor.stop()
     }
+
+    func testPasteWritesSupportedFormatsThenReactivatesTarget() throws {
+        let pngData = try XCTUnwrap(TestImageFactory.png(width: 8, height: 8))
+        let rtfData = try NSAttributedString(string: "Rich").data(
+            from: NSRange(location: 0, length: 4),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
+        let htmlData = Data("<b>HTML</b>".utf8)
+        let url = try XCTUnwrap(URL(string: "https://example.com/page"))
+        let fileURL = directory.appendingPathComponent("reference.txt")
+
+        let representations = [
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.textType,
+                storageKind: .inline,
+                textValue: "plain text",
+                byteCount: 10
+            ),
+            try attachment(rtfData, type: ClipboardTypeDetector.rtfType, ext: "rtf"),
+            try attachment(htmlData, type: ClipboardTypeDetector.htmlType, ext: "html"),
+            try attachment(pngData, type: ClipboardTypeDetector.pngType, ext: "png"),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.urlType,
+                storageKind: .inline,
+                textValue: url.absoluteString,
+                byteCount: url.absoluteString.utf8.count
+            ),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.fileType,
+                storageKind: .inline,
+                textValue: fileURL.absoluteString,
+                byteCount: fileURL.absoluteString.utf8.count
+            )
+        ]
+
+        let recorder = PasteEventRecorder()
+        let activator = RecordingPasteActivator(recorder: recorder)
+        let service = ClipboardPasteService(
+            writer: writer,
+            permission: AlwaysTrustedPermission(),
+            eventPoster: RecordingPastePoster(recorder: recorder),
+            targetActivator: activator,
+            secureInput: DisabledSecureInput(),
+            schedule: { _, block in block() }
+        )
+
+        try service.paste(
+            item(representations: representations),
+            targetBundleIdentifier: "com.example.previous"
+        )
+
+        XCTAssertEqual(pasteboard.string(forType: .string), "plain text")
+        XCTAssertEqual(pasteboard.data(forType: .rtf), rtfData)
+        XCTAssertEqual(pasteboard.data(forType: .html), htmlData)
+        XCTAssertEqual(pasteboard.data(forType: .png), pngData)
+        XCTAssertEqual(pasteboard.data(forType: .URL), Data(url.absoluteString.utf8))
+        XCTAssertEqual(pasteboard.data(forType: .fileURL), Data(fileURL.absoluteString.utf8))
+        XCTAssertEqual(activator.targets, ["com.example.previous"])
+        XCTAssertEqual(recorder.events, ["activate", "post"])
+    }
+}
+
+private final class PasteEventRecorder {
+    var events: [String] = []
+}
+
+private struct AlwaysTrustedPermission: PastePermissionChecking {
+    var isTrusted: Bool { true }
+    func requestPermission() {}
+}
+
+private struct DisabledSecureInput: SecureInputChecking {
+    var isSecureInputEnabled: Bool { false }
+}
+
+private final class RecordingPastePoster: PasteEventPosting {
+    private let recorder: PasteEventRecorder
+
+    init(recorder: PasteEventRecorder) {
+        self.recorder = recorder
+    }
+
+    func postPasteKeystroke() {
+        recorder.events.append("post")
+    }
+}
+
+private final class RecordingPasteActivator: PasteTargetActivating {
+    private let recorder: PasteEventRecorder
+    private(set) var targets: [String?] = []
+
+    init(recorder: PasteEventRecorder) {
+        self.recorder = recorder
+    }
+
+    func activateApplication(bundleIdentifier: String?) {
+        targets.append(bundleIdentifier)
+        recorder.events.append("activate")
+    }
 }
 
 private final class SuppressionReader: ClipboardReading {

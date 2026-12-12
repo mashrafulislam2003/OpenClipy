@@ -212,48 +212,87 @@ final class ClipboardPasteServiceTests: XCTestCase {
         XCTAssertEqual(copied, 1)
     }
 
-    func testOptionReturnTriggersPasteAndPlainReturnTriggersCopy() throws {
+    func testPastePreservesEveryRepresentation() throws {
+        let representations = [
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.textType,
+                storageKind: .inline,
+                textValue: "plain",
+                byteCount: 5
+            ),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.rtfType,
+                storageKind: .inline,
+                textValue: "{\\rtf1 rich}",
+                byteCount: 12
+            ),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.htmlType,
+                storageKind: .inline,
+                textValue: "<b>html</b>",
+                byteCount: 11
+            ),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.urlType,
+                storageKind: .inline,
+                textValue: "https://example.com",
+                byteCount: 19
+            ),
+            ClipboardRepresentation(
+                pasteboardType: ClipboardTypeDetector.pngType,
+                storageKind: .attachment,
+                attachmentRelativePath: "Attachments/test.png",
+                byteCount: 4
+            )
+        ]
+        let richItem = ClipboardItem(
+            primaryType: .text,
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "rich",
+            representations: representations
+        )
+
+        try service.paste(richItem, targetBundleIdentifier: "com.example.target")
+
+        XCTAssertEqual(writer.written.first?.representations, representations)
+        XCTAssertEqual(log.events, ["write", "activate", "post"])
+    }
+
+    func testReturnOptionReturnAndKeypadEnterTriggerPaste() throws {
         let panel = QuickPopupPanel(
             contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
             styleMask: [.borderless],
             backing: .buffered,
             defer: false
         )
-        var confirmed = 0
         var pasted = 0
-        panel.onConfirm = { confirmed += 1 }
+        var cancelled = 0
         panel.onPaste = { pasted += 1 }
+        panel.onCancel = { cancelled += 1 }
 
-        let optionReturn = try XCTUnwrap(NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [.option],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "\r",
-            charactersIgnoringModifiers: "\r",
-            isARepeat: false,
-            keyCode: 36
-        ))
-        panel.keyDown(with: optionReturn)
-        XCTAssertEqual(pasted, 1)
-        XCTAssertEqual(confirmed, 0)
+        func keyEvent(modifiers: NSEvent.ModifierFlags, keyCode: UInt16) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown,
+                location: .zero,
+                modifierFlags: modifiers,
+                timestamp: 0,
+                windowNumber: 0,
+                context: nil,
+                characters: "\r",
+                charactersIgnoringModifiers: "\r",
+                isARepeat: false,
+                keyCode: keyCode
+            ))
+        }
 
-        let returnKey = try XCTUnwrap(NSEvent.keyEvent(
-            with: .keyDown,
-            location: .zero,
-            modifierFlags: [],
-            timestamp: 0,
-            windowNumber: 0,
-            context: nil,
-            characters: "\r",
-            charactersIgnoringModifiers: "\r",
-            isARepeat: false,
-            keyCode: 36
-        ))
-        panel.keyDown(with: returnKey)
+        panel.keyDown(with: try keyEvent(modifiers: [], keyCode: 36))
         XCTAssertEqual(pasted, 1)
-        XCTAssertEqual(confirmed, 1)
+
+        panel.keyDown(with: try keyEvent(modifiers: [.option], keyCode: 36))
+        XCTAssertEqual(pasted, 2)
+
+        panel.keyDown(with: try keyEvent(modifiers: [], keyCode: 76))
+        XCTAssertEqual(pasted, 3)
+        XCTAssertEqual(cancelled, 0)
     }
 }

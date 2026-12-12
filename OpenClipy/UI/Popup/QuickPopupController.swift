@@ -39,6 +39,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var previewCacheOrder: [UUID] = []
     private var eventSubscription: EventSubscription?
     private var globalMonitor: Any?
+    private var workspaceObserver: NSObjectProtocol?
 
     init(
         history: PopupHistoryProviding,
@@ -66,10 +67,15 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.previewQueue = previewQueue
         self.itemLimit = itemLimit
         self.settings = settings
+        super.init()
+        observePasteTargetChanges()
     }
 
     deinit {
         removeGlobalMonitor()
+        if let workspaceObserver = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+        }
     }
 
     var isVisible: Bool {
@@ -273,11 +279,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                     values: ["representations": .count(record.item.representations.count)]
                 )
             )
-            if closesAfterSelection {
-                hide()
-            } else {
-                showStatus("Pasted")
-            }
+            hide()
         } catch let error as AppError {
             showError(error)
         } catch {
@@ -299,6 +301,24 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             return
         }
         pasteTargetBundleIdentifier = bundleIdentifier
+    }
+
+    private func observePasteTargetChanges() {
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let self = self,
+                  let application = notification.userInfo?[
+                      NSWorkspace.applicationUserInfoKey
+                  ] as? NSRunningApplication,
+                  let bundleIdentifier = application.bundleIdentifier,
+                  bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+            self.pasteTargetBundleIdentifier = bundleIdentifier
+        }
     }
 
     private func restore(_ record: PopupItemViewModel) {
@@ -618,7 +638,6 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.hidesOnDeactivate = false
         panel.animationBehavior = .utilityWindow
         panel.setAccessibilityLabel("OpenClipy clipboard popup")
-        panel.onConfirm = { [weak self] in self?.restoreSelection() }
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
         panel.onCopyShortcut = { [weak self] in self?.restoreSelection() }
@@ -703,7 +722,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
 
-        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ copy    ⌥↩ paste    esc close")
+        let hintLabel = NSTextField(labelWithString: "↑ ↓ navigate    ↩ paste    ⌘C copy    esc close")
         hintLabel.alignment = .center
         hintLabel.font = NSFont.systemFont(ofSize: 10)
         hintLabel.textColor = .secondaryLabelColor
@@ -825,6 +844,18 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 extension QuickPopupController: NSSearchFieldDelegate {
     func controlTextDidChange(_ notification: Notification) {
         scheduleSearch()
+    }
+
+    func control(
+        _ control: NSControl,
+        textView: NSTextView,
+        doCommandBy commandSelector: Selector
+    ) -> Bool {
+        guard commandSelector == #selector(NSResponder.insertNewline(_:)) else {
+            return false
+        }
+        pasteSelection()
+        return true
     }
 }
 

@@ -41,11 +41,3 @@ final class LoggingTests: XCTestCase {
         XCTAssertEqual(logger.events.first?.name, "opened")
     }
 }
-
-final class RecordingLogger: Logging {
-    private(set) var events: [LogEvent] = []
-
-    func log(_ event: LogEvent) {
-        events.append(event)
-    }
-}

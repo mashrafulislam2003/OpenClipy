@@ -63,9 +63,9 @@ agent (`LSUIElement`); access the manager and settings from the “OC” status 
 
 - The app starts monitoring the clipboard and appears in the menu bar.
 - Open the quick popup with `⌥⌘V` or the manager with `⌥⌘M`.
-- Restoring an item writes it to the clipboard. “Paste into Previous App”
-  (`⌥↩`) prompts for Accessibility permission and is only performed on explicit
-  user action.
+- Pressing `↩` pastes the selected item into the previous app, prompting for
+  Accessibility permission the first time. Use `⌘C` to copy it to the clipboard
+  instead.
 - Pause monitoring from the menu bar or Settings → General.
 
 No account, sign-in or network connection is required.
