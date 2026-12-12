@@ -4,97 +4,149 @@
 
 OpenClipy keeps a searchable clipboard history on your Mac. Open a compact popup
 with a global shortcut to reuse something you just copied, or open the full
-manager to search, organize, pin and clean up your history.
+manager to search, organize, pin and clean up your history. Everything is stored
+locally: no account, no sync, and no network code.
 
-There is no account, no sync and no network code. Clipboard data stays in local
-storage.
+<p align="center">
+  <img src="docs/images/popup.png" width="44%" alt="OpenClipy quick popup showing clipboard history">
+  &nbsp;&nbsp;
+  <img src="docs/images/manager.png" width="52%" alt="OpenClipy manager window in list view">
+</p>
+<p align="center"><sub>Quick popup (left) and full manager (right). Screenshots use synthetic sample data.</sub></p>
 
-> **Status: pre-release (0.1.0).** The application is implemented and exercised on
-> macOS 13.7.8 on Intel. **No signed or notarized public build exists.** The
-> macOS 10.13 target is configured but has **not** been validated on 10.13
-> hardware or a VM. The current build is Intel-only (`x86_64`); Apple Silicon is
-> not a supported target yet. See [Requirements](#requirements) and
-> [Compatibility](#compatibility).
+> **Status: pre-release (0.1.0).** The application is implemented and has passed
+> local QA harnesses on **macOS 13.7.8 Intel**. There is **no signed, notarized or
+> published build**, the **v1.0.0 release is intentionally held**, and the
+> **macOS 10.13 target has not been validated** on 10.13 hardware or a VM. The
+> current build is Intel-only (`x86_64`); Apple Silicon is not supported yet.
+> Do not download OpenClipy from third-party sites.
+
+| At a glance | |
+|---|---|
+| **Status** | Pre-release, 0.1.0 (build 1) |
+| **Platform** | macOS 10.13 target; tested only on macOS 13.7.8 Intel |
+| **Architecture** | Intel `x86_64` |
+| **UI** | Native AppKit |
+| **Storage** | Local SQLite + content-addressed attachments |
+| **License** | MIT |
+| **Download** | None — [build locally](#installation) |
+
+## Contents
+
+- [Why OpenClipy](#why-openclipy)
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Requirements and compatibility](#requirements-and-compatibility)
+- [Installation](#installation)
+- [First launch and shortcuts](#first-launch-and-shortcuts)
+- [Where data lives](#where-data-lives)
+- [Development](#development)
+- [Project structure](#project-structure)
+- [Documentation](#documentation)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Why OpenClipy
+
+- **Fast retrieval, powerful management.** A compact keyboard popup for the item
+  you copied moments ago, plus a full window for searching and organizing a large
+  history.
+- **Native and compatible by design.** AppKit-first, no SwiftUI dependency, and a
+  codebase built around the macOS 10.13 deployment target.
+- **Private by default.** Local storage with owner-only permissions, no telemetry
+  or sync, always-ignored concealed pasteboard types and best-effort secret
+  filtering.
 
 ## Screenshots
 
-| Quick popup | Full manager |
+| Manager — list view | Manager — grid view |
 |---|---|
-| ![Quick popup](docs/images/popup.png) | ![Clipboard manager](docs/images/manager.png) |
+| ![Manager list view](docs/images/manager.png) | ![Manager grid view](docs/images/manager-grid.png) |
 
-| Grid view | Settings |
+| Settings | Quick popup — dark appearance |
 |---|---|
-| ![Grid view](docs/images/manager-grid.png) | ![Settings](docs/images/settings.png) |
+| ![Settings window](docs/images/settings.png) | ![Popup in dark appearance](docs/images/popup-dark.png) |
 
-Dark appearance is supported through standard AppKit semantic colors. Screenshots
-use synthetic sample data.
+Light and dark appearance use standard AppKit semantic colors.
 
 ## Features
 
 ### Capture
 
 - Plain text, rich text (RTF), HTML, URLs, images, files/folders and colors.
-- Multiple pasteboard representations stored for a single entry.
-- Deduplication with predictable newest-first ordering.
-- Images and large binary representations stored as content-addressed attachments.
-- Default history limit of 500 items and 7-day retention; pinned items are exempt
-  and do not count toward the limit.
+- Multiple pasteboard representations preserved for a single entry.
+- Deduplication with newest-first ordering.
+- Images and binary representations stored as content-addressed attachments.
+- Default limits: 500 items and 7-day retention. Pinned items are exempt from both
+  and do not count toward the item limit.
 
 ### Access
 
-- **Quick Popup** (`⌥⌘V`) with search, two-line preview, image/color previews and
-  keyboard-first navigation.
-- **Full Manager** (`⌥⌘M`) with list and grid modes, sidebar categories,
-  collections, tags, multi-select bulk actions and a detail preview pane.
-- Restore to the clipboard by default; optional **Paste into Previous App** with
-  `⌥↩` requires Accessibility permission and is only performed on explicit action.
-- Pause/resume monitoring from the menu bar or Settings.
+- **Quick Popup** (`⌥⌘V`): search, two-line preview, image/color previews and
+  keyboard-first selection.
+- **Full Manager** (`⌥⌘M`): list and grid modes, category sidebar, collections,
+  tags, multi-select bulk actions and a detail preview pane.
+- Restore to the clipboard with `↩`; optional **Paste into Previous App** with
+  `⌥↩` requires Accessibility permission and only runs on explicit action.
+- Pause or resume monitoring from the menu bar or Settings.
 
 ### Search and organization
 
-- Instant search with exact, prefix, word-boundary, substring and subsequence-fuzzy
-  ranking.
+- Instant exact, prefix, word-boundary, substring and subsequence-fuzzy matching.
 - Filters for content type, date range, application, category, collection and tag.
 - Automatic content categories with manual re-categorization.
 - Pinned items, named collections and custom tags.
-- Text editing, code language detection, color utilities and local quick actions.
+- Text editing, code language labels, color utilities and local quick actions.
 
 ### Privacy
 
-- Concealed/transient/auto-generated pasteboard types are always ignored.
-- Best-effort secret filtering (private keys, cloud keys, password assignments,
-  bearer/provider tokens, JWTs, high-entropy tokens) — heuristic, not a guarantee.
-- Application and content-type exclusions.
-- Owner-only storage permissions: `0700` directories, `0600` database and
-  attachments; no payload logging.
-- No analytics, telemetry, sync or outbound network requests.
+- Concealed, transient and auto-generated pasteboard types are always ignored.
+- Application and content-type exclusions are enforced before capture.
+- Best-effort secret filtering for private keys, cloud keys, password
+  assignments, bearer/provider tokens, JWTs and high-entropy tokens. It is
+  heuristic and **not a guarantee**.
+- Owner-only storage permissions: `0700` directories, `0600` database, WAL/SHM
+  sidecars and attachments.
+- Payload-free logging and no analytics, telemetry, sync or outbound requests.
 
-OCR, code-aware search, cloud sync, accounts and automatic uploads are **not**
-implemented.
+**Not implemented:** OCR, code-aware search, cloud sync, accounts, automatic
+uploads, database encryption, secure erase, auto-update, Apple Silicon builds and
+signed distribution.
 
-## Requirements
+## Requirements and compatibility
 
 | Requirement | Detail |
 |---|---|
-| macOS | Deployment target 10.13; **tested only on macOS 13.7.8** |
-| Architecture | Intel `x86_64`; Apple Silicon not supported by the current build |
-| Build tools | Xcode 16.4 or older to target 10.13; the command-line toolchain can type-check but does not produce the Xcode app build |
-| Permissions | Accessibility only if you use automatic paste |
+| macOS | Deployment target 10.13; tested only on macOS 13.7.8 |
+| Architecture | Intel `x86_64`; Apple Silicon is not supported by the current build |
+| Build tools (Xcode path) | Xcode 16.4 or older; 16.4 is the newest release that can target 10.13 |
+| Build tools (local DMG) | Xcode Command Line Tools |
+| Permissions | Accessibility only for optional automatic paste |
+
+| Environment | Status |
+|---|---|
+| macOS 13.7.8, Intel | **Verified locally** |
+| macOS 10.13 High Sierra | **Target only — unvalidated** |
+| macOS 14 / 15 | Not tested |
+| Apple Silicon | Not targeted by the current build |
+| Developer ID signed / notarized | **Not available** |
 
 Compatibility is a target, not a validated claim. See
-[`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) §8.
+[`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) §8 and
+[`docs/QA_REPORT.md`](docs/QA_REPORT.md) for the exact gaps.
 
 ## Installation
 
-### No public download yet
+### There is no public download yet
 
 No signed, notarized or published build exists. Do not trust third-party
-downloads claiming to be OpenClipy.
+downloads claiming to be OpenClipy. The v1.0.0 gates are listed on the
+[release-status page](docs/release-notes.html).
 
 ### Build an unsigned local DMG
 
-On a Mac with the Command Line Tools installed, this produces an ad-hoc-signed,
-**non-notarized** Intel build for local testing:
+With the Xcode Command Line Tools installed, this produces an ad-hoc-signed,
+**non-notarized Intel** build for local testing:
 
 ```bash
 git clone https://github.com/mashrafulislam2003/OpenClipy.git
@@ -103,34 +155,32 @@ cd OpenClipy
 ```
 
 The disk image is written to `build/dist/`. Mount it and drag `OpenClipy.app` to
-`Applications`. Because the build is not signed with a Developer ID and not
-notarized, Gatekeeper will block a normal double-click; use Finder’s
-**Open** context-menu action, or clear the quarantine attribute yourself:
+`Applications`. Gatekeeper blocks a normal double-click because the build is not
+signed with a Developer ID and not notarized. For a build you produced yourself,
+use Finder → right-click **Open**, or remove quarantine only from that app:
 
 ```bash
 xattr -dr com.apple.quarantine /Applications/OpenClipy.app
 ```
 
-Only do this for a build you produced or verified yourself. See
+Do not disable Gatekeeper system-wide. See
 [`docs/Installation.md`](docs/Installation.md) for details.
 
 ### Build with Xcode
 
 ```bash
-# With Xcode selected, this builds the shared OpenClipy scheme.
 ./scripts/build.sh --configuration Release
-
-# Build and run the XCTest suites.
 ./scripts/test.sh
 ```
 
-The project targets macOS 10.13 and is Intel-only. Xcode 16.4 is the newest
-release that can still target 10.13; CI is configured for `macos-15-intel` with
-Xcode 16.4 but those workflows have not been run in this environment.
+The project targets macOS 10.13 and is Intel-only. CI is configured for
+`macos-15-intel` with Xcode 16.4, but those workflows have not been executed in
+this environment.
 
-## Usage
+## First launch and shortcuts
 
-OpenClipy runs as a menu-bar agent (`LSUIElement`), with no Dock icon.
+OpenClipy is a menu-bar agent (`LSUIElement`) with no Dock icon. Launch it and use
+the “OC” status item to open the manager, settings or quit.
 
 | Action | Shortcut |
 |---|---|
@@ -140,12 +190,12 @@ OpenClipy runs as a menu-bar agent (`LSUIElement`), with no Dock icon.
 | Copy selected item | `↩` |
 | Paste into previous app | `⌥↩` (Accessibility required) |
 | Search | `⌘F` |
-| Pin/unpin | `⌘P` |
+| Pin / unpin | `⌘P` |
 | Delete | `⌘⌫` |
 | Close popup | `Esc` |
 
-Shortcuts can be changed in Settings → Shortcuts. Settings also cover monitoring,
-history limits, exclusions, popup behavior and secret filtering.
+Shortcuts are editable in **Settings → Shortcuts**. Settings also cover
+monitoring, history limits, exclusions, popup behavior and secret filtering.
 
 ## Where data lives
 
@@ -157,11 +207,12 @@ history limits, exclusions, popup behavior and secret filtering.
 └── Exports/
 ```
 
-Deleting an entry removes its database row and any attachments no longer
-referenced by another entry. Clear History removes all entries and attachment
-files. Deletion is logical, not a secure-erase guarantee. Database encryption is
-not implemented, so backups and snapshots may contain clipboard history in
-plaintext.
+- Deleting an entry removes its row and any attachments no longer referenced by
+  another entry. Clear History removes all entries and attachment files.
+- Deletion is logical, not a secure-erase guarantee.
+- Database encryption is not implemented, so backups and snapshots may contain
+  clipboard history in plaintext.
+- The app has no cloud copy.
 
 Details: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 
@@ -174,21 +225,13 @@ Details: [`docs/PRIVACY.md`](docs/PRIVACY.md).
 ./scripts/package.sh --unsigned    # local unsigned DMG
 ```
 
-- **Architecture:** [`docs/Architecture.md`](docs/Architecture.md)
-- **Design:** [`docs/Design.md`](docs/Design.md)
-- **Development setup:** [`docs/Development.md`](docs/Development.md)
-- **Troubleshooting:** [`docs/Troubleshooting.md`](docs/Troubleshooting.md)
-- **QA results:** [`docs/QA_REPORT.md`](docs/QA_REPORT.md)
-- **Security audit:** [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md)
-- **Release process:** [`docs/Release.md`](docs/Release.md)
-- **Maintenance strategy:** [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md)
-- **Landing page draft:** [`docs/index.html`](docs/index.html)
-- **Release status page:** [`docs/release-notes.html`](docs/release-notes.html)
-- **Decisions:** [`docs/decisions/`](docs/decisions/)
-
-The local QA harness, privacy harness and performance harness pass, but XCTest
-has not been executed here because Xcode is absent. VoiceOver and macOS 10.13
-runtime testing are still outstanding; see the QA report for the exact gaps.
+- XCTest requires Xcode and has not been executed here. The local QA, privacy and
+  performance harnesses pass; results are in
+  [`docs/QA_REPORT.md`](docs/QA_REPORT.md).
+- CI workflows are configured but unrun. No green-CI badge is shown because there
+  is no executed CI result.
+- The Xcode project is hand-maintained; `plutil -lint` and the compatibility
+  script are required checks after project-file changes.
 
 ## Project structure
 
@@ -213,11 +256,35 @@ OpenClipy/
 └── ...                         Community and configuration files
 ```
 
+## Documentation
+
+| Document | Contents |
+|---|---|
+| [`docs/Architecture.md`](docs/Architecture.md) | System design and implementation records |
+| [`docs/Design.md`](docs/Design.md) | UI design specification and states |
+| [`docs/Development.md`](docs/Development.md) | Toolchain, build settings, workflow |
+| [`docs/Installation.md`](docs/Installation.md) | Install, uninstall, data locations |
+| [`docs/Troubleshooting.md`](docs/Troubleshooting.md) | Packaging, Gatekeeper, CI and build issues |
+| [`docs/PRIVACY.md`](docs/PRIVACY.md) | Storage, permissions, exclusions, residual risks |
+| [`docs/QA_REPORT.md`](docs/QA_REPORT.md) | Executed checks, fixes and gaps |
+| [`docs/PERFORMANCE_REPORT.md`](docs/PERFORMANCE_REPORT.md) | Local benchmark results and method |
+| [`docs/COMPATIBILITY_MATRIX.md`](docs/COMPATIBILITY_MATRIX.md) | Platform/API verification status |
+| [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) | Repository and release security review |
+| [`docs/Release.md`](docs/Release.md) | Signing, notarization, DMG and release checklist |
+| [`docs/MAINTENANCE.md`](docs/MAINTENANCE.md) | Triage, reviews, support and release cadence |
+| [`docs/Roadmap.md`](docs/Roadmap.md) | Planned phases and current status |
+| [`docs/decisions/`](docs/decisions/) | Numbered architecture/product decisions |
+| [`docs/index.html`](docs/index.html) | Draft landing page |
+| [`docs/release-notes.html`](docs/release-notes.html) | Release-status page |
+| [`CHANGELOG.md`](CHANGELOG.md) | Change history |
+
 ## Contributing
 
-See [`CONTRIBUTING.md`](CONTRIBUTING.md), [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
-and the pull-request template. Bug and feature templates are available under
-[`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/).
+Contributions are welcome under the MIT License. Read
+[`CONTRIBUTING.md`](CONTRIBUTING.md), follow the
+[`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md), and use the bug/feature templates in
+[`.github/ISSUE_TEMPLATE/`](.github/ISSUE_TEMPLATE/). Security reports must use
+the private channel in [`SECURITY.md`](SECURITY.md).
 
 Engineering rules: AppKit-first, macOS 10.13-compatible APIs, no unnecessary
 dependencies, local-only data, no clipboard payloads in logs, and no silent
@@ -227,9 +294,11 @@ product decisions.
 
 OpenClipy is released under the [MIT License](LICENSE).
 
+Copyright © 2026 Md. Ashraful Islam.
+
 ## Acknowledgements
 
-- Apple’s AppKit, `NSPasteboard`, Carbon hot-key and SQLite documentation.
+- Apple’s AppKit, `NSPasteboard`, Carbon hot-key, ImageIO and SQLite documentation.
 - [Contributor Covenant](https://www.contributor-covenant.org/) for the code of conduct.
 - [Keep a Changelog](https://keepachangelog.com/) and
   [Semantic Versioning](https://semver.org/).
