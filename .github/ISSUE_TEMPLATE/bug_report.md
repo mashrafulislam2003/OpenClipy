@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Report a defect in the repository, documentation, scripts or CI configuration
+about: Report a defect in OpenClipy, its documentation, scripts or CI
 title: "[Bug]: "
 labels: bug
 assignees: ''
@@ -16,11 +16,13 @@ A clear, short description of the defect.
 - [ ] Scripts (`scripts/`)
 - [ ] GitHub Actions workflow
 - [ ] Repository configuration (git, SwiftLint)
-- [ ] Application code (not implemented yet)
+- [ ] Application code (capture, history, search, organization, UI, privacy)
 - [ ] Other
 
 ## Environment
 
+- OpenClipy version/build (if known):
+- Packaging (unsigned DMG / Xcode build / source run):
 - macOS version (`sw_vers`):
 - Hardware architecture (Intel / Apple Silicon):
 - Xcode version (`xcodebuild -version`):
@@ -52,6 +54,7 @@ credentials, database files or personal paths.**
 
 ## Checklist
 
+- [ ] I reproduced this with the latest `main` or the latest release artifact.
 - [ ] I searched existing issues, including closed ones.
 - [ ] I read `docs/Troubleshooting.md`.
 - [ ] This is not a security vulnerability (those go through `SECURITY.md`).

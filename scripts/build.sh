@@ -166,9 +166,8 @@ else
   else
     die 2 "no Xcode project or workspace found under $ROOT_DIR.
 
-OpenClipy does not have an Xcode project yet. This repository currently contains
-documentation and tooling only. Create an Xcode project and commit it, then re-run
-this script:
+The OpenClipy.xcodeproj file should be present in a complete checkout. Restore it
+from version control (or set PROJECT_PATH), then re-run:
   ./scripts/build.sh"
   fi
 fi

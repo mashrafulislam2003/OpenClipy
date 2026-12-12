@@ -1,11 +1,11 @@
 # Open Questions — Decisions Requiring Approval
 
-**Document status:** Draft v0.1
-**Phase:** 01 — Product Discovery & Requirements
+**Document status:** v1.0 — updated through Phase 25
+**Phase:** 01 discovery, statuses maintained through release preparation
 **Date:** 2026-12-12
 
-Every item here is **unresolved**. Recommendations are engineering suggestions,
-not decisions; only the product owner can close a question. Implementation must
+Resolved items record the owner's decision. Open items are unresolved;
+recommendations are engineering suggestions, not decisions. Implementation must
 not silently pick an answer ([`../Agents.md`](../Agents.md) §12).
 
 Status values: **Open** · **Blocked** (waiting on external validation) ·
@@ -13,7 +13,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 
 | ID | Question | Blocks | Status |
 |---|---|---|---|
-| Q-01 | License and contribution terms | Public "open source" positioning, contribution intake | Open |
+| Q-01 | License and contribution terms | Public "open source" positioning, contribution intake | **Closed** — MIT approved by the owner (2026-12-12) |
 | Q-02 | Search scope and indexing strategy | Search UI, MVP scope | **Closed** — instant, fuzzy and filtered search approved; OCR/code-aware excluded |
 | Q-03 | Popup behavior and layout | Popup implementation (phase 11) | Open |
 | Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | **Closed** — restore-only default, explicit Accessibility-gated paste |
@@ -23,7 +23,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | Q-08 | Backup, export/import and database encryption | Storage settings, documentation | Open |
 | Q-09 | Organization scope and category taxonomy | Categories, collections, tags (phases 15–18) | **Mostly resolved** — system taxonomy (0003) and collections/tags (0004) approved; custom categories open |
 | Q-10 | Launch at login, menu-bar behavior, appearance and settings structure | Settings design (phase 19) | **Mostly resolved** — Settings window, monitoring, history, exclusions, popup and shortcuts approved (0008); launch at login and themes open |
-| Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | Open |
+| Q-11 | Distribution, signing/notarization and updates | Release process (phase 27) | **Partially resolved** — unsigned Intel DMG built for local verification; Developer ID signing, notarization, publishing and updates open |
 | Q-12 | Project naming and trademark clearance | Public branding, repository name | Open |
 | Q-13 | MVP scope, acceptance criteria and the 10.13 fallback | All implementation phases | Open |
 | Q-14 | Default shortcut and shortcut customization | Hotkey + settings (phase 10) | **Closed** — ⌥⌘V popup, ⌥⌘M manager, user-editable |
@@ -35,6 +35,11 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 ---
 
 ## Q-01 — License and contribution terms
+
+**Decision (approved by the product owner, 2026-12-12):** MIT License. Copyright
+(c) 2026 Md. Ashraful Islam. Contributions are accepted under the same MIT terms;
+there is no CLA. See [`../LICENSE`](../LICENSE) and
+[`../CONTRIBUTING.md`](../CONTRIBUTING.md).
 
 **Context:** `LICENSE` is a pending notice; default copyright applies. Without a
 license the project is not open source in a legal sense and contributions cannot be
@@ -247,6 +252,11 @@ groups and the light/dark/custom appearance model are proposed only
 **Impact if unresolved:** settings shell and first-run experience undefined.
 
 ## Q-11 — Distribution, signing/notarization and updates
+
+**Partial decision (Phase 25, 2026-12-12):** an unsigned, ad-hoc-signed Intel DMG
+is built and launch-verified locally for testing; the signed/notarized process is
+documented but not executed. CI has a manual unsigned packaging workflow. Developer
+ID signing, notarization, publishing and updates remain open.
 
 **Context:** No channel is chosen. Maccy warns about impersonation sites; Clipy
 documents signing/Accessibility implications. Unsigned builds trigger Gatekeeper

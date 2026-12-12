@@ -7,11 +7,12 @@ passwords, personal data and confidential work material — on the local Mac onl
 
 | Version | Supported |
 |---|---|
-| None released | No |
+| 0.1.0 (pre-release, unsigned) | Best-effort only |
+| No public release | — |
 
-The project is pre-alpha and has no published releases, signed builds or update
-channel. There is nothing to patch or support yet. This table will be replaced
-when the first release exists.
+The project is pre-release and has no signed, notarized or published build. The
+unsigned local artifact is for verification only. Security fixes are handled on a
+best-effort basis; this is not a service commitment.
 
 ## Reporting a vulnerability
 
@@ -32,7 +33,7 @@ to addresses you find elsewhere; they are not guaranteed to be monitored.
 
 - Affected area (clipboard capture, storage, search, hotkey handling, UI).
 - macOS version(s) and hardware architecture (Intel or Apple Silicon).
-- How the build was obtained (source build, once possible).
+- How the build was obtained (source build, unsigned DMG, or Xcode build).
 - Reproduction steps.
 - Impact assessment: what an attacker could read, write or infer.
 - Whether the issue requires local access, a malicious app, or user interaction.
@@ -48,7 +49,7 @@ someone else's clipboard history.
 
 ## Scope
 
-In scope once implemented:
+In scope:
 
 - Unauthorized exfiltration of clipboard history, including any network path.
 - Clipboard content appearing in logs, crash reports or diagnostics.
@@ -63,7 +64,7 @@ Out of scope for now:
   documented as planned; use a feature request instead.
 - Claims that heuristic sensitive-content detection misses a specific secret —
   perfect detection was never promised.
-- Issues in unreleased, unbuildable code paths that cannot be reproduced.
+- Issues that cannot be reproduced in the current source or an unsigned build.
 - Dependency vulnerabilities with no reachable path in OpenClipy.
 
 ## Handling
@@ -78,9 +79,10 @@ disclosure. Credit will be offered in the changelog if you would like it.
 - Core functionality must not require a network connection.
 - Clipboard content must never leave the device.
 - No telemetry or crash payload may contain clipboard data.
-- See [`docs/Architecture.md`](docs/Architecture.md) §14 and §34, the detailed
-  [`docs/PRIVACY.md`](docs/PRIVACY.md), and
-  [`docs/SECURITY_TEST_RESULTS.md`](docs/SECURITY_TEST_RESULTS.md) for tested
-  protections and known gaps.
+- See [`docs/Architecture.md`](docs/Architecture.md) §14, §34 and §37, the
+  detailed [`docs/PRIVACY.md`](docs/PRIVACY.md),
+  [`docs/SECURITY_TEST_RESULTS.md`](docs/SECURITY_TEST_RESULTS.md) and
+  [`docs/SECURITY_AUDIT.md`](docs/SECURITY_AUDIT.md) for tested protections,
+  repository audit results and known gaps.
 - Local data is protected with owner-only directory permissions (`0700`) and
   file permissions (`0600`). Database encryption is not implemented.

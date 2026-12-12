@@ -1,25 +1,21 @@
-LICENSE STATUS: PENDING
-========================
+MIT License
 
-No open-source license has been selected or approved for OpenClipy yet.
+Copyright (c) 2026 Md. Ashraful Islam
 
-This file is a placeholder. The project owner must choose and add an approved
-license before the repository can be described as open source or before
-contributions can be accepted under clear terms.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-Until an approved license is added:
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-  Copyright (c) the OpenClipy project owner. All rights reserved.
-
-  No permission is granted to use, copy, modify, merge, publish, distribute,
-  sublicense, or sell copies of this software or its documentation. Default
-  copyright law applies.
-
-This notice is not a license and does not grant any rights.
-
-Next steps (owner):
-  1. Select a license (for example OSI-approved terms) with legal review.
-  2. Replace this file with the full, unmodified license text.
-  3. Update README.md, CONTRIBUTING.md and CHANGELOG.md to reference it.
-
-This decision is tracked as an open item in the project specifications.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

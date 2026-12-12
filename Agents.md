@@ -1,7 +1,14 @@
 # OpenClipy — Agent Instructions
 
-**Document status:** Draft v0.1  
+**Document status:** v1.0 — governing rules (implementation pre-release)  
 **Purpose:** Operating rules for AI coding agents and human contributors working on OpenClipy.
+
+> **Implementation status (Phase 25):** the application is implemented and an
+> unsigned Intel DMG has been built and launch-verified on macOS 13.7.8. macOS
+> 10.13 runtime, XCTest/CI and a VoiceOver audit remain unvalidated. The project is
+> MIT-licensed. The product decisions in §2 and the open questions in §12 remain
+> authoritative; resolved or partially resolved items are tracked in
+> [`docs/OPEN_QUESTIONS.md`](docs/OPEN_QUESTIONS.md) and `docs/decisions/`.
 
 ## 1. Product mission
 

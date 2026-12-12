@@ -1,7 +1,7 @@
 # Compatibility Matrix — OpenClipy
 
-**Document status:** Draft v0.1 — awaiting product-owner approval
-**Phase:** 02 — Technical Research & Feasibility Validation
+**Document status:** v1.0 — release preparation record
+**Phase:** 02 research, updated through Phase 25
 **Date:** 2026-12-12
 
 Status legend used throughout:
@@ -14,8 +14,9 @@ Status legend used throughout:
 | **Blocked** | Cannot be validated until a prerequisite exists (hardware, Xcode, project) |
 
 > **Bottom line:** a supported toolchain for a macOS 10.13 deployment target
-> exists (Xcode 16.4), but **no part of the app has been run on 10.13**, and the
-> current CI pin (`macos-13`) is no longer a valid runner label.
+> exists (Xcode 16.4), and CI is configured for `macos-15-intel` with Xcode 16.4.
+> **No part of the app has been run on 10.13**, and the CI workflows have not been
+> executed in this environment.
 
 ## 1. Toolchain matrix
 
@@ -51,11 +52,10 @@ readme, accessed 2026-12-12).
 | `macos-15` | arm64 | Not verified in this phase | Possible (Xcode 16.4 available is likely, unverified) |
 | `macos-26-intel` | x64 | 26.x | No — Xcode 26 dropped 10.13 |
 | `macos-26` / `macos-latest` | arm64 | 26.x | No |
-| `macos-13` | x64 | — | **No longer listed — current workflow pin is invalid** |
+| `macos-13` | x64 | — | **No longer listed**; workflows no longer use it |
 
-**Required repository change:** `.github/workflows/build.yml` and `tests.yml`
-currently specify `runs-on: macos-13`. That label is gone from GitHub's available
-images, so the jobs would never start. Recommended replacement:
+**Applied repository change:** `.github/workflows/build.yml`, `tests.yml` and
+`release.yml` now use:
 
 ```yaml
 runs-on: macos-15-intel        # x64, default Xcode 16.4 (supports macOS 10.13)
@@ -64,8 +64,9 @@ runs-on: macos-15-intel        # x64, default Xcode 16.4 (supports macOS 10.13)
 plus an explicit `sudo xcode-select -s /Applications/Xcode_16.4.app` (or
 `DEVELOPER_DIR`) step so a runner image update cannot silently raise the floor.
 
-> This change is proposed, not applied: Phase 02 deliverable is documentation and
-> the workflow edit affects CI configuration. Approve TDR-013 to apply it.
+> Applied in Phase 24 (TDR-013). The workflows have **not** been executed in this
+> environment; the runner label and Xcode path must be confirmed on the first CI
+> run.
 
 ## 3. OS feature availability
 

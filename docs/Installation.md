@@ -1,97 +1,132 @@
 # Installation
 
-> **There is no installable build of OpenClipy yet.** No release has been
-> published, no signed build exists and no package manager formula is planned or
-> approved. Nothing on this page lets you use OpenClipy as an application today.
+> **There is no public signed release yet.** The repository can produce an
+> unsigned, ad-hoc-signed Intel build for local verification. That artifact is
+> not notarized, Gatekeeper blocks it on other Macs, and it has only been tested
+> on macOS 13.7.8 Intel. macOS 10.13 support remains unvalidated.
 
-This document records requirements and the intended installation paths so that
-expectations are explicit. It will be updated when a real build exists.
-
-## Requirements (target, not yet validated)
+## Requirements
 
 | Requirement | Detail | Status |
 |---|---|---|
-| Operating system | macOS 10.13 High Sierra or later | Engineering target; **not validated** |
-| Architecture | Intel Macs (primary goal), Apple Silicon | Not validated |
-| Xcode (build from source) | A toolchain that can still target macOS 10.13 | **Undetermined** |
-| Disk space | Not yet specified | Pending |
-| Permissions | Accessibility is only needed for optional automatic paste | Design intent |
+| macOS | 10.13 deployment target | **Not validated on 10.13** |
+| Tested OS | macOS 13.7.8 (Ventura), Intel | Verified locally |
+| Architecture | Intel `x86_64` | Current artifact |
+| Apple Silicon | Not supported by the current build | — |
+| Permissions | Accessibility only for optional “Paste into Previous App” | Optional |
+| Network | Not required | No network code |
 
-Installing OpenClipy will not require an account, a subscription or a network
-connection. The application is designed to work entirely offline.
+## Option 1 — Build an unsigned local DMG
 
-## Current status: build from source (incomplete)
-
-The repository contains an Xcode project with a menu-bar application scaffold, but
-**no clipboard functionality and no released build**. Building from source requires
-Xcode; the current development machine has Command Line Tools only, so the Xcode
-build has not yet been verified locally.
+Requires the Xcode Command Line Tools (not the full Xcode app):
 
 ```bash
-git clone <this repository>
+git clone https://github.com/mashrafulislam2003/OpenClipy.git
 cd OpenClipy
-./scripts/build.sh
+./scripts/package.sh --unsigned
 ```
 
-Expected result without Xcode installed:
+The script builds the app, embeds the Swift runtime, ad-hoc signs it, creates
+`build/dist/OpenClipy-0.1.0-unsigned.dmg`, mounts the image, copies the app out,
+re-verifies the signature and launches it once.
 
+Install:
+
+1. Double-click the DMG.
+2. Drag `OpenClipy.app` to `Applications`.
+3. Because the build is not signed with a Developer ID and not notarized,
+   Gatekeeper blocks a normal double-click. Use Finder → right-click **Open**, or
+   remove the quarantine attribute for this locally built app:
+
+   ```bash
+   xattr -dr com.apple.quarantine /Applications/OpenClipy.app
+   ```
+
+4. Launch OpenClipy. It appears in the menu bar (no Dock icon).
+
+Only clear quarantine on an artifact you built or independently verified. Do not
+disable Gatekeeper system-wide.
+
+## Option 2 — Build with Xcode
+
+Requires Xcode 16.4 or older (10.13 target support) and Command Line Tools:
+
+```bash
+./scripts/build.sh --configuration Release
+./scripts/test.sh
 ```
-error: xcodebuild is not available.
-```
 
-With Xcode installed (15.2+ locally, 16.4 on CI), the script detects the shared
-scheme and builds into `build/DerivedData`.
+Open `OpenClipy.xcodeproj` in Xcode to run from the IDE. The app is a menu-bar
+agent (`LSUIElement`); access the manager and settings from the “OC” status item.
 
-## Planned installation methods
+## First launch
 
-None of these are approved or scheduled. They are listed only to be explicit about
-what does not exist yet:
+- The app starts monitoring the clipboard and appears in the menu bar.
+- Open the quick popup with `⌥⌘V` or the manager with `⌥⌘M`.
+- Restoring an item writes it to the clipboard. “Paste into Previous App”
+  (`⌥↩`) prompts for Accessibility permission and is only performed on explicit
+  user action.
+- Pause monitoring from the menu bar or Settings → General.
 
-- **Direct download of a signed and notarized app bundle.** Requires signing
-  identity, notarization and a distribution decision (all pending).
-- **Homebrew cask.** Not planned, not created, no formula exists.
-- **Mac App Store.** Not evaluated; sandboxing and clipboard-monitoring access
-  would need review.
-- **Automatic updates.** Update mechanism is undecided.
+No account, sign-in or network connection is required.
 
-Do not trust any third-party download claiming to be OpenClipy. When official
-builds exist, this file and the README will be updated.
+## Where data is stored
 
-## Where OpenClipy will store data
-
-Planned location, resolved through Foundation's application-support API rather
-than a hard-coded path:
+The bundle identifier is `org.openclipy.OpenClipy`:
 
 ```text
-~/Library/Application Support/OpenClipy/
+~/Library/Application Support/org.openclipy.OpenClipy/
 ├── OpenClipy.sqlite
 ├── Attachments/
 ├── Thumbnails/
 └── Exports/
 ```
 
-What this means once the app exists:
-
-- Clipboard history never leaves the Mac.
-- Database encryption is **not** implemented or promised. Backups of that folder
-  may contain clipboard contents, including sensitive text.
-- Deleting the folder removes local history. There is no cloud copy to restore.
-- Export/import and backup behavior are undecided.
+- Storage is local; there is no cloud copy.
+- Directories use `0700` permissions; the database and attachments use `0600`.
+- Database encryption is **not** implemented. Backups and snapshots may contain
+  clipboard history in plaintext.
+- Deleting the folder removes local history and settings-independent data. The
+  app also supports deleting entries and clearing history in the UI.
 
 ## Uninstalling
 
-No uninstaller exists. When a build exists, removing the app bundle and the
-application-support folder above will remove OpenClipy and its data. This section
-will be revised once storage behavior is implemented and tested.
+1. Quit OpenClipy from the menu bar.
+2. Remove `/Applications/OpenClipy.app`.
+3. Remove `~/Library/Application Support/org.openclipy.OpenClipy/`.
+4. Remove the app’s preferences domain if desired:
 
-## Verifying what you downloaded
+   ```bash
+   defaults delete org.openclipy.OpenClipy
+   ```
 
-No checksums or signatures are published because no build exists. Ignore any
-website or file that publishes such values today.
+There is no uninstaller.
 
-## Related documents
+## Verifying downloads
 
-- [`Architecture.md`](Architecture.md) — storage, compatibility and privacy design.
-- [`Development.md`](Development.md) — building from source.
-- [`Troubleshooting.md`](Troubleshooting.md) — common problems.
-- [`../SECURITY.md`](../SECURITY.md) — reporting vulnerabilities.
+No public build exists, so no official checksums are published. For a locally
+built artifact, use the SHA-256 printed by `scripts/package.sh` and verify:
+
+```bash
+shasum -a 256 build/dist/OpenClipy-0.1.0-unsigned.dmg
+codesign --verify --deep --strict /Applications/OpenClipy.app
+```
+
+A signed, notarized artifact would additionally pass:
+
+```bash
+spctl --assess --type execute --verbose=4 /Applications/OpenClipy.app
+```
+
+The unsigned build is expected to fail `spctl`.
+
+## Troubleshooting installation
+
+See [`Troubleshooting.md`](Troubleshooting.md), particularly the Gatekeeper,
+packaging and first-launch entries.
+
+## Related
+
+- [`Release.md`](Release.md) — signing, notarization and release checklist.
+- [`PRIVACY.md`](PRIVACY.md) — stored data and privacy controls.
+- [`COMPATIBILITY_MATRIX.md`](COMPATIBILITY_MATRIX.md) — what is and is not tested.

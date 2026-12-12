@@ -1,6 +1,6 @@
 # OpenClipy — Technical Architecture
 
-**Document status:** Draft v0.2 — Phase 04 foundation implemented  
+**Document status:** v1.0 — implementation through Phase 25 (pre-release)  
 **Target:** Native macOS application, minimum macOS 10.13 High Sierra  
 **Primary stack:** Swift + AppKit
 
@@ -1746,3 +1746,45 @@ unvalidated; no compatibility claim is made.
 - No redesign, no new features, no change to retention or privacy rules.
 - The 10.13 deployment target and banned-API policy still pass.
 - XCTest, `xcodebuild`, macOS 10.13 runtime and VoiceOver remain unexecuted.
+
+## 37. Phases 24–25 implementation record — documentation, packaging and release
+
+### 37.1 Open-source preparation
+
+- MIT License selected by the product owner (2026-12-12); copyright holder
+  Md. Ashraful Islam.
+- README rewritten to describe the implemented application, with screenshots,
+  requirements, build/install steps, shortcuts, data paths, limitations and
+  license.
+- Installation, development, troubleshooting, release and QA documentation
+  updated; contribution guidelines, PR template and issue templates refreshed.
+- Unused `.gitkeep` placeholders removed; no build output, certificates, keys or
+  environment files are tracked.
+
+### 37.2 CI
+
+- `build.yml` and `tests.yml` now run on `macos-15-intel`, select Xcode 16.4, run
+  `scripts/check-compatibility.sh`, and then build/test.
+- `release.yml` is a manual workflow that builds and uploads the **unsigned**
+  local-verification DMG. It is not a public release and does not sign or notarize.
+- None of these workflows has been executed locally.
+
+### 37.3 Packaging
+
+- `scripts/package.sh --unsigned` builds the app with the command-line toolchain
+  for `x86_64-apple-macos10.13`, embeds the Swift runtime dylibs, ad-hoc signs,
+  creates a UDZO DMG, mounts it, copies the app out, re-verifies the signature and
+  launches it.
+- Verified locally: `OpenClipy-0.1.0-unsigned.dmg` (approximately 4.3 MB),
+  14 embedded Swift libraries, launch succeeds; `spctl` rejects it as expected.
+- Bundle metadata adds display name, productivity category and copyright;
+  version `0.1.0` (build 1). The signed/notarized distribution path is documented
+  in `docs/Release.md` and requires a Developer ID certificate that is not
+  available here.
+
+### 37.4 Explicitly not done
+
+- No Developer ID signed or notarized build; no stapled DMG.
+- No public release, tag or download.
+- No clean-machine or macOS 10.13 installation test.
+- No executed CI run; no XCTest run.

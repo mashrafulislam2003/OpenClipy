@@ -168,10 +168,10 @@ else
   else
     die 2 "no Xcode project or workspace found under $ROOT_DIR.
 
-OpenClipy does not have an Xcode project yet, so there is nothing to test. This
-repository currently contains documentation and tooling only.
+The OpenClipy.xcodeproj file should be present in a complete checkout. Restore it
+from version control (or set PROJECT_PATH), then re-run.
 
-Expected test locations once targets exist:
+Expected test locations:
   OpenClipyTests/UnitTests
   OpenClipyTests/IntegrationTests"
   fi

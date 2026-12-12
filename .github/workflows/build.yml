@@ -15,14 +15,25 @@ concurrency:
 jobs:
   build:
     name: Build (macOS)
-    # macOS 10.13 is the deployment target. An Intel runner is the environment
-    # most likely to support it. Revisit this pin once an Xcode project exists:
-    # the required Xcode version and runner image are still unvalidated.
-    runs-on: macos-13
+    # macOS 10.13 is the deployment target. Xcode 16.4 is the newest release
+    # that can still target 10.13, and the Intel runner label avoids arm64.
+    # TDR-013. These workflows have not been run in the local environment.
+    runs-on: macos-15-intel
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_16.4.app ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app
+          else
+            echo "::error title=Xcode 16.4 missing::The macos-15-intel image does not provide Xcode_16.4.app."
+            exit 1
+          fi
+          xcodebuild -version
 
       - name: Show toolchain versions
         run: |
@@ -100,6 +111,9 @@ jobs:
             echo "Baseline: macOS 10.13. Presence of the setting is not proof that"
             echo "runtime compatibility on macOS 10.13 has been tested."
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Static compatibility checks
+        run: ./scripts/check-compatibility.sh
 
       - name: Build
         if: steps.project.outputs.present == 'true'

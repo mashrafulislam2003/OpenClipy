@@ -27,10 +27,12 @@ Closes #
 
 Describe what you ran and what you could not run.
 
+- [ ] `./scripts/check-compatibility.sh`
 - [ ] `./scripts/build.sh`
 - [ ] `./scripts/test.sh`
+- [ ] `./scripts/package.sh --unsigned` (if packaging/release related)
 - [ ] SwiftLint (`swiftlint lint`)
-- [ ] Manual verification (describe)
+- [ ] Manual verification (describe macOS version and Intel model)
 
 If no tests were added or run, explain why:
 
@@ -44,10 +46,15 @@ If no tests were added or run, explain why:
 - [ ] Database or migration changes are transactional and reversible where
       possible.
 - [ ] UI work does not block the main thread and remains keyboard-operable.
+- [ ] Dynamic colors are not cached as `CGColor` where appearance changes matter.
+- [ ] No certificate, provisioning profile, private key or notarization secret is
+      included.
 
 ## Documentation
 
-- [ ] Documentation updated (`docs/`, `README.md`, `CHANGELOG.md` as required).
+- [ ] Documentation updated (`docs/`, `README.md`, `CHANGELOG.md`, `docs/Release.md`
+      as required).
+- [ ] Contribution is provided under the project’s MIT License.
 - [ ] Decision record added under `docs/decisions/` if this is a consequential
       architectural decision.
 

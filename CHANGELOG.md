@@ -3,28 +3,62 @@
 All notable changes to OpenClipy are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
-Versioning will follow [Semantic Versioning](https://semver.org/) once releases
-exist. No release has been published yet, so no version numbers or release links
-are listed here.
+No public release has been published yet; version labels below describe the
+pre-release state, not published downloads.
 
 ## [Unreleased]
 
 ### Added
 
-- Repository scaffolding: modular source folder skeleton for the app and tests.
-- Project documentation: architecture and design specifications, roadmap,
-  installation, development and troubleshooting guides.
-- GitHub community files: contributing guide, code of conduct, security policy,
-  support guide, issue templates, pull request template and changelog.
-- GitHub Actions workflows that build and test the project once an Xcode project
-  and test targets exist, and skip with an explicit notice until then.
-- Development scripts (`scripts/build.sh`, `scripts/test.sh`) with prerequisite
-  detection and clear failure messages.
-- SwiftLint configuration and macOS/Xcode/Swift git configuration.
+- Native AppKit menu-bar application with Quick Popup (`⌥⌘V`) and Full Manager
+  (`⌥⌘M`).
+- Clipboard capture for plain text, RTF, HTML, URLs, images, files/folders and
+  colors, including multiple representations and deduplication.
+- SQLite history with migrations, content-addressed attachments, a 500-item
+  default cap, 7-day retention and pinned-item exemptions.
+- Instant/fuzzy search with content-type, date, application, category,
+  collection and tag filters.
+- Automatic categories, pins, collections and tags.
+- Clipboard restoration, explicit Accessibility-gated paste into the previous
+  app, text editing, code-language detection, color utilities and quick actions.
+- Settings window for monitoring, history, exclusions, popup behavior and
+  customizable global shortcuts.
+- Privacy controls: concealed/transient type ignoring, application and
+  content-type exclusions, best-effort secret filtering, pause/resume, owner-only
+  storage permissions and payload-free logging.
+- Accessibility labels/identifiers, keyboard navigation and programmatic
+  accessibility checks.
+- Documentation: README with screenshots, installation, development,
+  troubleshooting, privacy, QA, compatibility, security audit and release guides.
+- GitHub Actions workflows pinned to `macos-15-intel` with Xcode 16.4 for build,
+  test and unsigned packaging.
+- Packaging script that builds an ad-hoc-signed Intel DMG with the Swift runtime
+  embedded and verifies installation/launch locally.
+
+### Changed
+
+- Search loads lightweight rows and hydrates only matched results.
+- Retention cleanup no longer loads representations or organization rows.
+- Popup previews use two lines in a compact 72 pt block.
+- Manager grid cards and separators follow light/dark appearance at draw time.
+- Settings exclusions show an explicit empty state.
+
+### Security
+
+- Added MIT License, selected by the product owner.
+- Removed token-shaped test fixtures from history before publishing the
+  repository; no secret-scanning bypass was used.
+- Added a repository security audit and release-signing documentation; no
+  certificates, keys or credentials are tracked.
 
 ### Notes
 
-- No application functionality is implemented yet. Clipboard capture, history,
-  organization, search and the user interface remain planned work.
-- No license has been selected. See `LICENSE` and the open decisions listed in
-  `Agents.md` and `docs/Architecture.md`.
+- No signed or notarized build and no public release.
+- XCTest/CI have not been executed locally; macOS 10.13 and VoiceOver remain
+  unvalidated.
+- Database encryption and secure erase are not implemented.
+
+## [0.1.0] — pre-release
+
+Current bundle version (`CFBundleShortVersionString` 0.1.0, build 1). The unsigned
+local DMG is for verification only and is not a published release.

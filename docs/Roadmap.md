@@ -17,30 +17,30 @@ be approved by the product owner first — they are listed in
 | 1 | Toolchain and macOS 10.13 deployment-target validation | Validation | In progress — toolchain identified; 10.13 runtime validation blocked |
 | 2 | Minimal AppKit menu-bar application scaffold | Validation | In progress — scaffold builds; launch on 10.13 unverified |
 | 3 | Pasteboard change detection and type enumeration prototype | Validation | In progress — engine implemented; 10.13 runtime validation blocked |
-| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | In progress — models, protocols and content processing implemented; capture pipeline and storage not started |
-| 5 | SQLite persistence layer and schema migrations | Core capture & storage | In progress — database, migrations, CRUD and attachments implemented; history service wiring pending |
-| 6 | Text and URL capture | Core capture & storage | In progress — capture, processing and storage pipeline implemented; UI pending |
-| 7 | Deduplication and history ordering | Core capture & storage | In progress — fingerprint dedupe and recency ordering implemented |
-| 8 | Attachment store for images and large payloads | Core capture & storage | In progress — attachment store implemented; capture integration pending |
-| 9 | Retention framework with configurable policy | Core capture & storage | In progress — approved pin-exempt 500-item/7-day policy implemented; user-editable settings pending |
+| 4 | Clipboard domain model and capture pipeline skeleton | Core capture & storage | Complete — models, protocols, processing, capture pipeline and storage implemented |
+| 5 | SQLite persistence layer and schema migrations | Core capture & storage | Complete — database, migrations, CRUD, attachments and history wiring implemented |
+| 6 | Text and URL capture | Core capture & storage | Complete |
+| 7 | Deduplication and history ordering | Core capture & storage | Complete |
+| 8 | Attachment store for images and large payloads | Core capture & storage | Complete |
+| 9 | Retention framework with configurable policy | Core capture & storage | Complete — pin-exempt policy and editable limits in Settings |
 | 10 | Global hotkey manager | Primary experience | Complete — Carbon registration, defaults, customization, conflict handling and in-app shortcuts implemented |
-| 11 | Quick Popup shell | Primary experience | In progress — panel, list, previews, keyboard navigation and restore implemented; shortcut and final placement pending |
+| 11 | Quick Popup shell | Primary experience | Complete — popup, previews, keyboard navigation, search and restore implemented |
 | 12 | Restore-to-clipboard behavior | Primary experience | Complete — multi-format restore, explicit paste, permission handling and own-write suppression implemented |
-| 13 | Full Manager window shell | Primary experience | In progress — window, list/grid, previews, categories and bulk actions implemented; search and organization panes pending |
-| 14 | Keyboard navigation and accessibility baseline | Primary experience | Planned — not started |
-| 15 | Automatic category classifier | Organization | In progress — deterministic classifier, manual correction and search integration implemented; custom categories pending |
+| 13 | Full Manager window shell | Primary experience | Complete — list/grid, previews, search, categories, organization and bulk actions implemented |
+| 14 | Keyboard navigation and accessibility baseline | Primary experience | In progress — keyboard paths and accessibility metadata implemented; VoiceOver audit pending |
+| 15 | Automatic category classifier | Organization | Complete — deterministic classifier, manual correction and search integration |
 | 16 | Pinned items | Organization | Complete — pin state, retention exemption, UI indicators and actions implemented |
-| 17 | Collections | Organization | In progress — CRUD, membership, filtering and manager UI implemented; manual QA pending |
-| 18 | Tags | Organization | In progress — CRUD, normalisation, membership, filtering and manager UI implemented; manual QA pending |
+| 17 | Collections | Organization | Complete — CRUD, membership, filtering, manager UI and QA harness coverage |
+| 18 | Tags | Organization | Complete — CRUD, normalisation, membership, filtering, UI and QA harness coverage |
 | 19 | Settings window scaffolding | Organization | Complete — Settings window with general, history, exclusions, popup and shortcut tabs; launch-at-login pending |
-| 20 | RTF and HTML representations | Format breadth | In progress — processing implemented; storage and restore pending |
-| 21 | File and folder references | Format breadth | In progress — processing implemented; storage and restore pending |
-| 22 | Color representations | Format breadth | In progress — processing implemented; storage and restore pending |
-| 23 | Image thumbnails and preview performance | Format breadth | In progress — processing implemented; storage and restore pending |
+| 20 | RTF and HTML representations | Format breadth | Complete |
+| 21 | File and folder references | Format breadth | Complete — references stored and restored |
+| 22 | Color representations | Format breadth | Complete |
+| 23 | Image thumbnails and preview performance | Format breadth | Complete — thumbnails, caches and performance measurements implemented |
 | 24 | Search specification and decision record | Search | Complete — decision 0002 approved (no FTS, no OCR/code-aware) |
-| 25 | Scoped search and filtering | Search | In progress — instant/fuzzy text, type/date/app/tag/collection filters implemented; tag/collection UI pending |
+| 25 | Scoped search and filtering | Search | Complete — instant/fuzzy text and all approved filters with UI |
 | 26 | Privacy controls, accessibility audit and performance benchmarks | Hardening & release | In progress — privacy controls, accessibility metadata, QA sweep and UI polish complete; XCTest/CI, macOS 10.13 runtime, VoiceOver and release-build benchmarks pending |
-| 27 | Signing, notarization, packaging and compatibility matrix | Hardening & release | Planned — not started |
+| 27 | Signing, notarization, packaging and compatibility matrix | Hardening & release | In progress — unsigned Intel DMG built and verified locally; Developer ID signing, notarization and 10.13 validation pending |
 
 ---
 

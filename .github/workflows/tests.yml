@@ -16,12 +16,23 @@ jobs:
   test:
     name: Tests (macOS)
     # Must run on macOS: AppKit tests cannot run on Linux runners.
-    # Same Intel-runner rationale and open question as the build workflow.
-    runs-on: macos-13
+    # Intel runner + Xcode 16.4 to preserve the 10.13 deployment target (TDR-013).
+    runs-on: macos-15-intel
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_16.4.app ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app
+          else
+            echo "::error title=Xcode 16.4 missing::The macos-15-intel image does not provide Xcode_16.4.app."
+            exit 1
+          fi
+          xcodebuild -version
 
       - name: Show toolchain versions
         run: |
@@ -77,6 +88,9 @@ jobs:
               echo "Add targets under \`OpenClipyTests/\` to activate this workflow."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Static compatibility checks
+        run: ./scripts/check-compatibility.sh
 
       - name: Run tests
         if: steps.project.outputs.present == 'true' && steps.tests.outputs.present == 'true'

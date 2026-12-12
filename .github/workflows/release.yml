@@ -1,0 +1,67 @@
+name: Package (unsigned)
+
+# Manually produce the unsigned local-verification DMG and keep it as a workflow
+# artifact. This is NOT a signed or notarized public release. Signing and
+# notarization require a Developer ID certificate and are documented in
+# docs/Release.md; do not publish this artifact as an official download.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build unsigned DMG
+    runs-on: macos-15-intel
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode 16.4
+        run: |
+          set -euo pipefail
+          if [ -d /Applications/Xcode_16.4.app ]; then
+            sudo xcode-select -s /Applications/Xcode_16.4.app
+          else
+            echo "::error title=Xcode 16.4 missing::The macos-15-intel image does not provide Xcode_16.4.app."
+            exit 1
+          fi
+          xcodebuild -version
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          swift --version
+
+      - name: Static compatibility checks
+        run: ./scripts/check-compatibility.sh
+
+      - name: Build and verify unsigned package
+        run: ./scripts/package.sh --unsigned --clean
+
+      - name: Record checksum
+        run: |
+          shasum -a 256 build/dist/*.dmg | tee build/dist/SHA256SUMS.txt
+          {
+            echo "## Unsigned local-verification artifact"
+            echo ""
+            echo "This artifact is ad-hoc signed only. It is not signed with a"
+            echo "Developer ID and not notarized; Gatekeeper will block it."
+            echo ""
+            echo '```'
+            cat build/dist/SHA256SUMS.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenClipy-unsigned
+          path: |
+            build/dist/*.dmg
+            build/dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14

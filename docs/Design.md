@@ -1,38 +1,23 @@
 # OpenClipy — Product & UI Design Specification
 
-**Document status:** Draft v0.1  
+**Document status:** v1.0 — implementation through Phase 25 (pre-release)  
 **Design principle:** Fast at the point of capture; powerful when managing history.
 
-> **Implementation status (Phase 09):** the Quick Popup exists as an AppKit panel
-> opened from the menu bar. There is no global shortcut yet (Phase 10) and no
-> search field (Q-02). Placement, size and dismissal are provisional pending Q-03.
-> Selecting an item restores it to the clipboard; pasting into the previous app is
-> an explicit `⌥↩` action requiring Accessibility (decision 0005). The Full Manager now exists with list and grid modes,
-> content-type navigation, previews and bulk pin/delete/copy actions. Search is
-> implemented as instant/fuzzy text plus type, date and application filters
-> (decision 0002); tag and collection filters exist in the service but have no UI
-> yet (Q-09). Items are automatically categorized into system categories and can
-> be re-categorized from the manager context menu. Collections and tags are
-> implemented with manual assignment, sidebar filtering and popup counts; custom
-> categories remain unimplemented. Plain-text editing, code language labels,
-> color utilities, local quick actions and editable history limits are
-> implemented (decision 0006); the full settings window is still pending.
-> Global shortcuts default to `⌥⌘V` (popup) and `⌥⌘M` (manager) and are
-> customizable from the manager (decision 0007). A native Settings window now
-> covers general monitoring, history limits, exclusions, popup behavior and
-> shortcuts (decision 0008); launch-at-login and full appearance themes remain
-> open. Privacy controls include app/content-type exclusions, best-effort secret
-> filtering, pause/resume from the menu bar and Settings, stricter storage
-> permissions and payload-free logging (decision 0009).
+> **Implementation status (Phase 25):** the popup, manager and settings are
+> implemented in AppKit. Capture covers text, RTF, HTML, URLs, images, files and
+> colors with multiple representations; history, search, categories, pins,
+> collections, tags, restore, explicit Accessibility-gated paste and configurable
+> shortcuts are in place. Settings cover monitoring, history, exclusions, popup
+> behavior, shortcuts and privacy controls. Accessibility labels/identifiers are
+> implemented across the surfaces; VoiceOver and manual keyboard audits remain
+> outstanding.
 >
-> Accessibility metadata and keyboard paths are implemented across the popup,
-> manager and settings, with programmatic traversal checks. VoiceOver and manual
-> keyboard walkthroughs remain outstanding; see
-> [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md).
->
-> Phase 23 polish: the popup preview is a compact two-line block, grid cards and
-> separators follow the effective appearance, and the exclusions list has an
-> empty state. QA results are recorded in [`QA_REPORT.md`](QA_REPORT.md).
+> Phase 23 polish tightened the popup preview, fixed dynamic appearance colors on
+> grid cards/separators, and added an exclusions empty state. Phase 24–25 added no
+> visual redesign: MIT license, complete documentation, screenshots and an unsigned
+> local DMG. Signed distribution remains pending. See
+> [`QA_REPORT.md`](QA_REPORT.md), [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md)
+> and [`Release.md`](Release.md).
 
 ## 1. Product experience
 

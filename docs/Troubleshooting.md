@@ -85,8 +85,8 @@ Architecture mismatch. A 10.13 deployment target cannot produce arm64 slices
 ./scripts/build.sh --destination 'platform=macOS,arch=x86_64'
 ```
 
-CI currently pins `macos-13` (Intel) for this reason. Revisit the pin when the
-project exists.
+CI uses `macos-15-intel` with Xcode 16.4 for this reason. Validate the pin when
+the workflows first run.
 
 ### `The operation couldn't be completed. Unable to locate a Java Runtime` — expected
 
@@ -99,8 +99,9 @@ unless the build actually fails because of it.
 
 The scripts pass `CODE_SIGNING_ALLOWED=NO` for local and CI builds, so this
 should not appear there. If you build in Xcode or archive manually, configure a
-development team or disable signing for the target. Signing and notarization for
-distribution are undecided (see `docs/Roadmap.md` phase 27).
+development team or disable signing for the target. The local DMG path uses an
+ad-hoc signature; Developer ID signing and notarization are documented in
+`docs/Release.md` and require credentials that are not in this repository.
 
 ## SwiftLint
 
@@ -124,20 +125,50 @@ rules silently.
 project or test target exists. Green means "nothing to do", not "the app builds".
 Read the job summary.
 
-### `macos-13` runner unavailable or retired — expected
+### `macos-15-intel` runner unavailable or Xcode 16.4 missing — expected
 
-The workflows pin `macos-13` for Intel compatibility. When that image is retired,
-update `runs-on` and re-validate which Xcode can still target 10.13. See
-`docs/Development.md`.
+Workflows select Xcode 16.4 on the Intel runner so the 10.13 target remains
+available. If GitHub retires that image or changes preinstalled Xcode versions,
+update `runs-on` and the `xcode-select` path together, then re-validate the
+deployment target. See `docs/Development.md` and TDR-013.
 
 ### Deployment-target check fails with "no MACOSX_DEPLOYMENT_TARGET found"
 
 The setting is missing from both `project.pbxproj` and any `.xcconfig`. Set it to
 `10.13` at project level, commit, and re-run.
 
-## Clipboard behavior (once implemented)
+## Packaging and Gatekeeper
 
-These are anticipated issues, not current behavior.
+### `OpenClipy.app is damaged and can’t be opened` or “cannot be opened because the developer cannot be verified” — verified for the unsigned build
+
+The local package is ad-hoc signed and **not notarized**, so Gatekeeper blocks it.
+Use Finder → right-click **Open** for a build you produced, or remove quarantine
+only from that specific app:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/OpenClipy.app
+```
+
+Do not disable Gatekeeper system-wide. A future Developer ID-signed and
+notarized release should open normally; see `docs/Release.md`.
+
+### `scripts/package.sh` fails with “required tool missing” — expected
+
+The script needs Command Line Tools (`xcrun`, `codesign`, `hdiutil`, `plutil`,
+`ditto`, `shasum`). Install/select the tools and re-run.
+
+### `Embedded Swift runtime libraries: 0` — expected on unusual toolchains
+
+The script could not find the toolchain’s Swift runtime directory and the app
+will rely on the host OS. Treat that artifact as machine-specific; do not
+distribute it.
+
+### `spctl` rejects the package — expected
+
+`spctl` acceptance requires a Developer ID signature and notarization. The local
+verification artifact intentionally fails this check.
+
+## Clipboard behavior
 
 ### Nothing appears in history
 
