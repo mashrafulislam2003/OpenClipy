@@ -1,0 +1,31 @@
+# Normalize line endings for all text files.
+* text=auto eol=lf
+
+# Explicit text types
+*.swift text
+*.h text
+*.m text
+*.mm text
+*.md text
+*.yml text
+*.yaml text
+*.json text
+*.sh text eol=lf
+*.plist text
+*.xcconfig text
+*.strings text
+*.entitlements text
+*.pbxproj -text
+
+# Xcode project metadata
+*.xcworkspacedata text
+
+# Binary assets — never normalize or diff as text
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.icns binary
+*.pdf binary
+*.sqlite binary
+*.db binary

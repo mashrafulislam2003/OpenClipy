@@ -1,0 +1,93 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (macOS)
+    # Must run on macOS: AppKit tests cannot run on Linux runners.
+    # Same Intel-runner rationale and open question as the build workflow.
+    runs-on: macos-13
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Show toolchain versions
+        run: |
+          set -euo pipefail
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Detect Xcode project or workspace
+        id: project
+        run: |
+          set -euo pipefail
+          found="$(find . -maxdepth 2 \
+            \( -name '*.xcworkspace' -o -name '*.xcodeproj' \) \
+            -not -path './.git/*' \
+            -not -path '*/build/*' \
+            -not -path '*/DerivedData/*' \
+            -print -quit)"
+
+          if [ -n "$found" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Detected project: $found"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Tests skipped::No Xcode project or workspace found. No tests were run."
+            {
+              echo "## Test result: SKIPPED"
+              echo ""
+              echo "No Xcode project exists yet, so there is no test target to run."
+              echo "No tests were executed and this run makes no claim about test"
+              echo "coverage or macOS 10.13 behavior."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Detect test targets
+        id: tests
+        if: steps.project.outputs.present == 'true'
+        run: |
+          set -euo pipefail
+          if grep -rqE 'com\.apple\.product-type\.bundle\.(unit-test|ui-testing)' \
+            --include='project.pbxproj' .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            echo "Found a test target."
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Tests skipped::No test target found in the Xcode project. No tests were run."
+            {
+              echo "## Test result: SKIPPED"
+              echo ""
+              echo "An Xcode project exists, but it does not define a unit-test or"
+              echo "UI-test target yet. No tests were executed."
+              echo ""
+              echo "Add targets under \`OpenClipyTests/\` to activate this workflow."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Run tests
+        if: steps.project.outputs.present == 'true' && steps.tests.outputs.present == 'true'
+        run: ./scripts/test.sh
+
+      - name: Report result
+        if: steps.project.outputs.present == 'true' && steps.tests.outputs.present == 'true'
+        run: |
+          {
+            echo "## Test result: COMPLETED"
+            echo ""
+            echo "\`scripts/test.sh\` completed successfully. Failing tests would fail"
+            echo "this job before this step."
+          } >> "$GITHUB_STEP_SUMMARY"
