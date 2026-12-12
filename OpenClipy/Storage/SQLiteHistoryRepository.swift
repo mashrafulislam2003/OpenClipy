@@ -1,6 +1,6 @@
 import Foundation
 
-final class SQLiteHistoryRepository: HistoryRepository, HistoryStore {
+final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCandidatesProviding {
     private let database: SQLiteDatabase
     private let workQueue: DispatchQueue
     private let callbackQueue: DispatchQueue
@@ -110,6 +110,55 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore {
 
         let representations = try fetchRepresentations(for: [entry.id])[entry.id] ?? []
         return entry.withRepresentations(representations)
+    }
+
+    func fetchCandidates(filters: SearchFilters) throws -> [ClipboardItem] {
+        var conditions: [String] = []
+        var bindings: [SQLiteValue] = []
+
+        if !filters.tagNames.isEmpty {
+            let placeholders = Array(repeating: "?", count: filters.tagNames.count).joined(separator: ", ")
+            conditions.append(
+                """
+                EXISTS (
+                    SELECT 1 FROM entry_tags et
+                    JOIN tags t ON t.id = et.tag_id
+                    WHERE et.entry_id = e.id AND t.normalized_name IN (\(placeholders))
+                )
+                """
+            )
+            bindings.append(contentsOf: filters.tagNames.map {
+                SQLiteValue.text(SearchNormalization.tagKey($0))
+            })
+        }
+
+        if !filters.collectionIDs.isEmpty {
+            let placeholders = Array(repeating: "?", count: filters.collectionIDs.count).joined(separator: ", ")
+            conditions.append(
+                """
+                EXISTS (
+                    SELECT 1 FROM entry_collections ec
+                    WHERE ec.entry_id = e.id AND ec.collection_id IN (\(placeholders))
+                )
+                """
+            )
+            bindings.append(contentsOf: filters.collectionIDs.map {
+                SQLiteValue.text($0.uuidString)
+            })
+        }
+
+        let whereClause = conditions.isEmpty ? "" : " WHERE " + conditions.joined(separator: " AND ")
+        let entries = try database.query(
+            "SELECT e.* FROM entries e\(whereClause) ORDER BY e.captured_at DESC, e.id DESC",
+            bindings
+        ) { statement in
+            try self.mapEntry(statement)
+        }
+
+        let representations = try fetchRepresentations(for: entries.map { $0.id })
+        return entries.map { entry in
+            entry.withRepresentations(representations[entry.id] ?? [])
+        }
     }
 
     func fetchAll() throws -> [ClipboardItem] {

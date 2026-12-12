@@ -2,6 +2,7 @@ import AppKit
 
 final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSource, NSTableViewDelegate {
     private let history: PopupHistoryProviding
+    private let searchService: ClipboardSearching?
     private let writer: ClipboardItemWriting
     private let attachments: SynchronousAttachmentStoring
     private let logger: Logging
@@ -14,6 +15,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var panel: QuickPopupPanel?
     private var tableView: NSTableView?
     private var scrollView: NSScrollView?
+    private var searchField: NSSearchField?
     private var statusLabel: NSTextField?
     private var spinner: NSProgressIndicator?
     private var countLabel: NSTextField?
@@ -28,11 +30,13 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var loadError: AppError?
     private var generation = 0
     private var previewGeneration = 0
+    private var searchWorkItem: DispatchWorkItem?
     private var eventSubscription: EventSubscription?
     private var globalMonitor: Any?
 
     init(
         history: PopupHistoryProviding,
+        search: ClipboardSearching? = nil,
         writer: ClipboardItemWriting,
         attachments: SynchronousAttachmentStoring,
         logger: Logging,
@@ -43,6 +47,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         itemLimit: Int = 100
     ) {
         self.history = history
+        self.searchService = search
         self.writer = writer
         self.attachments = attachments
         self.logger = logger
@@ -113,6 +118,10 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         updatePreviewForSelection()
     }
 
+    var currentQueryText: String {
+        searchField?.stringValue ?? ""
+    }
+
     func reload() {
         guard isVisible else {
             return
@@ -120,6 +129,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         generation += 1
         let currentGeneration = generation
+        let query = makeQuery()
         setLoading(true)
 
         loadQueue.async { [weak self] in
@@ -127,37 +137,58 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                 return
             }
 
-            let result: Result<[ClipboardItem], AppError>
-            do {
-                result = .success(try self.history.recentItems(limit: self.itemLimit))
-            } catch let error as AppError {
-                result = .failure(error)
-            } catch {
-                result = .failure(.storageFailure(operation: "load_history"))
-            }
+            let result = self.loadItems(for: query)
 
             DispatchQueue.main.async {
                 guard currentGeneration == self.generation else {
                     return
                 }
-                self.apply(result)
+                self.apply(result, query: query)
             }
         }
     }
 
     func reloadSynchronously() {
         generation += 1
+        let query = makeQuery()
+        apply(loadItems(for: query), query: query)
+    }
+
+    func setSearchText(_ text: String) {
+        searchField?.stringValue = text
+        searchWorkItem?.cancel()
+        searchWorkItem = nil
+        reloadSynchronously()
+    }
+
+    private func makeQuery() -> SearchQuery {
+        SearchQuery(text: searchField?.stringValue ?? "")
+    }
+
+    private func loadItems(for query: SearchQuery) -> Result<[ClipboardItem], AppError> {
         do {
-            apply(.success(try history.recentItems(limit: itemLimit)))
+            if !query.trimmedText.isEmpty, let searchService = searchService {
+                return .success(try searchService.search(query, limit: itemLimit))
+            }
+
+            let recent = try history.recentItems(limit: itemLimit)
+            if query.trimmedText.isEmpty {
+                return .success(recent)
+            }
+            return .success(SearchMatcher.search(recent, query: query, limit: itemLimit))
         } catch let error as AppError {
-            apply(.failure(error))
+            return .failure(error)
         } catch {
-            apply(.failure(.storageFailure(operation: "load_history")))
+            return .failure(.storageFailure(operation: "load_history"))
         }
     }
 
     var displayedItemCount: Int {
         items.count
+    }
+
+    var displayedItemIDs: [UUID] {
+        items.map { $0.id }
     }
 
     var statusMessage: String? {
@@ -209,7 +240,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         restoreSelection()
     }
 
-    private func apply(_ result: Result<[ClipboardItem], AppError>) {
+    private func apply(_ result: Result<[ClipboardItem], AppError>, query: SearchQuery) {
         switch result {
         case .success(let items):
             self.items = PopupFormatting.viewModels(for: items, now: now())
@@ -225,7 +256,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         if items.isEmpty {
             selectedIndex = -1
             tableView?.deselectAll(nil)
-            showStatus(emptyMessage())
+            showStatus(emptyMessage(for: query))
         } else {
             selectedIndex = 0
             tableView?.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
@@ -237,9 +268,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         updatePreviewForSelection()
     }
 
-    private func emptyMessage() -> String {
+    private func emptyMessage(for query: SearchQuery) -> String {
         if loadError != nil {
             return "Couldn't load clipboard history.\nTry again in a moment."
+        }
+        if !query.trimmedText.isEmpty {
+            return "No items match \"\(query.trimmedText)\".\nTry a different search."
         }
         return "No clipboard history yet.\nCopy something and it will appear here."
     }
@@ -362,6 +396,15 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }?.attachmentRelativePath
     }
 
+    private func scheduleSearch() {
+        searchWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            self?.reload()
+        }
+        searchWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: workItem)
+    }
+
     private func subscribeToHistoryChanges() {
         guard eventSubscription == nil, let events = events else {
             return
@@ -458,6 +501,13 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         countLabel.translatesAutoresizingMaskIntoConstraints = false
 
+        let searchField = NSSearchField()
+        searchField.placeholderString = "Search clipboard history"
+        searchField.delegate = self
+        searchField.sendsWholeSearchString = false
+        searchField.sendsSearchStringImmediately = false
+        self.searchField = searchField
+
         let previewContainer = makePreviewContainer()
 
         let tableView = NSTableView()
@@ -500,7 +550,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         hintLabel.font = NSFont.systemFont(ofSize: 10)
         hintLabel.textColor = .secondaryLabelColor
 
-        for view in [header, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
+        for view in [header, searchField, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
             effectView.addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -517,7 +567,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
             countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
 
-            previewContainer.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            searchField.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
+            searchField.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
+            searchField.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
+            searchField.heightAnchor.constraint(equalToConstant: 26),
+
+            previewContainer.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
             previewContainer.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
             previewContainer.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
             previewContainer.heightAnchor.constraint(equalToConstant: 92),
@@ -600,6 +655,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.previewLeadingConstraint = leading
 
         return container
+    }
+}
+
+extension QuickPopupController: NSSearchFieldDelegate {
+    func controlTextDidChange(_ notification: Notification) {
+        scheduleSearch()
     }
 }
 

@@ -14,6 +14,16 @@ private final class FakePopupHistory: PopupHistoryProviding {
     }
 }
 
+private final class FakePopupSearch: ClipboardSearching {
+    var results: [ClipboardItem] = []
+    private(set) var queries: [SearchQuery] = []
+
+    func search(_ query: SearchQuery, limit: Int) throws -> [ClipboardItem] {
+        queries.append(query)
+        return Array(results.prefix(limit))
+    }
+}
+
 private final class FakeItemWriter: ClipboardItemWriting {
     private(set) var written: [ClipboardItem] = []
     var error: Error?
@@ -29,6 +39,7 @@ private final class FakeItemWriter: ClipboardItemWriting {
 final class QuickPopupControllerTests: XCTestCase {
     private var history: FakePopupHistory!
     private var writer: FakeItemWriter!
+    private var searchService: FakePopupSearch!
     private var logger: RecordingLogger!
     private var controller: QuickPopupController!
 
@@ -54,6 +65,7 @@ final class QuickPopupControllerTests: XCTestCase {
         try super.setUpWithError()
         history = FakePopupHistory()
         writer = FakeItemWriter()
+        searchService = FakePopupSearch()
         logger = RecordingLogger()
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyPopup-\(UUID().uuidString)", isDirectory: true)
@@ -63,6 +75,7 @@ final class QuickPopupControllerTests: XCTestCase {
         )
         controller = QuickPopupController(
             history: history,
+            search: searchService,
             writer: writer,
             attachments: store,
             logger: logger,
@@ -78,6 +91,7 @@ final class QuickPopupControllerTests: XCTestCase {
         controller = nil
         history = nil
         writer = nil
+        searchService = nil
         logger = nil
         try super.tearDownWithError()
     }
@@ -145,6 +159,42 @@ final class QuickPopupControllerTests: XCTestCase {
 
         controller.hide()
         XCTAssertFalse(controller.isVisible)
+    }
+
+    func testSearchUsesSearchService() {
+        history.items = [makeItem("alpha")]
+        let matched = makeItem("beta")
+        searchService.results = [matched]
+
+        controller.show()
+        controller.setSearchText("bet")
+
+        XCTAssertEqual(controller.displayedItemCount, 1)
+        XCTAssertEqual(controller.displayedItemIDs, [matched.id])
+        XCTAssertEqual(searchService.queries.last?.text, "bet")
+    }
+
+    func testSearchEmptyState() {
+        history.items = [makeItem("alpha")]
+        searchService.results = []
+
+        controller.show()
+        controller.setSearchText("zzz")
+
+        XCTAssertEqual(controller.displayedItemCount, 0)
+        XCTAssertTrue(controller.statusMessage?.contains("No items match") == true)
+    }
+
+    func testClearingSearchRestoresRecentItems() {
+        history.items = [makeItem("alpha")]
+        searchService.results = [makeItem("beta")]
+
+        controller.show()
+        controller.setSearchText("bet")
+        XCTAssertEqual(controller.displayedItemCount, 1)
+
+        controller.setSearchText("")
+        XCTAssertEqual(controller.displayedItemIDs, history.items.map { $0.id })
     }
 
     func testSelectingOutOfRangeIsIgnored() {

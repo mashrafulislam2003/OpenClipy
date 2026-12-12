@@ -14,7 +14,7 @@ Status values: **Open** · **Blocked** (waiting on external validation) ·
 | ID | Question | Blocks | Status |
 |---|---|---|---|
 | Q-01 | License and contribution terms | Public "open source" positioning, contribution intake | Open |
-| Q-02 | Search scope and indexing strategy | Search UI, MVP scope | Open |
+| Q-02 | Search scope and indexing strategy | Search UI, MVP scope | **Closed** — instant, fuzzy and filtered search approved; OCR/code-aware excluded |
 | Q-03 | Popup behavior and layout | Popup implementation (phase 11) | Open |
 | Q-04 | Restore-only vs auto-paste, and permission UX | Core retrieval flow (phase 12) | Open |
 | Q-05 | Content fidelity and payload size limits | Capture limits, attachment policy | Open |
@@ -54,6 +54,12 @@ no distribution.
 
 ## Q-02 — Search scope and indexing strategy
 
+**Decision (approved by the Phase 11 task, 2026-12-12):** implement instant
+case/diacritic-folded text search, fuzzy subsequence matching and content-type,
+date, application, tag and collection filters; do not use FTS; do not implement
+OCR or code-aware search. Record:
+[`decisions/0002-search-scope.md`](decisions/0002-search-scope.md).
+
 **Context:** `Architecture.md` §9 lists candidate capabilities (instant text,
 fuzzy, filters, OCR, code-aware) but none are approved. SQLite FTS availability
 varies by macOS version and must be validated on 10.13.
@@ -67,8 +73,9 @@ varies by macOS version and must be validated on 10.13.
 **Recommendation (non-binding):** A for the MVP, B as the next step, and treat
 C/D as separate approved increments.
 
-**Impact if unresolved:** the MVP must ship without text search (explicit fallback
-in `MVP_SCOPE.md`); the manager's usability drops significantly.
+**Outcome:** implemented in `SearchMatcher`, `ClipboardSearchService` and the
+repository candidate query. Tag/collection filter UI remains deferred with the
+organization features (Q-09).
 
 ## Q-03 — Popup behavior and layout
 

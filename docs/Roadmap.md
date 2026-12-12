@@ -37,8 +37,8 @@ be approved by the product owner first — they are listed in
 | 21 | File and folder references | Format breadth | In progress — processing implemented; storage and restore pending |
 | 22 | Color representations | Format breadth | In progress — processing implemented; storage and restore pending |
 | 23 | Image thumbnails and preview performance | Format breadth | In progress — processing implemented; storage and restore pending |
-| 24 | Search specification and decision record | Search | Planned — not started |
-| 25 | Scoped search and filtering | Search | Planned — not started |
+| 24 | Search specification and decision record | Search | Complete — decision 0002 approved (no FTS, no OCR/code-aware) |
+| 25 | Scoped search and filtering | Search | In progress — instant/fuzzy text, type/date/app/tag/collection filters implemented; tag/collection UI pending |
 | 26 | Privacy controls, accessibility audit and performance benchmarks | Hardening & release | Planned — not started |
 | 27 | Signing, notarization, packaging and compatibility matrix | Hardening & release | Planned — not started |
 

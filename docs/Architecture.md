@@ -1166,3 +1166,83 @@ the `EventBus` with the popup, so wording and behavior stay aligned.
   shows, reloads and closes.
 - The app launches with the manager wired to the menu bar.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed.
+
+## 27. Phase 11 implementation record — search and filtering
+
+Implements instant and fuzzy text search plus content-type, date, application,
+tag and collection filters, and exposes search in both UI surfaces. Decision:
+[`decisions/0002-search-scope.md`](decisions/0002-search-scope.md). No FTS, OCR or
+code-aware search.
+
+### 27.1 Components
+
+| File | Role |
+|---|---|
+| `Search/SearchFilters.swift` | Content-type/date/application/tag/collection filters and folding normalization |
+| `Search/SearchMatcher.swift` | Ranking: exact, prefix, word boundary, substring, fuzzy subsequence; filter evaluation |
+| `Search/SearchService.swift` | `SearchQuery` (text + filters), `Searching` and `ClipboardSearching` protocols |
+| `Search/ClipboardSearchService.swift` | Candidate fetch + in-memory ranking with completion API |
+| `Search/SearchCandidatesProviding.swift` | Store contract for facet-filtered candidates |
+| `Storage/SQLiteHistoryRepository.swift` | `fetchCandidates(filters:)` with `EXISTS` subqueries for tags/collections |
+
+### 27.2 Matching and ranking
+
+1. Fold text with case- and diacritic-insensitive folding.
+2. Score: exact 1000, prefix 900, word-boundary 800, substring 700, fuzzy
+   subsequence 300 + length credit − gap penalty.
+3. Sort by score, then capture time descending, then identifier.
+4. Empty text returns everything passing filters in recency order.
+
+Fuzzy matching requires at least two query characters; single characters only
+match through substring rules. Scores are intentionally simple and not persisted.
+
+### 27.3 Filters
+
+| Filter | Applied where |
+|---|---|
+| Content type | `SearchMatcher` (service) and manager local filtering |
+| Date range | `SearchMatcher` using the current clock |
+| Application bundle identifier or name | `SearchMatcher` |
+| Tag names | SQL `EXISTS` join on `entry_tags`/`tags`, normalized with the same folding |
+| Collection identifiers | SQL `EXISTS` join on `entry_collections` |
+
+Values within one filter are OR; different filters are AND. Tag/collection
+filters require storage-level joins because those relationships are not part of
+`ClipboardItem`.
+
+### 27.4 UI integration
+
+- **Popup:** a search field between the header and preview, debounced 120 ms. Text
+  queries go through `ClipboardSearchService`; an empty field shows recent items.
+  Without a search service the popup falls back to local matching over recent
+  items. Empty results show a query-specific message.
+- **Manager:** a second header row with a search field (debounced 100 ms), a date
+  range pop-up and an application pop-up built from the loaded history. Content
+  type filtering remains the sidebar. Filtering happens in memory over the
+  already-loaded items, so it is instant and keeps counts consistent.
+
+### 27.5 Performance
+
+- History is bounded by retention (500 unpinned plus pins), so candidate scans
+  stay small; there is no unbounded index to maintain.
+- Facet filters are pushed into SQL; text scoring runs over the remaining rows.
+- Popup search runs on a serial background queue; manager filtering runs on the
+  main thread over an in-memory array bounded by the same retention cap.
+
+### 27.6 Explicitly not implemented
+
+- SQLite FTS and any index persistence (unverified on macOS 10.13, V-04).
+- OCR and code-aware search (excluded; Vision needs 10.15).
+- Tag and collection pickers in the UI; the filters work but there is no
+  organization UI yet (Q-09).
+- Search history, saved searches, synonyms, ranking tuning.
+- Server-side or network search of any kind.
+
+### 27.7 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 24 checks: ranking order, diacritic folding, fuzzy
+  subsequence, no-match behavior, type/date/application filters, service text
+  matching, filter forwarding, SQL tag/collection joins, manager text/date/app
+  filters and popup search through the service.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

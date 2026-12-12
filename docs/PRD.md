@@ -135,9 +135,9 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-SRC-01 | Instant text search over history. | U (scope) |
-| FR-SRC-02 | Filter by content type, date, source app, collection and tag. | U |
-| FR-SRC-03 | Advanced combined filters, fuzzy matching, code-aware search, OCR. | U (candidate only) |
+| FR-SRC-01 | Instant text search over history. | C (decision 0002) |
+| FR-SRC-02 | Filter by content type, date, source app, collection and tag. | C — service and SQL; tag/collection UI pending |
+| FR-SRC-03 | Advanced combined filters, fuzzy matching, code-aware search, OCR. | C for fuzzy/combined filters; U for OCR and code-aware (excluded) |
 
 ### 6.5 Retrieval and restoration
 

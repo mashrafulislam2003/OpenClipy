@@ -24,6 +24,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var loadError: AppError?
     private var generation = 0
     private var eventSubscription: EventSubscription?
+    private var searchField: NSSearchField?
+    private var datePopUp: NSPopUpButton?
+    private var applicationPopUp: NSPopUpButton?
+    private var dateFilter: SearchDateRange?
+    private var applicationFilter: String?
+    private var availableApplications: [(identifier: String, title: String)] = []
+    private var searchWorkItem: DispatchWorkItem?
 
     private var sidebarTable: NSTableView?
     private var itemTable: NSTableView?
@@ -152,6 +159,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
 
         setLoading(false)
+        updateApplicationOptions()
         applyFilterPreservingSelection()
         updateSidebarCounts()
         updateState()
@@ -159,7 +167,20 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     private func applyFilterPreservingSelection() {
         let previous = Set(selectedIDs)
-        filteredItems = ManagerFilter.items(allItems, in: category)
+        let base = ManagerFilter.items(allItems, in: category)
+        let query = SearchQuery(
+            text: searchField?.stringValue ?? "",
+            filters: SearchFilters(
+                dateRange: dateFilter,
+                applicationIdentifiers: applicationFilter.map { [$0] } ?? []
+            )
+        )
+        filteredItems = SearchMatcher.search(
+            base,
+            query: query,
+            now: now(),
+            limit: max(base.count, 1)
+        )
         viewModels = PopupFormatting.viewModels(for: filteredItems, now: now())
         selectedIDs = filteredItems.filter { previous.contains($0.id) }.map { $0.id }
 
@@ -188,6 +209,10 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         filteredItems.count
     }
 
+    var displayedItemIDs: [UUID] {
+        filteredItems.map { $0.id }
+    }
+
     var displayedCategory: ManagerCategory {
         category
     }
@@ -205,6 +230,98 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     var selectionSummary: String {
         makeSelection().summary
+    }
+
+    func setSearchQuery(_ text: String) {
+        searchField?.stringValue = text
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    func selectDateFilter(_ range: SearchDateRange?) {
+        dateFilter = range
+        datePopUp?.selectItem(at: datePopUpIndex(for: range))
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    func selectApplicationFilter(_ identifier: String?) {
+        applicationFilter = identifier
+        syncApplicationSelection()
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    var availableApplicationIdentifiers: [String] {
+        availableApplications.map { $0.identifier }
+    }
+
+    private func datePopUpIndex(for range: SearchDateRange?) -> Int {
+        switch range {
+        case .none:
+            return 0
+        case .lastHour:
+            return 1
+        case .lastDay:
+            return 2
+        case .lastWeek:
+            return 3
+        case .lastMonth:
+            return 4
+        case .custom:
+            return 0
+        }
+    }
+
+    private func updateApplicationOptions() {
+        var titles: [String: String] = [:]
+        for item in allItems {
+            if let identifier = item.source.bundleIdentifier ?? item.source.applicationName {
+                titles[identifier] = item.source.applicationName ?? identifier
+            }
+        }
+        availableApplications = titles
+            .map { (identifier: $0.key, title: $0.value) }
+            .sorted { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+
+        applicationPopUp?.removeAllItems()
+        applicationPopUp?.addItem(withTitle: "All Apps")
+        for application in availableApplications {
+            applicationPopUp?.addItem(withTitle: application.title)
+            applicationPopUp?.lastItem?.representedObject = application.identifier
+        }
+
+        if let filter = applicationFilter, !availableApplications.contains(where: { $0.identifier == filter }) {
+            applicationFilter = nil
+        }
+        syncApplicationSelection()
+    }
+
+    private func syncApplicationSelection() {
+        guard let popUp = applicationPopUp else {
+            return
+        }
+
+        guard let filter = applicationFilter,
+              let index = availableApplications.firstIndex(where: { $0.identifier == filter }) else {
+            popUp.selectItem(at: 0)
+            return
+        }
+
+        popUp.selectItem(at: index + 1)
+    }
+
+    private func scheduleSearch() {
+        searchWorkItem?.cancel()
+        let workItem = DispatchWorkItem { [weak self] in
+            guard let self = self else {
+                return
+            }
+            self.applyFilterPreservingSelection()
+            self.updateState()
+        }
+        searchWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: workItem)
     }
 
     func selectCategory(_ category: ManagerCategory) {
@@ -457,7 +574,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     private func emptyMessage() -> String {
-        category == .all
+        let hasSearch = !(searchField?.stringValue.trimmingCharacters(in: .whitespaces) ?? "").isEmpty
+        if hasSearch || dateFilter != nil || applicationFilter != nil {
+            return "No items match your search or filters."
+        }
+        return category == .all
             ? "No clipboard history yet.\nCopy something and it will appear here."
             : "No items in \(category.title)."
     }
@@ -755,33 +876,69 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         countLabel.font = NSFont.systemFont(ofSize: 11)
         countLabel.textColor = .secondaryLabelColor
 
+        let searchField = NSSearchField()
+        searchField.placeholderString = "Search history"
+        searchField.delegate = self
+        searchField.sendsWholeSearchString = false
+        searchField.sendsSearchStringImmediately = false
+        self.searchField = searchField
+
+        let datePopUp = NSPopUpButton()
+        datePopUp.addItems(withTitles: ["Any time", "Last hour", "Last 24 hours", "Last 7 days", "Last 30 days"])
+        datePopUp.controlSize = .small
+        datePopUp.bezelStyle = .rounded
+        datePopUp.target = self
+        datePopUp.action = #selector(dateFilterChanged)
+        self.datePopUp = datePopUp
+
+        let applicationPopUp = NSPopUpButton()
+        applicationPopUp.addItem(withTitle: "All Apps")
+        applicationPopUp.controlSize = .small
+        applicationPopUp.bezelStyle = .rounded
+        applicationPopUp.target = self
+        applicationPopUp.action = #selector(applicationFilterChanged)
+        self.applicationPopUp = applicationPopUp
+
         let copyButton = makeActionButton(title: "Copy", action: #selector(copyTapped))
         let pinButton = makeActionButton(title: "Pin", action: #selector(pinTapped))
         let deleteButton = makeActionButton(title: "Delete", action: #selector(deleteTapped))
         let clearButton = makeActionButton(title: "Clear…", action: #selector(clearTapped))
 
         let header = NSView()
-        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton] {
+        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, searchField, datePopUp, applicationPopUp] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
 
         NSLayoutConstraint.activate([
             segmented.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
-            segmented.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            segmented.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
 
             countLabel.leadingAnchor.constraint(equalTo: segmented.trailingAnchor, constant: 10),
-            countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            countLabel.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
 
             clearButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -14),
-            clearButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            clearButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
             deleteButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -8),
-            deleteButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            deleteButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
             pinButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -8),
-            pinButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            pinButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
             copyButton.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -8),
-            copyButton.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            copyButton.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 12)
+            copyButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
+            copyButton.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 12),
+
+            searchField.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
+            searchField.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 58),
+            searchField.widthAnchor.constraint(equalToConstant: 190),
+
+            datePopUp.leadingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: 8),
+            datePopUp.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            datePopUp.widthAnchor.constraint(equalToConstant: 120),
+
+            applicationPopUp.leadingAnchor.constraint(equalTo: datePopUp.trailingAnchor, constant: 8),
+            applicationPopUp.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -14),
+            applicationPopUp.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            applicationPopUp.widthAnchor.constraint(equalToConstant: 160)
         ])
 
         let table = NSTableView()
@@ -855,7 +1012,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             header.topAnchor.constraint(equalTo: container.topAnchor),
             header.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 44),
+            header.heightAnchor.constraint(equalToConstant: 80),
 
             listScroll.topAnchor.constraint(equalTo: header.bottomAnchor),
             listScroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -964,6 +1121,30 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         return button
     }
 
+    @objc private func dateFilterChanged() {
+        let index = datePopUp?.indexOfSelectedItem ?? 0
+        switch index {
+        case 1:
+            dateFilter = .lastHour
+        case 2:
+            dateFilter = .lastDay
+        case 3:
+            dateFilter = .lastWeek
+        case 4:
+            dateFilter = .lastMonth
+        default:
+            dateFilter = nil
+        }
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
+    @objc private func applicationFilterChanged() {
+        applicationFilter = applicationPopUp?.selectedItem?.representedObject as? String
+        applyFilterPreservingSelection()
+        updateState()
+    }
+
     @objc private func viewModeChanged() {
         setViewMode(segmentedControl?.selectedSegment == 1 ? .grid : .list)
     }
@@ -982,6 +1163,12 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
     @objc private func clearTapped() {
         clearHistory()
+    }
+}
+
+extension ManagerWindowController: NSSearchFieldDelegate {
+    func controlTextDidChange(_ notification: Notification) {
+        scheduleSearch()
     }
 }
 

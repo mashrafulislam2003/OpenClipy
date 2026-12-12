@@ -2,9 +2,11 @@ import Foundation
 
 struct SearchQuery: Equatable {
     let text: String
+    var filters: SearchFilters
 
-    init(text: String) {
+    init(text: String, filters: SearchFilters = SearchFilters()) {
         self.text = text
+        self.filters = filters
     }
 
     var trimmedText: String {
@@ -22,4 +24,8 @@ protocol Searching: AnyObject {
         limit: Int,
         completion: @escaping (Result<[ClipboardItem], AppError>) -> Void
     )
+}
+
+protocol ClipboardSearching: AnyObject {
+    func search(_ query: SearchQuery, limit: Int) throws -> [ClipboardItem]
 }

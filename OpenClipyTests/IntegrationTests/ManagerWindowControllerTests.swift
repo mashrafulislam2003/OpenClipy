@@ -66,12 +66,19 @@ final class ManagerWindowControllerTests: XCTestCase {
     private func makeItem(
         _ preview: String,
         type: ClipboardContentType = .text,
-        pinned: Bool = false
+        pinned: Bool = false,
+        capturedAt: TimeInterval = 0,
+        bundleIdentifier: String? = nil,
+        application: String? = nil
     ) -> ClipboardItem {
         ClipboardItem(
             primaryType: type,
             previewText: preview,
-            capturedAt: Date(timeIntervalSince1970: 0),
+            source: ClipboardSource(
+                bundleIdentifier: bundleIdentifier,
+                applicationName: application
+            ),
+            capturedAt: Date(timeIntervalSince1970: capturedAt),
             contentFingerprint: "fp-\(preview)",
             representations: [
                 ClipboardRepresentation(
@@ -203,6 +210,49 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         XCTAssertTrue(history.items.isEmpty)
         XCTAssertEqual(controller.displayedItemCount, 0)
+    }
+
+    func testTextSearchFiltersItems() {
+        history.items = [makeItem("alpha"), makeItem("beta")]
+        controller.reloadSynchronously()
+
+        controller.setSearchQuery("bet")
+        XCTAssertEqual(controller.displayedItemCount, 1)
+        XCTAssertEqual(controller.displayedItemIDs, [history.items[1].id])
+
+        controller.setSearchQuery("zzz")
+        XCTAssertEqual(controller.displayedItemCount, 0)
+        XCTAssertTrue(controller.statusMessage?.contains("No items match") == true)
+    }
+
+    func testDateFilter() {
+        let now = Date().timeIntervalSince1970
+        history.items = [
+            makeItem("recent", capturedAt: now - 60),
+            makeItem("old", capturedAt: now - 100_000)
+        ]
+        controller.reloadSynchronously()
+
+        controller.selectDateFilter(.lastHour)
+        XCTAssertEqual(controller.displayedItemCount, 1)
+        XCTAssertEqual(controller.displayedItemIDs, [history.items[0].id])
+
+        controller.selectDateFilter(nil)
+        XCTAssertEqual(controller.displayedItemCount, 2)
+    }
+
+    func testApplicationFilter() {
+        history.items = [
+            makeItem("a", bundleIdentifier: "com.a", application: "App A"),
+            makeItem("b", bundleIdentifier: "com.b", application: "App B")
+        ]
+        controller.reloadSynchronously()
+
+        XCTAssertTrue(controller.availableApplicationIdentifiers.contains("com.a"))
+        controller.selectApplicationFilter("com.a")
+
+        XCTAssertEqual(controller.displayedItemCount, 1)
+        XCTAssertEqual(controller.displayedItemIDs, [history.items[0].id])
     }
 
     func testViewModeSwitchPreservesItems() {
