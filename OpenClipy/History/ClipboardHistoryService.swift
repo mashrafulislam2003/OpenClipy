@@ -1,12 +1,12 @@
 import Foundation
 
-final class ClipboardHistoryService: HistoryServicing {
+final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
     private let store: HistoryStore
     private let processor: ClipboardProcessing
     private let classifier: Categorizing
     private let attachments: SynchronousAttachmentStoring
     private let maintenance: StorageMaintenanceService
-    private let retention: RetentionManager
+    private var retention: RetentionManager
     private let events: EventPublishing?
     private let logger: Logging?
     private let now: () -> Date
@@ -155,6 +155,93 @@ final class ClipboardHistoryService: HistoryServicing {
         try store.delete(id: id)
         try removeOrphanedAttachments()
         events?.publish(.historyChanged)
+    }
+
+    func applyRetentionPolicy(_ policy: RetentionPolicy) throws {
+        retention = RetentionManager(policy: policy)
+        _ = try cleanup()
+        logger?.log(
+            LogEvent(
+                category: "history",
+                name: "retention_policy_updated",
+                values: ["maximum": .count(policy.maximumItemCount)]
+            )
+        )
+    }
+
+    @discardableResult
+    func editText(_ text: String, for id: UUID) throws -> ClipboardItem {
+        guard let existing = try store.fetch(id: id) else {
+            throw AppError.storageFailure(operation: "entry_not_found")
+        }
+
+        guard existing.primaryType == .text,
+              let index = existing.representations.firstIndex(where: {
+                  $0.pasteboardType == ClipboardTypeDetector.textType && $0.storageKind == .inline
+              }) else {
+            throw AppError.featureUnavailable(feature: "text_editing")
+        }
+
+        var representations = existing.representations
+        let original = representations[index]
+        representations[index] = ClipboardRepresentation(
+            id: original.id,
+            pasteboardType: original.pasteboardType,
+            storageKind: .inline,
+            textValue: text,
+            byteCount: text.utf8.count
+        )
+
+        let snapshot = ClipboardSnapshotItem(
+            representations: try representations.map { representation in
+                ClipboardSnapshotRepresentation(
+                    pasteboardType: representation.pasteboardType,
+                    data: try data(for: representation)
+                )
+            }
+        )
+        let previewLimit = 200
+        let preview = text.count <= previewLimit ? text : String(text.prefix(previewLimit))
+
+        let updated = ClipboardItem(
+            id: existing.id,
+            primaryType: .text,
+            previewText: preview,
+            source: existing.source,
+            capturedAt: existing.capturedAt,
+            contentFingerprint: ClipboardFingerprint.make(from: snapshot),
+            representations: representations,
+            isPinned: existing.isPinned,
+            categoryKey: existing.categoryKey,
+            lastUsedAt: existing.lastUsedAt,
+            collectionIDs: existing.collectionIDs,
+            tagIDs: existing.tagIDs
+        )
+
+        try store.update(updated)
+        events?.publish(.historyChanged)
+        logger?.log(LogEvent(category: "history", name: "entry_edited"))
+        return updated
+    }
+
+    private func data(for representation: ClipboardRepresentation) throws -> Data {
+        switch representation.storageKind {
+        case .inline:
+            guard let text = representation.textValue, let data = text.data(using: .utf8) else {
+                throw AppError.clipboardFailure(operation: "edit_text")
+            }
+            return data
+        case .attachment:
+            guard let path = representation.attachmentRelativePath else {
+                throw AppError.clipboardFailure(operation: "edit_text")
+            }
+            return try attachments.load(relativePath: path)
+        case .reference:
+            guard let text = representation.textValue, let data = text.data(using: .utf8) else {
+                throw AppError.clipboardFailure(operation: "edit_text")
+            }
+            return data
+        }
     }
 
     func remove(ids: [UUID]) throws {

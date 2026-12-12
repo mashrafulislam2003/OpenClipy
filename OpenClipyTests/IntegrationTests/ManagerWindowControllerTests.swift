@@ -61,6 +61,82 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
             )
         }
     }
+
+    func editText(_ text: String, for id: UUID) throws -> ClipboardItem {
+        guard let index = items.firstIndex(where: { $0.id == id }) else {
+            throw AppError.storageFailure(operation: "entry_not_found")
+        }
+
+        let item = items[index]
+        var representations = item.representations
+        if let repIndex = representations.firstIndex(where: {
+            $0.pasteboardType == ClipboardTypeDetector.textType && $0.storageKind == .inline
+        }) {
+            let rep = representations[repIndex]
+            representations[repIndex] = ClipboardRepresentation(
+                id: rep.id,
+                pasteboardType: rep.pasteboardType,
+                storageKind: .inline,
+                textValue: text,
+                byteCount: text.utf8.count
+            )
+        }
+
+        let updated = ClipboardItem(
+            id: item.id,
+            primaryType: .text,
+            previewText: String(text.prefix(200)),
+            source: item.source,
+            capturedAt: item.capturedAt,
+            contentFingerprint: item.contentFingerprint,
+            representations: representations,
+            isPinned: item.isPinned,
+            categoryKey: item.categoryKey,
+            lastUsedAt: item.lastUsedAt
+        )
+        items[index] = updated
+        return updated
+    }
+}
+
+private final class FakeQuickActions: QuickActionProviding {
+    private(set) var copiedTexts: [String] = []
+    private(set) var opened: [URL] = []
+    private(set) var revealed: [URL] = []
+    private(set) var images: [UUID] = []
+    private(set) var colors: [(ColorInfo, ColorCopyFormat)] = []
+
+    func copyPlainText(_ text: String) throws {
+        copiedTexts.append(text)
+    }
+
+    func openURL(_ url: URL) {
+        opened.append(url)
+    }
+
+    func revealFile(_ url: URL) {
+        revealed.append(url)
+    }
+
+    func copyImageAsPNG(_ item: ClipboardItem) throws {
+        images.append(item.id)
+    }
+
+    func copyColor(_ info: ColorInfo, format: ColorCopyFormat) throws {
+        colors.append((info, format))
+    }
+}
+
+private final class FakeHistorySettings: HistorySettingsProviding {
+    var settings: HistorySettings = .default
+
+    func currentSettings() -> HistorySettings {
+        settings
+    }
+
+    func updateSettings(_ settings: HistorySettings) throws {
+        self.settings = settings
+    }
 }
 
 private final class FakeManagerPaste: ClipboardPasting {
@@ -98,6 +174,8 @@ final class ManagerWindowControllerTests: XCTestCase {
     private var history: FakeManagerHistory!
     private var writer: FakeManagerWriter!
     private var pasteService: FakeManagerPaste!
+    private var quickActions: FakeQuickActions!
+    private var historySettings: FakeHistorySettings!
     private var controller: ManagerWindowController!
     private var directory: URL!
 
@@ -137,6 +215,8 @@ final class ManagerWindowControllerTests: XCTestCase {
         history = FakeManagerHistory()
         writer = FakeManagerWriter()
         pasteService = FakeManagerPaste()
+        quickActions = FakeQuickActions()
+        historySettings = FakeHistorySettings()
         directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyManager-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -149,7 +229,9 @@ final class ManagerWindowControllerTests: XCTestCase {
             attachments: attachments,
             logger: RecordingLogger(),
             loadQueue: .main,
-            paste: pasteService
+            paste: pasteService,
+            quickActions: quickActions,
+            historySettings: historySettings
         )
     }
 
@@ -159,6 +241,8 @@ final class ManagerWindowControllerTests: XCTestCase {
         history = nil
         writer = nil
         pasteService = nil
+        quickActions = nil
+        historySettings = nil
         if let directory = directory {
             try? FileManager.default.removeItem(at: directory)
         }
@@ -337,6 +421,34 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         XCTAssertEqual(pasteService.pasted.count, 1)
         XCTAssertEqual(pasteService.pasted.first?.item.previewText, "paste me")
+    }
+
+    func testEditTextForSelection() throws {
+        history.items = [makeItem("original")]
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        try controller.editTextForSelection("updated text")
+
+        XCTAssertEqual(history.items.first?.previewText, "updated text")
+        XCTAssertEqual(history.items.first?.representations.first?.textValue, "updated text")
+    }
+
+    func testQuickActionResultCopyPlainText() throws {
+        history.items = [makeItem("plain value")]
+        controller.reloadSynchronously()
+        controller.selectItems(at: [0])
+
+        try controller.copyAsPlainTextForSelection()
+
+        XCTAssertEqual(quickActions.copiedTexts, ["plain value"])
+    }
+
+    func testApplyHistorySettings() throws {
+        try controller.applyHistorySettings(maximumItems: 50, days: 2)
+
+        XCTAssertEqual(historySettings.settings.maximumItemCount, 50)
+        XCTAssertEqual(historySettings.settings.maximumAgeDays, 2)
     }
 
     func testViewModeSwitchPreservesItems() {

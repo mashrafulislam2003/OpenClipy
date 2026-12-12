@@ -155,7 +155,7 @@ specs, needs owner sign-off) · **U** = unresolved decision (see
 
 | ID | Requirement | Status |
 |---|---|---|
-| FR-SET-01 | Configure history limits and retention. | C (extent U) |
+| FR-SET-01 | Configure history limits and retention. | C — editable from manager, persisted, applied immediately (0006) |
 | FR-SET-02 | Configure the popup shortcut. | U |
 | FR-SET-03 | Control monitoring: pause/resume and exclusions. | C |
 | FR-SET-04 | Choose appearance (system/light/dark, density). | U |

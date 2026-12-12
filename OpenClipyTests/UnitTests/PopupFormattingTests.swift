@@ -62,6 +62,20 @@ final class PopupFormattingTests: XCTestCase {
         XCTAssertFalse(record.subtitle.hasSuffix(" · "))
     }
 
+    func testCodeLanguageAppearsInSubtitle() {
+        let code = ClipboardItem(
+            primaryType: .text,
+            previewText: "func hello() {\n    print(\"hi\")\n}",
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp",
+            representations: [],
+            categoryKey: "code"
+        )
+
+        let viewModel = PopupFormatting.viewModel(for: code)
+        XCTAssertTrue(viewModel.subtitle.contains("Code · Swift"))
+    }
+
     func testRelativeTimestamp() {
         let now = Date(timeIntervalSince1970: 100_000)
 

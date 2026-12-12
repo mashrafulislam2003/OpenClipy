@@ -1434,3 +1434,68 @@ duplicate history entry or alter ordering.
 - The app launches with the paste service wired.
 - XCTest and `xcodebuild` remain unverified because Xcode is not installed; real
   `⌘V` delivery cannot be exercised in this environment.
+
+## 31. Phase 15 implementation record — advanced features
+
+Implements the owner-approved advanced set: plain-text editing, code language
+labels, color utilities, local quick actions and editable history limits.
+Decision: [`decisions/0006-advanced-features.md`](decisions/0006-advanced-features.md).
+
+### 31.1 Components
+
+| File | Role |
+|---|---|
+| `Clipboard/CodeLanguageDetector.swift` | Conservative language labels from snippet markers and JSON validation |
+| `Clipboard/ColorUtilities.swift` | RGB/HSL conversion, hex/rgb/hsl strings, swatch rendering |
+| `Clipboard/QuickActionService.swift` | Copy plain text/image/color, open link, reveal file; injectable pasteboard and opener |
+| `History/HistorySettingsService.swift` | Preferences-backed item/age limits; applies policy and publishes configuration changes |
+| `History/ClipboardHistoryService.swift` | `editText` (fingerprint + preview recompute) and `applyRetentionPolicy` |
+| `UI/Manager/ManagerWindowController.swift` | Edit sheet, quick-action submenu, history settings dialog, color swatch |
+| `UI/Popup/QuickPopupController.swift` | Color swatch in preview |
+| `UI/Popup/PopupFormatting.swift` | "Code · Swift" style subtitles |
+
+### 31.2 Text editing
+
+Only entries with an inline plain-text representation are editable. The service
+replaces the text, byte count, preview and fingerprint, preserves identity,
+capture time, pin, category, collections and tags, and republishes
+`historyChanged`. Categories are not reclassified after an edit.
+
+### 31.3 Code and color
+
+- Language detection requires at least two markers and resolves ties to generic
+  "Code"; JSON is validated by parsing. No highlighting or code-aware search.
+- Color values are normalized from stored color pasteboard data; hex, rgb() and
+  hsl() strings are computed locally. Swatches are rendered with AppKit.
+
+### 31.4 Quick actions
+
+Available from the manager context menu for the selected item: copy as plain
+text, open link, reveal file in Finder, copy image as PNG (TIFF converted
+locally), copy color as hex/RGB/HSL. All are explicit user actions; nothing is
+sent over the network.
+
+### 31.5 Editable history limits
+
+The manager Organize menu offers a two-field dialog (maximum items, retention
+days). Values are validated as positive, stored in preferences, applied to the
+retention policy immediately with cleanup, and re-applied at launch by
+`ApplicationEnvironment`. Pinned items remain exempt per decision 0001.
+
+### 31.6 Explicitly not implemented
+
+- Rich-text/HTML/image editing, multi-item editing, edit history/undo.
+- Syntax highlighting, code-aware search, automatic language detection in search.
+- Network URL metadata, favicons or previews.
+- Full settings window, appearance, launch at login (Q-10).
+- Any new dependencies.
+
+### 31.7 Verification
+
+- Sources compile for `x86_64-apple-macos10.13`.
+- A scratch harness passed 24 advanced checks: language labels for multiple
+  languages, prose rejection, color formats and swatches, text editing and
+  fingerprint change, non-text rejection, settings persistence/cleanup/apply,
+  manager edit, copy-as-text, color copy and image copy.
+- The app launches with the new services wired.
+- XCTest and `xcodebuild` remain unverified because Xcode is not installed.

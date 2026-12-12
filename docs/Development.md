@@ -161,7 +161,7 @@ approved decision (Q-13).
 - Both bundles are hosted in the app (`TEST_HOST`/`BUNDLE_LOADER`), so
   `Bundle.main` is the built app. Do not write tests that open windows or depend
   on the developer's pasteboard.
-- Current coverage: 35 unit-test files and 13 integration tests covering models, storage, migrations, attachments, monitoring, processing, history, search, categorization, organization, popup, manager, paste and restoration.
+- Current coverage: 39 unit-test files and 13 integration tests covering models, storage, migrations, attachments, monitoring, processing, history, search, categorization, organization, popup, manager, paste, restoration, code languages, colors, quick actions and history settings.
 - NSPasteboard tests use a private named pasteboard, never the general clipboard.
   Note that `clearContents()` — not the following write — increments
   `changeCount`. Database and attachment tests use temporary directories and

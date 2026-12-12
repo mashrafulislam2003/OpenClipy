@@ -7,6 +7,7 @@ protocol ManagerHistoryProviding: AnyObject {
     func remove(ids: [UUID]) throws
     func clearAll() throws
     func setCategory(_ categoryKey: String?, for ids: [UUID]) throws
+    func editText(_ text: String, for id: UUID) throws -> ClipboardItem
 }
 
 extension ClipboardHistoryService: ManagerHistoryProviding {}

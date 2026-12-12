@@ -21,7 +21,9 @@ final class ApplicationCoordinator {
             logger: environment.logger,
             events: environment.events,
             organization: environment.organization,
-            paste: environment.paste
+            paste: environment.paste,
+            quickActions: environment.quickActions,
+            historySettings: environment.historySettings
         )
         self.popupController = QuickPopupController(
             history: environment.history,

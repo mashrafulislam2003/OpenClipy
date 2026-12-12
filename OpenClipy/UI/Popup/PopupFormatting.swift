@@ -54,7 +54,7 @@ enum PopupFormatting {
         if item.isPinned {
             parts.append("Pinned")
         }
-        parts.append(item.primaryType?.displayName ?? "Clipboard")
+        parts.append(displayType(for: item))
         parts.append(relativeTimestamp(from: item.capturedAt, now: now))
 
         if !item.collectionIDs.isEmpty {
@@ -72,6 +72,19 @@ enum PopupFormatting {
         }
 
         return parts.joined(separator: " · ")
+    }
+
+    static func displayType(for item: ClipboardItem) -> String {
+        if item.categoryKey == SystemCategory.code.rawValue {
+            if let text = item.previewText {
+                let language = CodeLanguageDetector.detect(in: text)
+                if language != .unknown {
+                    return "Code · \(language.displayName)"
+                }
+            }
+            return "Code"
+        }
+        return item.primaryType?.displayName ?? "Clipboard"
     }
 
     static func badge(for type: ClipboardContentType?) -> String {

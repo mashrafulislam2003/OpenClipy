@@ -126,6 +126,14 @@
 		A20000000000000000000106 /* ClipboardPasteService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000106 /* ClipboardPasteService.swift */; };
 		A20000000000000000000107 /* ClipboardPasteServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000107 /* ClipboardPasteServiceTests.swift */; };
 		A20000000000000000000108 /* ClipboardRestorationIntegrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000108 /* ClipboardRestorationIntegrationTests.swift */; };
+		A20000000000000000000109 /* CodeLanguageDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000109 /* CodeLanguageDetector.swift */; };
+		A20000000000000000000110 /* ColorUtilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000110 /* ColorUtilities.swift */; };
+		A20000000000000000000111 /* QuickActionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000111 /* QuickActionService.swift */; };
+		A20000000000000000000112 /* HistorySettingsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000112 /* HistorySettingsService.swift */; };
+		A20000000000000000000113 /* CodeLanguageDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000113 /* CodeLanguageDetectorTests.swift */; };
+		A20000000000000000000114 /* ColorUtilitiesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000114 /* ColorUtilitiesTests.swift */; };
+		A20000000000000000000115 /* QuickActionServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000115 /* QuickActionServiceTests.swift */; };
+		A20000000000000000000116 /* HistorySettingsServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000116 /* HistorySettingsServiceTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -268,6 +276,14 @@
 		A10000000000000000000106 /* ClipboardPasteService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardPasteService.swift; sourceTree = "<group>"; };
 		A10000000000000000000107 /* ClipboardPasteServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardPasteServiceTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000108 /* ClipboardRestorationIntegrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardRestorationIntegrationTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000109 /* CodeLanguageDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeLanguageDetector.swift; sourceTree = "<group>"; };
+		A10000000000000000000110 /* ColorUtilities.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorUtilities.swift; sourceTree = "<group>"; };
+		A10000000000000000000111 /* QuickActionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionService.swift; sourceTree = "<group>"; };
+		A10000000000000000000112 /* HistorySettingsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySettingsService.swift; sourceTree = "<group>"; };
+		A10000000000000000000113 /* CodeLanguageDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodeLanguageDetectorTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000114 /* ColorUtilitiesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorUtilitiesTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000115 /* QuickActionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionServiceTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000116 /* HistorySettingsServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistorySettingsServiceTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -406,6 +422,9 @@
 		A0000000000000000000000B /* Clipboard */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000109 /* CodeLanguageDetector.swift */,
+				A10000000000000000000110 /* ColorUtilities.swift */,
+				A10000000000000000000111 /* QuickActionService.swift */,
 				A10000000000000000000106 /* ClipboardPasteService.swift */,
 				A10000000000000000000070 /* PasteboardWriter.swift */,
 				A10000000000000000000038 /* ClipboardProcessingModels.swift */,
@@ -429,6 +448,7 @@
 		A0000000000000000000000C /* History */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000112 /* HistorySettingsService.swift */,
 				A10000000000000000000063 /* HistoryStore.swift */,
 				A10000000000000000000064 /* RetentionManager.swift */,
 				A10000000000000000000065 /* ClipboardHistoryService.swift */,
@@ -527,6 +547,10 @@
 		A00000000000000000000011 /* UnitTests */ = {
 			isa = PBXGroup;
 			children = (
+				A10000000000000000000113 /* CodeLanguageDetectorTests.swift */,
+				A10000000000000000000114 /* ColorUtilitiesTests.swift */,
+				A10000000000000000000115 /* QuickActionServiceTests.swift */,
+				A10000000000000000000116 /* HistorySettingsServiceTests.swift */,
 				A10000000000000000000107 /* ClipboardPasteServiceTests.swift */,
 				A10000000000000000000103 /* OrganizationServiceTests.swift */,
 				A10000000000000000000097 /* CategoryClassifierTests.swift */,
@@ -687,6 +711,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000109 /* CodeLanguageDetector.swift in Sources */,
+				A20000000000000000000110 /* ColorUtilities.swift in Sources */,
+				A20000000000000000000111 /* QuickActionService.swift in Sources */,
+				A20000000000000000000112 /* HistorySettingsService.swift in Sources */,
 				A20000000000000000000106 /* ClipboardPasteService.swift in Sources */,
 				A20000000000000000000099 /* OrganizationModels.swift in Sources */,
 				A20000000000000000000100 /* OrganizationStore.swift in Sources */,
@@ -762,6 +790,10 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				A20000000000000000000113 /* CodeLanguageDetectorTests.swift in Sources */,
+				A20000000000000000000114 /* ColorUtilitiesTests.swift in Sources */,
+				A20000000000000000000115 /* QuickActionServiceTests.swift in Sources */,
+				A20000000000000000000116 /* HistorySettingsServiceTests.swift in Sources */,
 				A20000000000000000000107 /* ClipboardPasteServiceTests.swift in Sources */,
 				A20000000000000000000103 /* OrganizationServiceTests.swift in Sources */,
 				A20000000000000000000097 /* CategoryClassifierTests.swift in Sources */,

@@ -14,7 +14,9 @@
 > yet (Q-09). Items are automatically categorized into system categories and can
 > be re-categorized from the manager context menu. Collections and tags are
 > implemented with manual assignment, sidebar filtering and popup counts; custom
-> categories remain unimplemented.
+> categories remain unimplemented. Plain-text editing, code language labels,
+> color utilities, local quick actions and editable history limits are
+> implemented (decision 0006); the full settings window is still pending.
 
 ## 1. Product experience
 

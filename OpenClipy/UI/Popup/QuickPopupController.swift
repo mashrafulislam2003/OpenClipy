@@ -381,6 +381,17 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             ?? PopupFormatting.placeholderTitle(for: item.primaryType)
         previewMetaLabel?.stringValue = record.subtitle
 
+        if let colorInfo = colorInfo(for: item) {
+            previewGeneration += 1
+            previewImageView?.image = ColorSwatchRenderer.image(
+                for: colorInfo,
+                size: NSSize(width: 56, height: 56)
+            )
+            previewImageView?.isHidden = false
+            previewLeadingConstraint?.constant = 66
+            return
+        }
+
         guard let path = imageAttachmentPath(for: item) else {
             previewGeneration += 1
             previewImageView?.isHidden = true
@@ -430,6 +441,26 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         previewImageView?.isHidden = true
         previewImageView?.image = nil
         previewLeadingConstraint?.constant = 0
+    }
+
+    private func colorInfo(for item: ClipboardItem) -> ColorInfo? {
+        guard let representation = item.representations.first(where: {
+            $0.pasteboardType == ClipboardTypeDetector.colorType
+        }) else {
+            return nil
+        }
+
+        let data: Data?
+        switch representation.storageKind {
+        case .attachment:
+            data = representation.attachmentRelativePath.flatMap {
+                try? attachments.load(relativePath: $0)
+            }
+        case .inline, .reference:
+            data = representation.textValue.flatMap { $0.data(using: .utf8) }
+        }
+
+        return data.flatMap { ColorInspector.color(from: $0) }
     }
 
     private func imageAttachmentPath(for item: ClipboardItem) -> String? {

@@ -33,6 +33,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var searchWorkItem: DispatchWorkItem?
     private let organization: ManagerOrganizationProviding?
     private let pasteService: ClipboardPasting?
+    private let attachments: SynchronousAttachmentStoring
+    private let quickActions: QuickActionProviding?
+    private let historySettings: HistorySettingsProviding?
     private var pasteTargetBundleIdentifier: String?
     private var workspaceObserver: NSObjectProtocol?
     private var collections: [ClipboardCollection] = []
@@ -71,11 +74,16 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         now: @escaping () -> Date = Date.init,
         loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.manager.load", qos: .userInitiated),
         organization: ManagerOrganizationProviding? = nil,
-        paste: ClipboardPasting? = nil
+        paste: ClipboardPasting? = nil,
+        quickActions: QuickActionProviding? = nil,
+        historySettings: HistorySettingsProviding? = nil
     ) {
         self.history = history
         self.organization = organization
         self.pasteService = paste
+        self.attachments = attachments
+        self.quickActions = quickActions
+        self.historySettings = historySettings
         self.writer = writer
         self.logger = logger
         self.events = events
@@ -737,6 +745,15 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             ?? PopupFormatting.placeholderTitle(for: item.primaryType)
         detailMetaLabel?.stringValue = PopupFormatting.subtitle(for: item, now: now())
 
+        if let colorInfo = colorInfo(for: item) {
+            detailImageView?.image = ColorSwatchRenderer.image(
+                for: colorInfo,
+                size: NSSize(width: 120, height: 120)
+            )
+            detailImageView?.isHidden = false
+            return
+        }
+
         thumbnailCache.image(for: item) { [weak self] id, image in
             guard let self = self, self.selectedIDs == [id] else {
                 return
@@ -1065,6 +1082,226 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         updateSelectionUI()
     }
 
+    func editTextForSelection(_ text: String) throws {
+        guard let item = makeSelection().singleItem else {
+            throw AppError.featureUnavailable(feature: "text_editing")
+        }
+
+        _ = try history.editText(text, for: item.id)
+        reloadSynchronously()
+        showTransientStatus("Item updated")
+    }
+
+    func copyAsPlainTextForSelection() throws {
+        guard let quickActions = quickActions,
+              let item = makeSelection().singleItem,
+              let text = item.previewText else {
+            throw AppError.featureUnavailable(feature: "copy_text")
+        }
+
+        try quickActions.copyPlainText(text)
+        showTransientStatus("Copied as plain text")
+    }
+
+    func openLinkForSelection() throws {
+        guard let quickActions = quickActions,
+              let item = makeSelection().singleItem,
+              let url = linkURL(for: item) else {
+            throw AppError.featureUnavailable(feature: "open_link")
+        }
+
+        quickActions.openURL(url)
+        showTransientStatus("Opened link")
+    }
+
+    func revealFileForSelection() throws {
+        guard let quickActions = quickActions,
+              let item = makeSelection().singleItem,
+              let url = fileURL(for: item) else {
+            throw AppError.featureUnavailable(feature: "reveal_file")
+        }
+
+        quickActions.revealFile(url)
+        showTransientStatus("Revealed in Finder")
+    }
+
+    func copyImagePNGForSelection() throws {
+        guard let quickActions = quickActions,
+              let item = makeSelection().singleItem else {
+            throw AppError.featureUnavailable(feature: "copy_image")
+        }
+
+        try quickActions.copyImageAsPNG(item)
+        showTransientStatus("Copied image")
+    }
+
+    func copyColorForSelection(_ format: ColorCopyFormat) throws {
+        guard let quickActions = quickActions,
+              let item = makeSelection().singleItem,
+              let info = colorInfo(for: item) else {
+            throw AppError.featureUnavailable(feature: "copy_color")
+        }
+
+        try quickActions.copyColor(info, format: format)
+        showTransientStatus("Copied color")
+    }
+
+    func applyHistorySettings(maximumItems: Int, days: Int) throws {
+        guard let historySettings = historySettings else {
+            throw AppError.featureUnavailable(feature: "settings")
+        }
+
+        try historySettings.updateSettings(
+            HistorySettings(maximumItemCount: maximumItems, maximumAgeDays: days)
+        )
+        reloadSynchronously()
+        showTransientStatus("History settings updated")
+    }
+
+    private func performQuickAction(_ action: () throws -> Void) {
+        do {
+            try action()
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.clipboardFailure(operation: "quick_action"))
+        }
+    }
+
+    @objc private func editTextTapped() {
+        guard let item = makeSelection().singleItem,
+              let text = item.representations.first(where: {
+                  $0.pasteboardType == ClipboardTypeDetector.textType && $0.storageKind == .inline
+              })?.textValue else {
+            return
+        }
+
+        promptForTextEditing(initialValue: text) { [weak self] newText in
+            guard let self = self, let newText = newText, newText != text else {
+                return
+            }
+            self.performQuickAction { try self.editTextForSelection(newText) }
+        }
+    }
+
+    @objc private func copyPlainTextAction() {
+        performQuickAction { try self.copyAsPlainTextForSelection() }
+    }
+
+    @objc private func openLinkAction() {
+        performQuickAction { try self.openLinkForSelection() }
+    }
+
+    @objc private func revealFileAction() {
+        performQuickAction { try self.revealFileForSelection() }
+    }
+
+    @objc private func copyImageAction() {
+        performQuickAction { try self.copyImagePNGForSelection() }
+    }
+
+    @objc private func copyColorHexAction() {
+        performQuickAction { try self.copyColorForSelection(.hex) }
+    }
+
+    @objc private func copyColorRGBAction() {
+        performQuickAction { try self.copyColorForSelection(.rgb) }
+    }
+
+    @objc private func copyColorHSLAction() {
+        performQuickAction { try self.copyColorForSelection(.hsl) }
+    }
+
+    @objc private func historySettingsTapped() {
+        guard let historySettings = historySettings else {
+            showErrorStatus(.featureUnavailable(feature: "settings"))
+            return
+        }
+
+        promptForHistorySettings(current: historySettings.currentSettings()) { [weak self] limit, days in
+            guard let self = self, let limit = limit, let days = days else {
+                return
+            }
+            self.performQuickAction { try self.applyHistorySettings(maximumItems: limit, days: days) }
+        }
+    }
+
+    private func promptForTextEditing(
+        initialValue: String,
+        completion: @escaping (String?) -> Void
+    ) {
+        guard let window = window else {
+            completion(nil)
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Edit Text"
+        alert.informativeText = "Changes replace the stored plain-text representation."
+        alert.alertStyle = .informational
+
+        let scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 420, height: 160))
+        scrollView.hasVerticalScroller = true
+        scrollView.borderType = .bezelBorder
+        let textView = NSTextView(frame: scrollView.bounds)
+        textView.isEditable = true
+        textView.isRichText = false
+        textView.string = initialValue
+        textView.font = NSFont.userFixedPitchFont(ofSize: 12)
+        scrollView.documentView = textView
+        alert.accessoryView = scrollView
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+
+        alert.beginSheetModal(for: window) { response in
+            completion(response == .alertFirstButtonReturn ? textView.string : nil)
+        }
+    }
+
+    private func promptForHistorySettings(
+        current: HistorySettings,
+        completion: @escaping (Int?, Int?) -> Void
+    ) {
+        guard let window = window else {
+            completion(nil, nil)
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "History Settings"
+        alert.informativeText = "Limits apply to unpinned items. Pinned items are always kept."
+        alert.alertStyle = .informational
+
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 60))
+
+        let limitLabel = NSTextField(labelWithString: "Maximum items")
+        limitLabel.frame = NSRect(x: 0, y: 32, width: 130, height: 20)
+        let limitField = NSTextField(frame: NSRect(x: 140, y: 32, width: 120, height: 22))
+        limitField.stringValue = "\(current.maximumItemCount)"
+
+        let daysLabel = NSTextField(labelWithString: "Retention days")
+        daysLabel.frame = NSRect(x: 0, y: 2, width: 130, height: 20)
+        let daysField = NSTextField(frame: NSRect(x: 140, y: 2, width: 120, height: 22))
+        daysField.stringValue = "\(current.maximumAgeDays)"
+
+        for view in [limitLabel, limitField, daysLabel, daysField] {
+            container.addSubview(view)
+        }
+        alert.accessoryView = container
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+
+        alert.beginSheetModal(for: window) { response in
+            guard response == .alertFirstButtonReturn,
+                  let limit = Int(limitField.stringValue),
+                  let days = Int(daysField.stringValue) else {
+                completion(nil, nil)
+                return
+            }
+            completion(limit, days)
+        }
+    }
+
     private func capturePasteTarget() {
         guard let application = NSWorkspace.shared.frontmostApplication,
               let bundleIdentifier = application.bundleIdentifier,
@@ -1265,6 +1502,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         )
         newTagItem.target = self
         organizeButton.menu?.addItem(newTagItem)
+        let settingsItem = NSMenuItem(
+            title: "History Settings…",
+            action: #selector(historySettingsTapped),
+            keyEquivalent: ""
+        )
+        settingsItem.target = self
+        organizeButton.menu?.addItem(settingsItem)
 
         let header = NSView()
         for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, organizeButton, searchField, datePopUp, applicationPopUp] {
@@ -1516,6 +1760,147 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         updateState()
     }
 
+    func selectedColorInfo() -> ColorInfo? {
+        guard let item = makeSelection().singleItem else {
+            return nil
+        }
+        return colorInfo(for: item)
+    }
+
+    private func colorInfo(for item: ClipboardItem) -> ColorInfo? {
+        guard let representation = item.representations.first(where: {
+            $0.pasteboardType == ClipboardTypeDetector.colorType
+        }) else {
+            return nil
+        }
+
+        let data: Data?
+        switch representation.storageKind {
+        case .attachment:
+            data = representation.attachmentRelativePath.flatMap {
+                try? attachments.load(relativePath: $0)
+            }
+        case .inline, .reference:
+            data = representation.textValue.flatMap { $0.data(using: .utf8) }
+        }
+
+        return data.flatMap { ColorInspector.color(from: $0) }
+    }
+
+    private func linkURL(for item: ClipboardItem) -> URL? {
+        let candidates = [
+            item.previewText,
+            item.representations.first(where: { $0.pasteboardType == ClipboardTypeDetector.urlType })?.textValue
+        ]
+
+        for candidate in candidates {
+            if let text = candidate, let url = URL(string: text), url.scheme != nil {
+                return url
+            }
+        }
+        return nil
+    }
+
+    private func fileURL(for item: ClipboardItem) -> URL? {
+        guard let text = item.representations.first(where: {
+            $0.pasteboardType == ClipboardTypeDetector.fileType
+        })?.textValue, let url = URL(string: text), url.isFileURL else {
+            return nil
+        }
+        return url
+    }
+
+    private func makeEditTextMenuItem() -> NSMenuItem? {
+        guard let item = makeSelection().singleItem,
+              item.primaryType == .text,
+              item.representations.contains(where: {
+                  $0.pasteboardType == ClipboardTypeDetector.textType && $0.storageKind == .inline
+              }) else {
+            return nil
+        }
+
+        let menuItem = NSMenuItem(
+            title: "Edit Text…",
+            action: #selector(editTextTapped),
+            keyEquivalent: ""
+        )
+        menuItem.target = self
+        return menuItem
+    }
+
+    private func makeQuickActionsMenuItem() -> NSMenuItem? {
+        guard quickActions != nil, let item = makeSelection().singleItem else {
+            return nil
+        }
+
+        let submenu = NSMenu()
+        var hasActions = false
+
+        if let text = item.previewText, !text.isEmpty {
+            let menuItem = NSMenuItem(
+                title: "Copy as Plain Text",
+                action: #selector(copyPlainTextAction),
+                keyEquivalent: ""
+            )
+            menuItem.target = self
+            submenu.addItem(menuItem)
+            hasActions = true
+        }
+
+        if linkURL(for: item) != nil {
+            let menuItem = NSMenuItem(title: "Open Link", action: #selector(openLinkAction), keyEquivalent: "")
+            menuItem.target = self
+            submenu.addItem(menuItem)
+            hasActions = true
+        }
+
+        if fileURL(for: item) != nil {
+            let menuItem = NSMenuItem(
+                title: "Reveal in Finder",
+                action: #selector(revealFileAction),
+                keyEquivalent: ""
+            )
+            menuItem.target = self
+            submenu.addItem(menuItem)
+            hasActions = true
+        }
+
+        if item.primaryType == .image {
+            let menuItem = NSMenuItem(
+                title: "Copy Image as PNG",
+                action: #selector(copyImageAction),
+                keyEquivalent: ""
+            )
+            menuItem.target = self
+            submenu.addItem(menuItem)
+            hasActions = true
+        }
+
+        if colorInfo(for: item) != nil {
+            if hasActions {
+                submenu.addItem(.separator())
+            }
+            for (title, selector) in [
+                ("Copy Color as Hex", #selector(copyColorHexAction)),
+                ("Copy Color as RGB", #selector(copyColorRGBAction)),
+                ("Copy Color as HSL", #selector(copyColorHSLAction))
+            ] {
+                let menuItem = NSMenuItem(title: title, action: selector, keyEquivalent: "")
+                menuItem.target = self
+                submenu.addItem(menuItem)
+            }
+            hasActions = true
+        }
+
+        guard hasActions else {
+            return nil
+        }
+
+        let root = NSMenuItem(title: "Quick Actions", action: nil, keyEquivalent: "")
+        root.submenu = submenu
+        return root
+    }
+
     func menuNeedsUpdate(_ menu: NSMenu) {
         if menu === sidebarContextMenu {
             buildSidebarContextMenu(menu)
@@ -1577,6 +1962,14 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         categoryMenu.addItem(uncategorized)
         categoryItem.submenu = categoryMenu
         menu.addItem(categoryItem)
+
+        if let editItem = makeEditTextMenuItem() {
+            menu.addItem(editItem)
+        }
+
+        if let quickActionsItem = makeQuickActionsMenuItem() {
+            menu.addItem(quickActionsItem)
+        }
 
         menu.addItem(makeCollectionsMenuItem())
         menu.addItem(makeTagsMenuItem())

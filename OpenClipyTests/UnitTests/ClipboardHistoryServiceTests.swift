@@ -83,6 +83,45 @@ final class ClipboardHistoryServiceTests: XCTestCase {
         XCTAssertEqual(image.categoryKey, "image")
     }
 
+    func testEditTextUpdatesPreviewRepresentationAndFingerprint() throws {
+        let entry = try service.record(snapshot: textSnapshot("hello"))
+        let originalFingerprint = entry.contentFingerprint
+
+        try service.editText("hello world", for: entry.id)
+
+        let edited = try XCTUnwrap(try stack.repository.fetch(id: entry.id))
+        XCTAssertEqual(edited.previewText, "hello world")
+        XCTAssertEqual(edited.representations.first?.textValue, "hello world")
+        XCTAssertNotEqual(edited.contentFingerprint, originalFingerprint)
+        XCTAssertEqual(try service.count(), 1)
+    }
+
+    func testEditTextRejectsNonTextEntries() throws {
+        let entry = try service.record(snapshot: imageSnapshot())
+
+        XCTAssertThrowsError(try service.editText("text", for: entry.id)) { error in
+            guard case .featureUnavailable(let feature) = error as? AppError else {
+                return XCTFail("Expected feature unavailable")
+            }
+            XCTAssertEqual(feature, "text_editing")
+        }
+    }
+
+    func testApplyRetentionPolicyCleansImmediately() throws {
+        for value in ["one", "two", "three"] {
+            clock.now = clock.now.addingTimeInterval(1)
+            _ = try service.record(snapshot: textSnapshot(value))
+        }
+        XCTAssertEqual(try service.count(), 3)
+
+        try service.applyRetentionPolicy(
+            RetentionPolicy(maximumItemCount: 1, maximumAge: 100_000)
+        )
+
+        XCTAssertEqual(try service.count(), 1)
+        XCTAssertEqual(try service.recentItems(limit: 5).first?.previewText, "three")
+    }
+
     func testManualCategoryCorrection() throws {
         let entry = try service.record(snapshot: textSnapshot("hello"))
 
