@@ -1,25 +1,35 @@
 # Troubleshooting
 
 Problems are grouped by area. Each entry states whether it is **verified** (the
-repository behaves this way today) or **expected** (anticipated once code and an
-Xcode project exist, but untested).
+repository behaves this way today) or **expected** (anticipated but untested).
 
 ## Building and scripts
 
-### `error: no Xcode project or workspace found` — verified
+### `error: xcodebuild is not available` — verified
 
-`scripts/build.sh` and `scripts/test.sh` exit with code `2`. OpenClipy has no
-Xcode project yet, so there is nothing to build or test. This is the intended
-state, not a broken checkout.
-
-### `command not found: xcodebuild` — expected
-
-Install Xcode and select it:
+`scripts/build.sh` and `scripts/test.sh` exit with code `6`. Xcode is not installed
+on the current development machine (Command Line Tools only), so the Xcode project
+cannot be built or tested locally. Install Xcode and select it:
 
 ```bash
-xcode-select --install          # Command Line Tools
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 xcodebuild -version
+```
+
+On Ventura 13.7 the newest installable release is Xcode 15.2; CI uses Xcode 16.4 on
+`macos-15-intel`. See `docs/Development.md`.
+
+### `error: no Xcode project or workspace found` — expected
+
+Exit code `2`. The project (`OpenClipy.xcodeproj`) is committed, so this only
+appears if the checkout is incomplete or `PROJECT_PATH` points somewhere invalid.
+
+### `xcodebuild: error: ... requires Xcode, but active developer directory ... is a command line tools instance` — verified
+
+Xcode is installed but not selected:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
 ```
 
 ### `zsh: permission denied: ./scripts/build.sh` — expected

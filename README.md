@@ -9,9 +9,10 @@
 
 **A fast, lightweight, privacy-focused clipboard manager for macOS.**
 
-> **Status: pre-alpha — repository scaffolding only.**
-> No application code, Xcode project, test targets or releases exist yet. Every
-> feature described below is planned, not implemented.
+> **Status: pre-alpha — application scaffold only.**
+> An AppKit Xcode project with a menu-bar agent, a placeholder manager window and
+> two hosted test targets exists. No clipboard functionality is implemented and no
+> release exists. Every feature described below is planned, not implemented.
 
 ---
 
@@ -78,10 +79,10 @@ is implemented and nothing here should be read as a release promise.
 | UI | AppKit | Planned |
 | Storage | System SQLite + application-support directory | Planned |
 | Global shortcut | Carbon `RegisterEventHotKey` behind a protocol | Candidate, unvalidated |
-| Tests | XCTest | Planned |
+| Tests | XCTest (two hosted bundles) | Configured; not yet run |
 | Linting | SwiftLint | Configured (`.swiftlint.yml`) |
-| CI | GitHub Actions on a macOS runner | Configured, currently no-ops by design |
-| Build | Xcode project — not created yet | Pending |
+| CI | GitHub Actions on a macOS runner | Configured; runner pin needs updating (TDR-013) |
+| Build | `OpenClipy.xcodeproj`, deployment target 10.13 | Configured |
 
 ## Screenshots
 
@@ -96,18 +97,21 @@ build-from-source status, and where data will live once the app exists.
 
 ## Development setup
 
-The repository currently builds nothing — there is no Xcode project. The
-development workflow, prerequisites and scripts are documented in
-[`docs/Development.md`](docs/Development.md).
+The project builds with Xcode (15.2 or newer locally; 16.4 on CI). The app is a
+menu-bar agent with no clipboard behaviour yet. Prerequisites and the workflow are
+documented in [`docs/Development.md`](docs/Development.md).
 
 ```bash
 git clone <this repository>
 cd OpenClipy
 
-# Both scripts detect the missing Xcode project and exit with a clear message.
+# Requires Xcode; without it both scripts exit with code 6 and install guidance.
 ./scripts/build.sh
 ./scripts/test.sh
 ```
+
+The development machine used so far has Command Line Tools but no Xcode, so the
+Xcode build and tests have not yet run locally.
 
 Contributions are welcome once the license is confirmed. Start with
 [`CONTRIBUTING.md`](CONTRIBUTING.md).
@@ -117,8 +121,9 @@ Contributions are welcome once the license is confirmed. Start with
 ```text
 OpenClipy/
 ├── .github/                 GitHub community files and workflows
-├── OpenClipy/               Application sources (folders only for now)
-│   ├── App/                 App lifecycle and coordination
+├── OpenClipy.xcodeproj/     Xcode project and shared scheme
+├── OpenClipy/               Application sources
+│   ├── App/                 Entry point, delegate, coordinator, menu bar
 │   ├── Clipboard/           Pasteboard adapters, monitoring, type detection
 │   ├── History/             History service, retention, deduplication
 │   ├── Organization/        Categories, pins, collections, tags
@@ -127,14 +132,15 @@ OpenClipy/
 │   ├── Hotkeys/             Global shortcut registration
 │   ├── UI/                  Popup, Manager, Settings, shared Components
 │   ├── Support/             Logging, preferences, availability helpers
-│   └── Resources/           Assets and non-code resources
+│   └── Resources/           Info.plist and non-code resources
 ├── OpenClipyTests/          UnitTests/ and IntegrationTests/
 ├── docs/                    Architecture, design, roadmap, guides, decisions
 ├── scripts/                 build.sh and test.sh
 └── ...                      Community and configuration files
 ```
 
-Module folders are placeholders. No source files are fabricated to fill them.
+Folders without code yet hold a `.gitkeep` placeholder. No source files are
+fabricated to fill them.
 
 ## Roadmap
 

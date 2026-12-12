@@ -15,6 +15,11 @@ opt_in_rules:
   - contains_over_first_not_nil
   - toggle_bool
 
+# Lint only first-party sources.
+included:
+  - OpenClipy
+  - OpenClipyTests
+
 line_length:
   warning: 140
   error: 200

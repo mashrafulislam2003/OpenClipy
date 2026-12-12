@@ -22,8 +22,10 @@ connection. The application is designed to work entirely offline.
 
 ## Current status: build from source (incomplete)
 
-The repository currently contains documentation and tooling only. There is **no
-Xcode project**, so there is nothing to build.
+The repository contains an Xcode project with a menu-bar application scaffold, but
+**no clipboard functionality and no released build**. Building from source requires
+Xcode; the current development machine has Command Line Tools only, so the Xcode
+build has not yet been verified locally.
 
 ```bash
 git clone <this repository>
@@ -31,15 +33,14 @@ cd OpenClipy
 ./scripts/build.sh
 ```
 
-Expected result today:
+Expected result without Xcode installed:
 
 ```
-error: no Xcode project or workspace found under …/OpenClipy.
+error: xcodebuild is not available.
 ```
 
-That error is intentional and accurate. When an Xcode project and shared scheme
-are added, `scripts/build.sh` will detect them automatically and build into
-`build/DerivedData`.
+With Xcode installed (15.2+ locally, 16.4 on CI), the script detects the shared
+scheme and builds into `build/DerivedData`.
 
 ## Planned installation methods
 

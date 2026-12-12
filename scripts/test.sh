@@ -13,6 +13,7 @@
 #   3  project/scheme selection missing or ambiguous
 #   4  no test target or testable scheme exists
 #   5  invalid usage
+#   6  xcodebuild is not installed
 #
 # Environment overrides:
 #   PROJECT_PATH  Path to the .xcworkspace or .xcodeproj to use.
@@ -55,6 +56,7 @@ Exit codes:
   3  project/scheme selection missing or ambiguous
   4  no test target or testable scheme exists
   5  invalid usage
+  6  xcodebuild is not installed
 USAGE
 }
 
@@ -105,6 +107,15 @@ case "$CONFIGURATION" in
   *) die 5 "unsupported configuration '$CONFIGURATION' (expected Debug or Release)" ;;
 esac
 
+if ! xcodebuild -version >/dev/null 2>&1; then
+  die 6 "xcodebuild is not available.
+
+Install Xcode (15.2 or newer on Ventura; Xcode 16.4 is the newest release that
+supports a macOS 10.13 deployment target), select it with:
+  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+and re-run. For CI, use macos-15-intel with Xcode 16.4."
+fi
+
 cd "$ROOT_DIR"
 
 # ---------------------------------------------------------------------------
@@ -116,6 +127,7 @@ find_containers() {
     -not -path "$ROOT_DIR/.git/*" \
     -not -path '*/build/*' \
     -not -path '*/DerivedData/*' \
+    -not -path '*.xcodeproj/*' \
     -print 2>/dev/null | sort
 }
 
