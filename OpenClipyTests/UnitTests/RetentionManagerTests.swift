@@ -129,7 +129,7 @@ final class RetentionManagerTests: XCTestCase {
 
         let removals = manager.entriesToRemove(
             from: entries,
-            now: Date(timeIntervalSince1970: 200)
+            now: Date(timeIntervalSince1970: 120)
         )
 
         XCTAssertEqual(removals.count, 2)

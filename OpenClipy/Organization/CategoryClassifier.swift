@@ -125,6 +125,13 @@ final class CategoryClassifier: Categorizing, Classifying {
             return false
         }
 
+        if candidate.range(
+            of: "\\d{4}-\\d{1,2}-\\d{1,2}",
+            options: .regularExpression
+        ) != nil {
+            return false
+        }
+
         let hasFormatting = candidate.contains("+")
             || candidate.contains("-")
             || candidate.contains(" ")

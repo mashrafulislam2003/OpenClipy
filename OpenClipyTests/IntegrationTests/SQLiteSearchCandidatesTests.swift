@@ -51,15 +51,21 @@ final class SQLiteSearchCandidatesTests: XCTestCase {
     }
 
     private func addTag(named name: String, normalized: String, to entryID: UUID) throws {
+        try addTag(named: name, normalized: normalized, to: [entryID])
+    }
+
+    private func addTag(named name: String, normalized: String, to entryIDs: [UUID]) throws {
         let tagID = UUID()
         try database.execute(
             "INSERT INTO tags (id, name, normalized_name) VALUES (?, ?, ?)",
             [.text(tagID.uuidString), .text(name), .text(normalized)]
         )
-        try database.execute(
-            "INSERT INTO entry_tags (entry_id, tag_id) VALUES (?, ?)",
-            [.text(entryID.uuidString), .text(tagID.uuidString)]
-        )
+        for entryID in entryIDs {
+            try database.execute(
+                "INSERT INTO entry_tags (entry_id, tag_id) VALUES (?, ?)",
+                [.text(entryID.uuidString), .text(tagID.uuidString)]
+            )
+        }
     }
 
     private func addCollection(named name: String, to entryID: UUID) throws -> UUID {
@@ -121,8 +127,7 @@ final class SQLiteSearchCandidatesTests: XCTestCase {
         let tagOnly = makeItem("tag only", capturedAt: 3)
         try repository.insert(both)
         try repository.insert(tagOnly)
-        try addTag(named: "Work", normalized: "work", to: both.id)
-        try addTag(named: "Work", normalized: "work", to: tagOnly.id)
+        try addTag(named: "Work", normalized: "work", to: [both.id, tagOnly.id])
         let collectionID = try addCollection(named: "Project", to: both.id)
 
         var filters = SearchFilters()

@@ -300,15 +300,16 @@ final class ClipboardHistoryServiceTests: XCTestCase {
     }
 
     func testExplicitCleanupReturnsRemovedIdentifiers() throws {
-        service = makeService(policy: RetentionPolicy(maximumItemCount: 1, maximumAge: 100_000))
+        service = makeService(policy: RetentionPolicy(maximumItemCount: 10, maximumAge: 50))
         clock.now = Date(timeIntervalSince1970: 1_000)
         let old = try service.record(snapshot: textSnapshot("old"))
-        clock.now = Date(timeIntervalSince1970: 2_000)
+        clock.now = Date(timeIntervalSince1970: 1_040)
         _ = try service.record(snapshot: textSnapshot("new"))
 
+        clock.now = Date(timeIntervalSince1970: 1_060)
         let removed = try service.cleanup()
 
-        XCTAssertEqual(removed.count, 1)
+        XCTAssertEqual(removed, [old.id])
         XCTAssertFalse(try service.recentItems(limit: 10).contains { $0.id == old.id })
     }
 

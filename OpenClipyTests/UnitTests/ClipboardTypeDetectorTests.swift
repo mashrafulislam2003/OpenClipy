@@ -5,10 +5,13 @@ final class ClipboardTypeDetectorTests: XCTestCase {
     private let detector = ClipboardTypeDetector()
 
     private func snapshot(_ types: [String], text: String? = nil) -> ClipboardSnapshotItem {
-        var representations = types.map {
-            ClipboardSnapshotRepresentation(pasteboardType: $0, data: Data("data".utf8))
+        var representations = types.map { type in
+            let data = type == ClipboardTypeDetector.textType
+                ? Data((text ?? "data").utf8)
+                : Data("data".utf8)
+            return ClipboardSnapshotRepresentation(pasteboardType: type, data: data)
         }
-        if let text = text {
+        if let text = text, !types.contains(ClipboardTypeDetector.textType) {
             representations.append(
                 ClipboardSnapshotRepresentation(
                     pasteboardType: ClipboardTypeDetector.textType,

@@ -56,9 +56,10 @@ Symbols, source-list table styles, window toolbar styles) cannot be required.
   strings and `QuickPopupPanel` behavior are preserved.
 - The Settings Apply/validation model is retained deliberately (macOS preferences
   commonly apply instantly); changing it is a follow-up.
-- Existing unrelated test failures (category classifier, retention, SQLite search,
-  type detector, sensitive-content heuristics, and a timestamp-equality flake in
-  `ManagerOrganizationTests`) are unaffected.
+- The unrelated test failures noted when this work landed (category classifier,
+  retention, SQLite search, type detector, sensitive-content heuristics and a
+  timestamp-equality failure in `ManagerOrganizationTests`) were subsequently
+  fixed; the full suite now passes.
 
 ## Verification
 

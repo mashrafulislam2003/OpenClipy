@@ -57,9 +57,8 @@ enum SensitiveContentDetector {
 
             let hasLetter = value.contains(where: { $0.isLetter })
             let hasDigit = value.contains(where: { $0.isNumber })
-            let hasSymbol = value.contains(where: { !$0.isLetter && !$0.isNumber })
 
-            if hasLetter && hasDigit && hasSymbol {
+            if hasLetter && hasDigit {
                 return true
             }
         }

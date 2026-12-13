@@ -95,8 +95,8 @@ final class ManagerOrganizationTests: XCTestCase {
         let tag = try controller.createTag(named: "Later")
 
         controller.reloadSynchronously()
-        XCTAssertTrue(controller.availableCollections.contains(collection))
-        XCTAssertTrue(controller.availableTags.contains(tag))
+        XCTAssertTrue(controller.availableCollections.contains { $0.id == collection.id })
+        XCTAssertTrue(controller.availableTags.contains { $0.id == tag.id })
     }
 
     func testRenamingAndDeletingOrganization() throws {

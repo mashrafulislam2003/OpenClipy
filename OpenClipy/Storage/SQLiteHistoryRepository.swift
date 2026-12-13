@@ -162,12 +162,13 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
         }
 
         let whereClause = conditions.isEmpty ? "" : " WHERE " + conditions.joined(separator: " AND ")
-        return try database.query(
+        let entries = try database.query(
             "SELECT e.* FROM entries e\(whereClause) ORDER BY e.captured_at DESC, e.id DESC",
             bindings
         ) { statement in
             try self.mapEntry(statement)
         }
+        return try attachOrganization(to: entries)
     }
 
     func fetchItems(ids: [UUID]) throws -> [ClipboardItem] {
