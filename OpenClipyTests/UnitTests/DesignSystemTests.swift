@@ -30,4 +30,41 @@ final class DesignSystemTests: XCTestCase {
     func testHoverFillHasTransparency() {
         XCTAssertLessThan(AppColors.hoverFill.alphaComponent, 1.0)
     }
+
+    func testEveryCategoryHasATint() {
+        for category in ManagerCategory.allCases {
+            let tint = AppIcon.categoryTint(for: category)
+            XCTAssertGreaterThan(tint.alphaComponent, 0, "Missing tint for \(category)")
+        }
+    }
+
+    func testPaletteAdaptsToAppearance() {
+        guard #available(macOS 10.14, *) else {
+            return
+        }
+        let light = NSAppearance(named: .aqua)
+        let dark = NSAppearance(named: .darkAqua)
+        XCTAssertNotNil(light)
+        XCTAssertNotNil(dark)
+        guard let light = light, let dark = dark else {
+            return
+        }
+
+        XCTAssertNotEqual(
+            AppPalette.panelSurface.resolved(for: light),
+            AppPalette.panelSurface.resolved(for: dark)
+        )
+        XCTAssertNotEqual(
+            AppPalette.preferredText.resolved(for: light),
+            AppPalette.preferredText.resolved(for: dark)
+        )
+    }
+
+    func testDashboardControlsExposeAccessibilityLabels() {
+        let chip = TagChipButton(title: "Work", target: nil, action: nil)
+        XCTAssertEqual(chip.accessibilityLabel(), "Work")
+
+        let paste = PrimaryPasteButton()
+        XCTAssertEqual(paste.accessibilityLabel(), "Paste into previous app")
+    }
 }

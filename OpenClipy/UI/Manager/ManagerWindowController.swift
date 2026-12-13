@@ -69,6 +69,15 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     private var detailImageView: NSImageView?
     private var detailPlaceholderLabel: NSTextField?
     private var splitViewController: NSSplitViewController?
+    private var tagChipStack: NSStackView?
+    private var detailTagStack: NSStackView?
+    private var pasteButton: PrimaryPasteButton?
+    private var detailCopyButton: IconActionButton?
+    private var detailPinButton: IconActionButton?
+    private var detailDeleteButton: IconActionButton?
+    private var footerSummaryLabel: NSTextField?
+    private var footerSourceIcon: IconTileView?
+    private var footerSourceLabel: NSTextField?
 
     private static let toolbarIdentifier = NSToolbar.Identifier("OpenClipyManagerToolbar")
     private static let toggleSidebarIdentifier = NSToolbarItem.Identifier("OpenClipyToggleSidebar")
@@ -105,7 +114,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let window = ManagerShortcutWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1_200, height: 700),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
@@ -113,6 +122,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         window.setAccessibilityLabel("OpenClipy clipboard manager")
         window.minSize = NSSize(width: 1_100, height: 520)
         window.setFrameAutosaveName("OpenClipyManagerWindow")
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = .windowBackgroundColor
         window.center()
         window.isReleasedWhenClosed = false
 
@@ -123,6 +135,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.splitViewController = splitViewController
         window.contentViewController = splitViewController
         window.toolbar = makeToolbar()
+        window.toolbar?.isVisible = false
         if #available(macOS 11.0, *) {
             window.toolbarStyle = .unified
         }
@@ -238,6 +251,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         applyFilterPreservingSelection()
         updateSidebarCounts()
         updateState()
+        updateSelectionUI()
     }
 
     private func applyFilterPreservingSelection() {
@@ -538,7 +552,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         selectedIDs = []
         selectSidebarRow(.category(category))
         applyFilterPreservingSelection()
+        rebuildTagChips()
         updateState()
+        updateSelectionUI()
     }
 
     func selectCollection(_ collectionID: UUID?) {
@@ -555,7 +571,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
 
         applyFilterPreservingSelection()
+        rebuildTagChips()
         updateState()
+        updateSelectionUI()
     }
 
     func selectTag(_ tagID: UUID?) {
@@ -571,7 +589,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
 
         applyFilterPreservingSelection()
+        rebuildTagChips()
         updateState()
+        updateSelectionUI()
     }
 
     var availableCollections: [ClipboardCollection] {
@@ -587,6 +607,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             return
         }
         sidebarTable?.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
+        if let sidebarTable = sidebarTable {
+            updateRowSelectionAppearance(sidebarTable)
+        }
     }
 
     func setViewMode(_ mode: ManagerViewMode) {
@@ -764,8 +787,121 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         pinButton?.title = selection.pinActionTitle
         deleteButton?.isEnabled = selection.canModify
         clearButton?.isEnabled = !allItems.isEmpty
+        detailCopyButton?.isEnabled = selection.canCopy
+        detailPinButton?.isEnabled = selection.canModify
+        detailDeleteButton?.isEnabled = selection.canModify
+        pasteButton?.isEnabled = selection.singleItem != nil && pasteService != nil
         updateDetail(for: selection)
+        updateFooter(for: selection)
+        rebuildDetailTagChips(for: selection)
         updateCountLabel()
+    }
+
+    private func updateFooter(for selection: ManagerSelection) {
+        footerSummaryLabel?.stringValue = selection.isEmpty ? "" : selectionSummary
+        footerSummaryLabel?.isHidden = selection.isEmpty
+
+        guard let item = selection.singleItem,
+              let applicationName = item.source.applicationName,
+              !applicationName.isEmpty else {
+            footerSourceLabel?.isHidden = true
+            footerSourceIcon?.isHidden = true
+            return
+        }
+
+        footerSourceLabel?.stringValue = applicationName
+        footerSourceLabel?.isHidden = false
+        if let image = AppIcon.sourceAppImage(bundleIdentifier: item.source.bundleIdentifier) {
+            footerSourceIcon?.configure(image: image, accessibleText: applicationName)
+            footerSourceIcon?.isHidden = false
+        } else {
+            footerSourceIcon?.isHidden = true
+        }
+    }
+
+    private func rebuildTagChips() {
+        guard let stack = tagChipStack else {
+            return
+        }
+
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        for tag in tags {
+            let chip = TagChipButton(
+                title: tag.name,
+                target: self,
+                action: #selector(tagChipTapped(_:))
+            )
+            chip.identifier = NSUserInterfaceItemIdentifier(tag.id.uuidString)
+            chip.setActive(tagFilter == tag.id)
+            stack.addArrangedSubview(chip)
+        }
+
+        let addChip = TagChipButton(
+            title: "+",
+            style: .add,
+            target: self,
+            action: #selector(newTagTapped)
+        )
+        addChip.setAccessibilityLabel("New tag")
+        addChip.widthAnchor.constraint(equalToConstant: 24).isActive = true
+        stack.addArrangedSubview(addChip)
+    }
+
+    private func rebuildDetailTagChips(for selection: ManagerSelection) {
+        guard let stack = detailTagStack else {
+            return
+        }
+
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        let assigned = Set(selection.singleItem?.tagIDs ?? [])
+        for tag in tags {
+            let chip = TagChipButton(
+                title: tag.name,
+                target: self,
+                action: #selector(detailTagChipTapped(_:))
+            )
+            chip.identifier = NSUserInterfaceItemIdentifier(tag.id.uuidString)
+            chip.setActive(assigned.contains(tag.id))
+            stack.addArrangedSubview(chip)
+        }
+
+        let addChip = TagChipButton(
+            title: "+ New tag",
+            style: .add,
+            target: self,
+            action: #selector(newTagTapped)
+        )
+        addChip.setAccessibilityLabel("New tag")
+        stack.addArrangedSubview(addChip)
+    }
+
+    @objc private func tagChipTapped(_ sender: TagChipButton) {
+        guard let raw = sender.identifier?.rawValue, let id = UUID(uuidString: raw) else {
+            return
+        }
+        selectTag(tagFilter == id ? nil : id)
+    }
+
+    @objc private func detailTagChipTapped(_ sender: TagChipButton) {
+        guard let raw = sender.identifier?.rawValue, let id = UUID(uuidString: raw) else {
+            return
+        }
+        toggleTag(id)
+    }
+
+    @objc private func clearSelectionTapped() {
+        selectedIDs = []
+        itemTable?.deselectAll(nil)
+        collectionView?.deselectAll(nil)
+        updateSelectionUI()
     }
 
     private func updateDetail(for selection: ManagerSelection) {
@@ -850,6 +986,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         }
 
         rebuildSidebarRows()
+        rebuildTagChips()
     }
 
     private func rebuildSidebarRows() {
@@ -1013,7 +1150,17 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         guard tableView === sidebarTable || tableView === itemTable else {
             return nil
         }
-        return HoverRowView()
+        if tableView === sidebarTable {
+            return HoverRowView()
+        }
+        let rowView = SourceRowView()
+        rowView.onHoverChanged = { [weak rowView] hovered in
+            guard let rowView = rowView else {
+                return
+            }
+            findItemCell(in: rowView)?.setHovered(hovered)
+        }
+        return rowView
     }
 
     func tableView(
@@ -1033,11 +1180,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             switch sidebarRows[row] {
             case .category(let category):
                 let count = ManagerFilter.counts(allItems)[category] ?? 0
-                cell.configure(
-                    title: category.title,
-                    count: count,
-                    symbolName: AppIcon.categorySymbol(for: category)
-                )
+                cell.configure(title: category.title, count: count, category: category)
             case .header(let title):
                 cell.configure(title: title, count: nil, isHeader: true)
             case .collection(let collection):
@@ -1046,15 +1189,26 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
                         result += 1
                     }
                 }
-                cell.configure(title: collection.name, count: count, symbolName: "folder")
+                cell.configure(
+                    title: collection.name,
+                    count: count,
+                    symbolName: "folder",
+                    tint: AppIcon.categoryTint(for: .file)
+                )
             case .tag(let tag):
                 let count = allItems.reduce(into: 0) { result, item in
                     if item.tagIDs.contains(tag.id) {
                         result += 1
                     }
                 }
-                cell.configure(title: tag.name, count: count, symbolName: "tag")
+                cell.configure(
+                    title: tag.name,
+                    count: count,
+                    symbolName: "tag",
+                    tint: AppIcon.categoryTint(for: .pinned)
+                )
             }
+            cell.setRowSelected(tableView.selectedRowIndexes.contains(row))
             return cell
         }
 
@@ -1065,7 +1219,13 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         let identifier = NSUserInterfaceItemIdentifier("ManagerItemCell")
         let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? ManagerItemCell
             ?? ManagerItemCell(identifier: identifier)
-        cell.configure(with: viewModels[row])
+        let itemID = viewModels[row].item.id
+        cell.configure(
+            with: viewModels[row],
+            onCopy: { [weak self] in self?.copyItem(id: itemID) },
+            onDelete: { [weak self] in self?.deleteItem(id: itemID) }
+        )
+        cell.setRowSelected(tableView.selectedRowIndexes.contains(row))
         return cell
     }
 
@@ -1103,6 +1263,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             selectedIDs = []
             applyFilterPreservingSelection()
             updateState()
+            updateRowSelectionAppearance(table)
             return
         }
 
@@ -1114,6 +1275,40 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             index < filteredItems.count ? filteredItems[index].id : nil
         }
         updateSelectionUI()
+        updateRowSelectionAppearance(table)
+    }
+
+    private func updateRowSelectionAppearance(_ table: NSTableView) {
+        for row in 0..<table.numberOfRows {
+            guard let view = table.view(atColumn: 0, row: row, makeIfNecessary: false) else {
+                continue
+            }
+            let selected = table.selectedRowIndexes.contains(row)
+            (view as? SelectableRowCell)?.setRowSelected(selected)
+        }
+    }
+
+    private func copyItem(id: UUID) {
+        guard let item = allItems.first(where: { $0.id == id }) else {
+            return
+        }
+        do {
+            try writer.write(item)
+            showTransientStatus("Copied to clipboard")
+            logger.log(LogEvent(category: "manager", name: "item_copied"))
+        } catch let error as AppError {
+            showErrorStatus(error)
+        } catch {
+            showErrorStatus(.clipboardFailure(operation: "copy_item"))
+        }
+    }
+
+    private func deleteItem(id: UUID) {
+        guard let index = filteredItems.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        selectItems(at: [index])
+        deleteSelection(confirming: true)
     }
 
     func tableViewSelectionIsChanging(_ notification: Notification) {
@@ -1536,7 +1731,17 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         split.splitView.dividerStyle = .thin
 
         let sidebarController = NSViewController()
-        sidebarController.view = makeSidebar()
+        sidebarController.view = makePanelHost(
+            content: makeSidebar(),
+            fill: AppPalette.panelSurface,
+            corners: .left,
+            insets: NSEdgeInsets(
+                top: AppMetrics.panelInset,
+                left: AppMetrics.panelInset,
+                bottom: AppMetrics.panelInset,
+                right: 0
+            )
+        )
         let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebarController)
         sidebarItem.canCollapse = true
         sidebarItem.minimumThickness = AppMetrics.sidebarMinimumWidth
@@ -1544,13 +1749,29 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         split.addSplitViewItem(sidebarItem)
 
         let centerController = NSViewController()
-        centerController.view = makeCenter()
+        centerController.view = makePanelHost(
+            content: makeCenter(),
+            fill: AppPalette.panelSurface,
+            corners: .right,
+            insets: NSEdgeInsets(
+                top: AppMetrics.panelInset,
+                left: 0,
+                bottom: AppMetrics.panelInset,
+                right: AppMetrics.panelInset
+            )
+        )
         let centerItem = NSSplitViewItem(viewController: centerController)
         centerItem.minimumThickness = 420
         split.addSplitViewItem(centerItem)
 
         let detailController = NSViewController()
-        detailController.view = makeDetail()
+        detailController.view = makePanelHost(
+            content: makeDetail(),
+            fill: AppPalette.elevatedSurface,
+            corners: .all,
+            insets: NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12),
+            stroke: AppPalette.separator
+        )
         let detailItem = NSSplitViewItem(viewController: detailController)
         detailItem.canCollapse = true
         detailItem.minimumThickness = AppMetrics.detailMinimumWidth
@@ -1558,6 +1779,39 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         split.addSplitViewItem(detailItem)
 
         return split
+    }
+
+    private func makePanelHost(
+        content: NSView,
+        fill: AppPalette.Pair,
+        corners: ThemedPanelCorners,
+        insets: NSEdgeInsets,
+        stroke: AppPalette.Pair? = nil
+    ) -> NSView {
+        let root = NSView()
+        let panel = ThemedPanelView()
+        panel.fill = fill
+        panel.corners = corners
+        panel.strokeColor = stroke
+        panel.translatesAutoresizingMaskIntoConstraints = false
+        content.translatesAutoresizingMaskIntoConstraints = false
+
+        root.addSubview(panel)
+        panel.addSubview(content)
+
+        NSLayoutConstraint.activate([
+            panel.topAnchor.constraint(equalTo: root.topAnchor, constant: insets.top),
+            panel.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: insets.left),
+            panel.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -insets.right),
+            panel.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -insets.bottom),
+
+            content.topAnchor.constraint(equalTo: panel.topAnchor),
+            content.leadingAnchor.constraint(equalTo: panel.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: panel.trailingAnchor),
+            content.bottomAnchor.constraint(equalTo: panel.bottomAnchor)
+        ])
+
+        return root
     }
 
     private func makeToolbar() -> NSToolbar {
@@ -1619,14 +1873,11 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
     }
 
     private func makeSidebar() -> NSView {
-        let container = NSVisualEffectView()
-        container.material = .sidebar
-        container.blendingMode = .behindWindow
-        container.state = .active
+        let container = NSView()
 
         let title = NSTextField(labelWithString: "Library")
-        title.font = AppTypography.subheadline
-        title.textColor = AppColors.secondaryLabel
+        title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        title.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
         title.translatesAutoresizingMaskIntoConstraints = false
 
         let table = NSTableView()
@@ -1661,8 +1912,8 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         container.addSubview(scrollView)
 
         NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: container.topAnchor, constant: AppSpacing.medium),
-            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: AppSpacing.large),
+            title.topAnchor.constraint(equalTo: container.topAnchor, constant: AppMetrics.windowTopInset),
+            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: AppSpacing.medium),
             title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -AppSpacing.medium),
 
             scrollView.topAnchor.constraint(equalTo: title.bottomAnchor, constant: AppSpacing.small),
@@ -1686,15 +1937,16 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         )
         segmented.selectedSegment = 0
         segmented.segmentStyle = .rounded
+        segmented.controlSize = .small
         segmented.setAccessibilityLabel("View mode")
         segmented.setAccessibilityIdentifier("manager.viewMode")
 
         let countLabel = NSTextField(labelWithString: "0 items")
         countLabel.font = AppTypography.footnote
-        countLabel.textColor = AppColors.secondaryLabel
+        countLabel.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
 
         let searchField = NSSearchField()
-        searchField.placeholderString = "Search history"
+        searchField.placeholderString = "Search clipboard history"
         searchField.setAccessibilityLabel("Search clipboard history")
         searchField.setAccessibilityIdentifier("manager.search")
         searchField.delegate = self
@@ -1722,21 +1974,48 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         applicationPopUp.setAccessibilityIdentifier("manager.appFilter")
         self.applicationPopUp = applicationPopUp
 
-        let copyButton = makeActionButton(title: "Copy", action: #selector(copyTapped))
+        let copyButton = IconActionButton(
+            symbolName: "doc.on.doc",
+            fallbackTitle: "Copy",
+            accessibilityLabel: "Copy selected item",
+            target: self,
+            action: #selector(copyTapped)
+        )
         copyButton.setAccessibilityIdentifier("manager.copy")
-        let pinButton = makeActionButton(title: "Pin", action: #selector(pinTapped))
+        let pinButton = IconActionButton(
+            symbolName: "pin",
+            fallbackTitle: "Pin",
+            accessibilityLabel: "Pin selected item",
+            target: self,
+            action: #selector(pinTapped)
+        )
         pinButton.setAccessibilityIdentifier("manager.pin")
-        let deleteButton = makeActionButton(title: "Delete", action: #selector(deleteTapped))
+        let deleteButton = IconActionButton(
+            symbolName: "trash",
+            fallbackTitle: "Del",
+            accessibilityLabel: "Delete selected item",
+            tint: AppPalette.destructive,
+            target: self,
+            action: #selector(deleteTapped)
+        )
         deleteButton.setAccessibilityIdentifier("manager.delete")
-        let clearButton = makeActionButton(title: "Clear…", action: #selector(clearTapped))
+        let clearButton = IconActionButton(
+            symbolName: "trash.slash",
+            fallbackTitle: "Clear",
+            accessibilityLabel: "Clear clipboard history",
+            tint: AppPalette.destructive,
+            target: self,
+            action: #selector(clearTapped)
+        )
         clearButton.setAccessibilityIdentifier("manager.clear")
 
         let organizeButton = NSPopUpButton(frame: .zero, pullsDown: true)
-        organizeButton.addItem(withTitle: "Organize")
+        organizeButton.addItem(withTitle: "⋯")
         organizeButton.setAccessibilityLabel("Organize")
         organizeButton.setAccessibilityIdentifier("manager.organize")
         organizeButton.controlSize = .small
-        organizeButton.bezelStyle = .rounded
+        organizeButton.isBordered = false
+        organizeButton.font = NSFont.systemFont(ofSize: 16, weight: .semibold)
         let newCollectionItem = NSMenuItem(
             title: "New Collection…",
             action: #selector(newCollectionTapped),
@@ -1766,45 +2045,63 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         shortcutsItem.target = self
         organizeButton.menu?.addItem(shortcutsItem)
 
+        let tagStack = NSStackView()
+        tagStack.orientation = .horizontal
+        tagStack.spacing = 6
+        tagStack.alignment = .centerY
+        tagStack.setAccessibilityIdentifier("manager.tags")
+        tagStack.setAccessibilityLabel("Tags")
+        tagChipStack = tagStack
+
         let header = NSView()
-        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, organizeButton, searchField, datePopUp, applicationPopUp] {
+        for view in [segmented, countLabel, copyButton, pinButton, deleteButton, clearButton, organizeButton, searchField, datePopUp, applicationPopUp, tagStack] {
             view.translatesAutoresizingMaskIntoConstraints = false
             header.addSubview(view)
         }
 
         NSLayoutConstraint.activate([
-            segmented.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
-            segmented.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
+            segmented.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            segmented.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 22),
 
-            countLabel.leadingAnchor.constraint(equalTo: segmented.trailingAnchor, constant: 10),
-            countLabel.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
+            countLabel.leadingAnchor.constraint(equalTo: segmented.trailingAnchor, constant: 8),
+            countLabel.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
 
-            clearButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -14),
-            clearButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
-            deleteButton.trailingAnchor.constraint(equalTo: clearButton.leadingAnchor, constant: -8),
-            deleteButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
-            pinButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -8),
-            pinButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
-            copyButton.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -8),
-            copyButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
+            copyButton.trailingAnchor.constraint(equalTo: header.trailingAnchor, constant: -16),
+            copyButton.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            copyButton.widthAnchor.constraint(equalToConstant: 24),
+            copyButton.heightAnchor.constraint(equalToConstant: 24),
+            organizeButton.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor, constant: -4),
+            organizeButton.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            organizeButton.widthAnchor.constraint(equalToConstant: 28),
+            pinButton.trailingAnchor.constraint(equalTo: organizeButton.leadingAnchor, constant: -4),
+            pinButton.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            pinButton.widthAnchor.constraint(equalToConstant: 24),
+            pinButton.heightAnchor.constraint(equalToConstant: 24),
+            deleteButton.trailingAnchor.constraint(equalTo: pinButton.leadingAnchor, constant: -4),
+            deleteButton.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            deleteButton.widthAnchor.constraint(equalToConstant: 24),
+            deleteButton.heightAnchor.constraint(equalToConstant: 24),
+            clearButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -4),
+            clearButton.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            clearButton.widthAnchor.constraint(equalToConstant: 24),
+            clearButton.heightAnchor.constraint(equalToConstant: 24),
 
-            organizeButton.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor, constant: -8),
-            organizeButton.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 20),
-            organizeButton.widthAnchor.constraint(equalToConstant: 94),
-            organizeButton.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 8),
+            tagStack.leadingAnchor.constraint(equalTo: countLabel.trailingAnchor, constant: 12),
+            tagStack.centerYAnchor.constraint(equalTo: segmented.centerYAnchor),
+            tagStack.trailingAnchor.constraint(lessThanOrEqualTo: clearButton.leadingAnchor, constant: -10),
 
-            searchField.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 14),
-            searchField.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 58),
-            searchField.widthAnchor.constraint(equalToConstant: 190),
+            searchField.leadingAnchor.constraint(equalTo: header.leadingAnchor, constant: 16),
+            searchField.centerYAnchor.constraint(equalTo: header.topAnchor, constant: 70),
+            searchField.widthAnchor.constraint(equalToConstant: 220),
 
             datePopUp.leadingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: 8),
             datePopUp.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
-            datePopUp.widthAnchor.constraint(equalToConstant: 120),
+            datePopUp.widthAnchor.constraint(equalToConstant: 118),
 
             applicationPopUp.leadingAnchor.constraint(equalTo: datePopUp.trailingAnchor, constant: 8),
-            applicationPopUp.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -14),
+            applicationPopUp.trailingAnchor.constraint(lessThanOrEqualTo: header.trailingAnchor, constant: -16),
             applicationPopUp.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
-            applicationPopUp.widthAnchor.constraint(equalToConstant: 160)
+            applicationPopUp.widthAnchor.constraint(equalToConstant: 150)
         ])
 
         let contextMenu = NSMenu()
@@ -1820,6 +2117,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         table.allowsMultipleSelection = true
         table.allowsEmptySelection = true
         table.focusRingType = .none
+        table.selectionHighlightStyle = .none
         table.delegate = self
         table.dataSource = self
         table.target = self
@@ -1879,7 +2177,7 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let statusLabel = NSTextField(labelWithString: "")
         statusLabel.alignment = .center
-        statusLabel.textColor = AppColors.secondaryLabel
+        statusLabel.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
         statusLabel.font = AppTypography.callout
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
@@ -1892,7 +2190,9 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         spinner.isDisplayedWhenStopped = false
         spinner.isHidden = true
 
-        for view in [header, listScroll, gridScroll, statusLabel, spinner] {
+        let footer = makeFooter()
+
+        for view in [header, listScroll, gridScroll, footer, statusLabel, spinner] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
@@ -1901,17 +2201,22 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
             header.topAnchor.constraint(equalTo: container.topAnchor),
             header.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             header.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            header.heightAnchor.constraint(equalToConstant: 80),
+            header.heightAnchor.constraint(equalToConstant: 100),
+
+            footer.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            footer.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            footer.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            footer.heightAnchor.constraint(equalToConstant: 44),
 
             listScroll.topAnchor.constraint(equalTo: header.bottomAnchor),
             listScroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             listScroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            listScroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            listScroll.bottomAnchor.constraint(equalTo: footer.topAnchor),
 
             gridScroll.topAnchor.constraint(equalTo: header.bottomAnchor),
             gridScroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
             gridScroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            gridScroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+            gridScroll.bottomAnchor.constraint(equalTo: footer.topAnchor),
 
             statusLabel.centerXAnchor.constraint(equalTo: container.centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: container.centerYAnchor),
@@ -1935,23 +2240,131 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
         self.clearButton = clearButton
         segmentedControl = segmented
 
+        rebuildTagChips()
         return container
+    }
+
+    private func makeFooter() -> NSView {
+        let footer = NSView()
+        footer.setAccessibilityIdentifier("manager.footer")
+
+        let separator = NSBox()
+        separator.boxType = .separator
+        separator.translatesAutoresizingMaskIntoConstraints = false
+
+        let summary = NSTextField(labelWithString: "")
+        summary.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        summary.textColor = AppPalette.secondaryText.resolved(for: footer.effectiveAppearance)
+        summary.lineBreakMode = .byTruncatingTail
+        footerSummaryLabel = summary
+
+        let clearSelection = NSButton(
+            title: "Clear selection",
+            target: self,
+            action: #selector(clearSelectionTapped)
+        )
+        clearSelection.isBordered = false
+        clearSelection.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        clearSelection.attributedTitle = NSAttributedString(
+            string: "Clear selection",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                .foregroundColor: AppPalette.accent.resolved(for: footer.effectiveAppearance)
+            ]
+        )
+        clearSelection.setAccessibilityLabel("Clear selection")
+
+        let sourceIcon = IconTileView()
+        sourceIcon.isHidden = true
+        footerSourceIcon = sourceIcon
+
+        let sourceLabel = NSTextField(labelWithString: "")
+        sourceLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        sourceLabel.textColor = AppPalette.secondaryText.resolved(for: footer.effectiveAppearance)
+        footerSourceLabel = sourceLabel
+
+        let shortcutsButton = IconActionButton(
+            symbolName: "keyboard",
+            fallbackTitle: "Keys",
+            accessibilityLabel: "Keyboard shortcuts",
+            target: self,
+            action: #selector(shortcutsTapped)
+        )
+        let addButton = IconActionButton(
+            symbolName: "plus",
+            fallbackTitle: "+",
+            accessibilityLabel: "New tag",
+            target: self,
+            action: #selector(newTagTapped)
+        )
+        let sidebarButton = IconActionButton(
+            symbolName: "sidebar.left",
+            fallbackTitle: "Sidebar",
+            accessibilityLabel: "Toggle sidebar",
+            target: self,
+            action: #selector(toggleSidebarAction)
+        )
+
+        for view in [separator, summary, clearSelection, sourceIcon, sourceLabel, shortcutsButton, addButton, sidebarButton] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            footer.addSubview(view)
+        }
+
+        NSLayoutConstraint.activate([
+            separator.topAnchor.constraint(equalTo: footer.topAnchor),
+            separator.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
+            separator.trailingAnchor.constraint(equalTo: footer.trailingAnchor),
+
+            summary.leadingAnchor.constraint(equalTo: footer.leadingAnchor, constant: 16),
+            summary.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            clearSelection.leadingAnchor.constraint(equalTo: summary.trailingAnchor, constant: 8),
+            clearSelection.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+
+            sidebarButton.trailingAnchor.constraint(equalTo: footer.trailingAnchor, constant: -14),
+            sidebarButton.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            sidebarButton.widthAnchor.constraint(equalToConstant: 24),
+            sidebarButton.heightAnchor.constraint(equalToConstant: 24),
+            addButton.trailingAnchor.constraint(equalTo: sidebarButton.leadingAnchor, constant: -6),
+            addButton.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            addButton.widthAnchor.constraint(equalToConstant: 24),
+            addButton.heightAnchor.constraint(equalToConstant: 24),
+            shortcutsButton.trailingAnchor.constraint(equalTo: addButton.leadingAnchor, constant: -6),
+            shortcutsButton.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            shortcutsButton.widthAnchor.constraint(equalToConstant: 24),
+            shortcutsButton.heightAnchor.constraint(equalToConstant: 24),
+
+            sourceLabel.trailingAnchor.constraint(equalTo: shortcutsButton.leadingAnchor, constant: -12),
+            sourceLabel.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            sourceIcon.trailingAnchor.constraint(equalTo: sourceLabel.leadingAnchor, constant: -5),
+            sourceIcon.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            sourceIcon.widthAnchor.constraint(equalToConstant: 16),
+            sourceIcon.heightAnchor.constraint(equalToConstant: 16),
+            sourceIcon.leadingAnchor.constraint(greaterThanOrEqualTo: clearSelection.trailingAnchor, constant: 12)
+        ])
+
+        return footer
     }
 
     private func makeDetail() -> NSView {
         let container = NSView()
 
         let title = NSTextField(labelWithString: "Preview")
-        title.font = AppTypography.headline
-        title.textColor = AppColors.secondaryLabel
+        title.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        title.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
         detailTitleLabel = title
         title.setAccessibilityIdentifier("manager.detailTitle")
 
         let meta = NSTextField(labelWithString: "")
         meta.font = AppTypography.footnote
-        meta.textColor = AppColors.secondaryLabel
+        meta.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
         meta.lineBreakMode = .byTruncatingTail
         detailMetaLabel = meta
+
+        let contentCard = ThemedPanelView()
+        contentCard.fill = AppPalette.insetSurface
+        contentCard.corners = .all
+        contentCard.cornerRadius = 10
+        contentCard.strokeColor = AppPalette.separator
 
         let (textScroll, textView) = NativeViewFactory.detailTextView()
         textScroll.isHidden = true
@@ -1969,44 +2382,124 @@ final class ManagerWindowController: NSWindowController, NSTableViewDataSource, 
 
         let placeholder = NSTextField(wrappingLabelWithString: "Select an item to preview.")
         placeholder.font = AppTypography.callout
-        placeholder.textColor = AppColors.secondaryLabel
+        placeholder.textColor = AppPalette.secondaryText.resolved(for: container.effectiveAppearance)
         placeholder.alignment = .center
         detailPlaceholderLabel = placeholder
 
-        for view in [title, meta, textScroll, imageView, placeholder] {
+        let copyButton = IconActionButton(
+            symbolName: "doc.on.doc",
+            fallbackTitle: "Copy",
+            accessibilityLabel: "Copy selected item",
+            target: self,
+            action: #selector(copyTapped)
+        )
+        copyButton.setAccessibilityIdentifier("manager.previewCopy")
+        detailCopyButton = copyButton
+
+        let pinButton = IconActionButton(
+            symbolName: "pin",
+            fallbackTitle: "Pin",
+            accessibilityLabel: "Pin selected item",
+            target: self,
+            action: #selector(pinTapped)
+        )
+        pinButton.setAccessibilityIdentifier("manager.previewPin")
+        detailPinButton = pinButton
+
+        let deleteButton = IconActionButton(
+            symbolName: "trash",
+            fallbackTitle: "Del",
+            accessibilityLabel: "Delete selected item",
+            tint: AppPalette.destructive,
+            target: self,
+            action: #selector(deleteTapped)
+        )
+        deleteButton.setAccessibilityIdentifier("manager.previewDelete")
+        detailDeleteButton = deleteButton
+
+        let actionRow = NSStackView(views: [pinButton, deleteButton])
+        actionRow.orientation = .horizontal
+        actionRow.spacing = 8
+        actionRow.alignment = .centerY
+
+        let tagStack = NSStackView()
+        tagStack.orientation = .horizontal
+        tagStack.spacing = 6
+        tagStack.alignment = .centerY
+        tagStack.setAccessibilityIdentifier("manager.detailTags")
+        tagStack.setAccessibilityLabel("Item tags")
+        detailTagStack = tagStack
+
+        let paste = PrimaryPasteButton()
+        paste.title = "Click to paste"
+        paste.attributedTitle = NSAttributedString(
+            string: "Click to paste",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+                .foregroundColor: NSColor.white
+            ]
+        )
+        paste.target = self
+        paste.action = #selector(pasteTapped)
+        paste.setAccessibilityIdentifier("manager.paste")
+        pasteButton = paste
+
+        for view in [title, meta, contentCard, tagStack, actionRow, paste] {
             view.translatesAutoresizingMaskIntoConstraints = false
             container.addSubview(view)
         }
+        for view in [textScroll, imageView, copyButton, placeholder] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            contentCard.addSubview(view)
+        }
 
         NSLayoutConstraint.activate([
-            title.topAnchor.constraint(equalTo: container.topAnchor, constant: AppSpacing.large),
-            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: AppSpacing.large),
-            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -AppSpacing.large),
+            title.topAnchor.constraint(equalTo: container.topAnchor, constant: 18),
+            title.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 18),
+            title.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -18),
 
-            meta.topAnchor.constraint(equalTo: title.bottomAnchor, constant: AppSpacing.tight),
+            meta.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 3),
             meta.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             meta.trailingAnchor.constraint(equalTo: title.trailingAnchor),
 
-            imageView.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: AppSpacing.medium),
-            imageView.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            imageView.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            contentCard.topAnchor.constraint(equalTo: meta.bottomAnchor, constant: 12),
+            contentCard.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            contentCard.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            contentCard.bottomAnchor.constraint(equalTo: tagStack.topAnchor, constant: -12),
+
+            textScroll.topAnchor.constraint(equalTo: contentCard.topAnchor, constant: 12),
+            textScroll.leadingAnchor.constraint(equalTo: contentCard.leadingAnchor, constant: 12),
+            textScroll.trailingAnchor.constraint(equalTo: contentCard.trailingAnchor, constant: -12),
+            textScroll.bottomAnchor.constraint(equalTo: contentCard.bottomAnchor, constant: -34),
+
+            imageView.topAnchor.constraint(equalTo: contentCard.topAnchor, constant: 12),
+            imageView.leadingAnchor.constraint(equalTo: contentCard.leadingAnchor, constant: 12),
+            imageView.trailingAnchor.constraint(equalTo: contentCard.trailingAnchor, constant: -12),
             imageView.heightAnchor.constraint(equalToConstant: AppMetrics.previewImageHeight),
 
-            textScroll.topAnchor.constraint(equalTo: imageView.bottomAnchor, constant: AppSpacing.medium),
-            textScroll.leadingAnchor.constraint(equalTo: title.leadingAnchor),
-            textScroll.trailingAnchor.constraint(equalTo: title.trailingAnchor),
-            textScroll.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -AppSpacing.large),
+            copyButton.trailingAnchor.constraint(equalTo: contentCard.trailingAnchor, constant: -8),
+            copyButton.bottomAnchor.constraint(equalTo: contentCard.bottomAnchor, constant: -8),
+            copyButton.widthAnchor.constraint(equalToConstant: 22),
+            copyButton.heightAnchor.constraint(equalToConstant: 22),
 
-            placeholder.centerXAnchor.constraint(equalTo: container.centerXAnchor),
-            placeholder.centerYAnchor.constraint(equalTo: container.centerYAnchor),
-            placeholder.leadingAnchor.constraint(
-                greaterThanOrEqualTo: container.leadingAnchor,
-                constant: AppSpacing.extraLarge
-            ),
-            placeholder.trailingAnchor.constraint(
-                lessThanOrEqualTo: container.trailingAnchor,
-                constant: -AppSpacing.extraLarge
-            )
+            placeholder.centerXAnchor.constraint(equalTo: contentCard.centerXAnchor),
+            placeholder.centerYAnchor.constraint(equalTo: contentCard.centerYAnchor),
+            placeholder.leadingAnchor.constraint(greaterThanOrEqualTo: contentCard.leadingAnchor, constant: 16),
+            placeholder.trailingAnchor.constraint(lessThanOrEqualTo: contentCard.trailingAnchor, constant: -16),
+
+            tagStack.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            tagStack.trailingAnchor.constraint(lessThanOrEqualTo: title.trailingAnchor),
+            tagStack.bottomAnchor.constraint(equalTo: actionRow.topAnchor, constant: -10),
+            tagStack.heightAnchor.constraint(equalToConstant: AppMetrics.tagChipHeight),
+
+            actionRow.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            actionRow.bottomAnchor.constraint(equalTo: paste.topAnchor, constant: -12),
+            actionRow.heightAnchor.constraint(equalToConstant: 24),
+
+            paste.leadingAnchor.constraint(equalTo: title.leadingAnchor),
+            paste.trailingAnchor.constraint(equalTo: title.trailingAnchor),
+            paste.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -16),
+            paste.heightAnchor.constraint(equalToConstant: AppMetrics.pasteButtonHeight)
         ])
 
         return container
@@ -2609,46 +3102,59 @@ private final class ManagerShortcutWindow: NSWindow {
     }
 }
 
-private final class ManagerSidebarCell: NSTableCellView {
-    private let iconView = NSImageView()
+private protocol SelectableRowCell: AnyObject {
+    func setRowSelected(_ selected: Bool)
+}
+
+private func findItemCell(in view: NSView) -> ManagerItemCell? {
+    if let cell = view as? ManagerItemCell {
+        return cell
+    }
+    for subview in view.subviews {
+        if let found = findItemCell(in: subview) {
+            return found
+        }
+    }
+    return nil
+}
+
+private final class ManagerSidebarCell: NSTableCellView, SelectableRowCell {
+    private let iconTile = IconTileView()
     private let titleLabel = NSTextField(labelWithString: "")
     private let countLabel = NSTextField(labelWithString: "")
+    private var rowSelected = false
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
 
-        iconView.imageScaling = .scaleProportionallyDown
-        iconView.isHidden = true
-        if #available(macOS 10.14, *) {
-            iconView.contentTintColor = AppColors.secondaryLabel
-        }
+        iconTile.isHidden = true
 
-        titleLabel.font = AppTypography.body
-        titleLabel.textColor = AppColors.label
+        titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
         titleLabel.lineBreakMode = .byTruncatingTail
 
         countLabel.font = AppTypography.footnote
-        countLabel.textColor = AppColors.secondaryLabel
         countLabel.alignment = .right
 
-        for view in [iconView, titleLabel, countLabel] {
+        for view in [iconTile, titleLabel, countLabel] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
 
         NSLayoutConstraint.activate([
-            iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.small),
-            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 16),
-            iconView.heightAnchor.constraint(equalToConstant: 16),
+            iconTile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            iconTile.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconTile.widthAnchor.constraint(equalToConstant: AppMetrics.categoryTileSize),
+            iconTile.heightAnchor.constraint(equalToConstant: AppMetrics.categoryTileSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 6),
+            titleLabel.leadingAnchor.constraint(equalTo: iconTile.trailingAnchor, constant: 8),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.small),
+            countLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             countLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 6)
         ])
+
+        applyTextColors()
     }
 
     required init?(coder: NSCoder) {
@@ -2659,47 +3165,100 @@ private final class ManagerSidebarCell: NSTableCellView {
         title: String,
         count: Int?,
         isHeader: Bool = false,
-        symbolName: String? = nil
+        category: ManagerCategory? = nil,
+        symbolName: String? = nil,
+        tint: NSColor? = nil
     ) {
         titleLabel.stringValue = title
-        titleLabel.font = isHeader ? AppTypography.headline : AppTypography.body
-        titleLabel.textColor = isHeader ? AppColors.secondaryLabel : AppColors.label
+        titleLabel.font = isHeader
+            ? NSFont.systemFont(ofSize: 11, weight: .semibold)
+            : NSFont.systemFont(ofSize: 13, weight: .medium)
 
-        if !isHeader,
-           let symbolName = symbolName,
-           let image = AppIcon.symbol(symbolName, description: title) {
-            iconView.image = image
-            iconView.isHidden = false
+        if isHeader {
+            iconTile.isHidden = true
+        } else if let category = category {
+            iconTile.configure(category: category)
+            iconTile.isHidden = false
+        } else if let symbolName = symbolName {
+            iconTile.configure(
+                symbolName: symbolName,
+                fallback: String(title.prefix(1)),
+                tint: tint ?? AppPalette.accent.resolved(for: effectiveAppearance),
+                accessibleText: title
+            )
+            iconTile.isHidden = false
         } else {
-            iconView.image = nil
-            iconView.isHidden = true
+            iconTile.isHidden = true
         }
 
         countLabel.stringValue = count.map { "\($0)" } ?? ""
+        applyTextColors()
         setAccessibilityLabel(
             count.map { "\(title), \($0) items" } ?? title
         )
     }
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet {
+            applyTextColors()
+        }
+    }
+
+    func setRowSelected(_ selected: Bool) {
+        rowSelected = selected
+        applyTextColors()
+    }
+
+    private func applyTextColors() {
+        let emphasized = rowSelected && (window?.isKeyWindow ?? false)
+        if emphasized {
+            titleLabel.textColor = .white
+            countLabel.textColor = NSColor.white.withAlphaComponent(0.8)
+        } else {
+            titleLabel.textColor = AppPalette.preferredText.resolved(for: effectiveAppearance)
+            countLabel.textColor = AppPalette.secondaryText.resolved(for: effectiveAppearance)
+        }
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyTextColors()
+    }
 }
 
-private final class ManagerItemCell: NSTableCellView {
-    private let badgeView = ContentTypeBadgeView()
+private final class ManagerItemCell: NSTableCellView, SelectableRowCell {
+    private let iconTile = IconTileView()
     private let titleLabel = NSTextField(labelWithString: "")
-    private let subtitleLabel = NSTextField(labelWithString: "")
     private let pinImageView = NSImageView()
     private let pinFallbackLabel = NSTextField(labelWithString: "●")
+    private let copyButton = IconActionButton(
+        symbolName: "doc.on.doc",
+        fallbackTitle: "Copy",
+        accessibilityLabel: "Copy item",
+        target: nil,
+        action: nil
+    )
+    private let deleteButton = IconActionButton(
+        symbolName: "trash",
+        fallbackTitle: "Del",
+        accessibilityLabel: "Delete item",
+        tint: AppPalette.destructive,
+        target: nil,
+        action: nil
+    )
+
+    private var onCopy: (() -> Void)?
+    private var onDelete: (() -> Void)?
+    private var hovered = false
+    private var rowSelected = false
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
 
-        titleLabel.font = AppTypography.itemTitle
-        titleLabel.textColor = AppColors.label
+        titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .medium)
         titleLabel.lineBreakMode = .byTruncatingTail
-
-        subtitleLabel.font = AppTypography.itemSubtitle
-        subtitleLabel.textColor = AppColors.secondaryLabel
-        subtitleLabel.lineBreakMode = .byTruncatingTail
 
         pinImageView.imageScaling = .scaleProportionallyDown
         pinImageView.isHidden = true
@@ -2707,61 +3266,144 @@ private final class ManagerItemCell: NSTableCellView {
             pin.isTemplate = true
             pinImageView.image = pin
             if #available(macOS 10.14, *) {
-                pinImageView.contentTintColor = AppColors.accent
+                pinImageView.contentTintColor = AppPalette.accent.resolved(for: effectiveAppearance)
             }
         }
 
         pinFallbackLabel.font = AppTypography.smallCaption
-        pinFallbackLabel.textColor = AppColors.accent
+        pinFallbackLabel.textColor = AppPalette.accent.resolved(for: effectiveAppearance)
         pinFallbackLabel.alignment = .right
         pinFallbackLabel.isHidden = true
 
-        for view in [badgeView, titleLabel, subtitleLabel, pinImageView, pinFallbackLabel] {
+        copyButton.target = self
+        copyButton.action = #selector(copyTapped)
+        deleteButton.target = self
+        deleteButton.action = #selector(deleteTapped)
+        copyButton.isHidden = true
+        deleteButton.isHidden = true
+
+        for view in [iconTile, titleLabel, pinImageView, pinFallbackLabel, copyButton, deleteButton] {
             addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
 
         NSLayoutConstraint.activate([
-            badgeView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.large),
-            badgeView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            badgeView.widthAnchor.constraint(equalToConstant: 28),
-            badgeView.heightAnchor.constraint(equalToConstant: 22),
+            iconTile.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            iconTile.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconTile.widthAnchor.constraint(equalToConstant: AppMetrics.listLeadingTileSize),
+            iconTile.heightAnchor.constraint(equalToConstant: AppMetrics.listLeadingTileSize),
 
-            titleLabel.leadingAnchor.constraint(equalTo: badgeView.trailingAnchor, constant: 10),
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
-            titleLabel.trailingAnchor.constraint(equalTo: pinImageView.leadingAnchor, constant: -8),
+            titleLabel.leadingAnchor.constraint(equalTo: iconTile.trailingAnchor, constant: 10),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -78),
 
-            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
-            subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
+            deleteButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -10),
+            deleteButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            deleteButton.widthAnchor.constraint(equalToConstant: 22),
+            deleteButton.heightAnchor.constraint(equalToConstant: 22),
 
-            pinImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
+            copyButton.trailingAnchor.constraint(equalTo: deleteButton.leadingAnchor, constant: -4),
+            copyButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            copyButton.widthAnchor.constraint(equalToConstant: 22),
+            copyButton.heightAnchor.constraint(equalToConstant: 22),
+
+            pinImageView.trailingAnchor.constraint(equalTo: copyButton.leadingAnchor, constant: -6),
             pinImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pinImageView.widthAnchor.constraint(equalToConstant: 14),
-            pinImageView.heightAnchor.constraint(equalToConstant: 14),
+            pinImageView.widthAnchor.constraint(equalToConstant: 12),
+            pinImageView.heightAnchor.constraint(equalToConstant: 12),
 
-            pinFallbackLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -AppSpacing.large),
+            pinFallbackLabel.trailingAnchor.constraint(equalTo: pinImageView.trailingAnchor),
             pinFallbackLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             pinFallbackLabel.widthAnchor.constraint(equalToConstant: 10)
         ])
+
+        applyTextColors()
     }
 
     required init?(coder: NSCoder) {
         fatalError("ManagerItemCell does not support NSCoder")
     }
 
-    func configure(with viewModel: PopupItemViewModel) {
-        badgeView.configure(
-            contentType: viewModel.item.primaryType,
-            fallbackText: viewModel.typeBadge,
-            accessibleText: viewModel.typeBadge
-        )
+    func configure(
+        with viewModel: PopupItemViewModel,
+        onCopy: @escaping () -> Void,
+        onDelete: @escaping () -> Void
+    ) {
+        self.onCopy = onCopy
+        self.onDelete = onDelete
+
+        if let image = AppIcon.sourceAppImage(bundleIdentifier: viewModel.item.source.bundleIdentifier) {
+            iconTile.configure(image: image, accessibleText: viewModel.typeBadge)
+        } else {
+            iconTile.configure(
+                contentType: viewModel.item.primaryType,
+                badge: viewModel.typeBadge
+            )
+        }
+
         titleLabel.stringValue = viewModel.title
-        subtitleLabel.stringValue = viewModel.subtitle
+        toolTip = viewModel.subtitle
 
         let hasSymbol = pinImageView.image != nil
         pinImageView.isHidden = !viewModel.isPinned || !hasSymbol
         pinFallbackLabel.isHidden = !viewModel.isPinned || hasSymbol
         setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
+        applyTextColors()
+    }
+
+    override func prepareForReuse() {
+        super.prepareForReuse()
+        hovered = false
+        updateActionVisibility()
+    }
+
+    func setHovered(_ hovered: Bool) {
+        self.hovered = hovered
+        updateActionVisibility()
+    }
+
+    func setRowSelected(_ selected: Bool) {
+        rowSelected = selected
+        applyTextColors()
+        updateActionVisibility()
+    }
+
+    private func updateActionVisibility() {
+        let visible = hovered || rowSelected
+        copyButton.isHidden = !visible
+        deleteButton.isHidden = !visible
+        copyButton.setTintOverride(rowSelected ? .white : nil)
+        deleteButton.setTintOverride(rowSelected ? .white : nil)
+    }
+
+    private func applyTextColors() {
+        titleLabel.textColor = rowSelected
+            ? .white
+            : AppPalette.preferredText.resolved(for: effectiveAppearance)
+        if #available(macOS 10.14, *) {
+            pinImageView.contentTintColor = rowSelected
+                ? .white
+                : AppPalette.accent.resolved(for: effectiveAppearance)
+        }
+        pinFallbackLabel.textColor = rowSelected
+            ? .white
+            : AppPalette.accent.resolved(for: effectiveAppearance)
+    }
+
+    @objc private func copyTapped() {
+        onCopy?()
+    }
+
+    @objc private func deleteTapped() {
+        onDelete?()
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        applyTextColors()
+        if let pin = pinImageView.image {
+            pin.isTemplate = true
+        }
     }
 }

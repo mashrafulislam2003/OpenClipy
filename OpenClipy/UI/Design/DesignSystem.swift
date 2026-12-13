@@ -91,16 +91,62 @@ enum AppColors {
     }
 }
 
+enum AppAppearance {
+    static func isDark(_ appearance: NSAppearance) -> Bool {
+        if #available(macOS 10.14, *) {
+            return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        }
+        return false
+    }
+}
+
+enum AppPalette {
+    struct Pair {
+        let light: NSColor
+        let dark: NSColor
+
+        func resolved(for appearance: NSAppearance) -> NSColor {
+            AppAppearance.isDark(appearance) ? dark : light
+        }
+    }
+
+    static let windowBase = Pair(light: rgb(0xE9E9EC), dark: rgb(0x1B1B1D))
+    static let panelSurface = Pair(light: rgb(0xF6F6F8), dark: rgb(0x262629))
+    static let elevatedSurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x303034))
+    static let insetSurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x1F1F22))
+    static let rowSelected = Pair(light: rgb(0x007AFF), dark: rgb(0x0A84FF))
+    static let rowHover = Pair(
+        light: NSColor.black.withAlphaComponent(0.05),
+        dark: NSColor.white.withAlphaComponent(0.07)
+    )
+    static let chipFill = Pair(light: rgb(0xEBEBEF), dark: rgb(0x3A3A3E))
+    static let chipStroke = Pair(light: rgb(0xD6D6DB), dark: rgb(0x47474C))
+    static let separator = Pair(light: rgb(0xD9D9DE), dark: rgb(0x3A3A3E))
+    static let secondaryText = Pair(light: rgb(0x6E6E73), dark: rgb(0x9A9AA0))
+    static let preferredText = Pair(light: rgb(0x1D1D1F), dark: rgb(0xF2F2F4))
+    static let accent = Pair(light: rgb(0x007AFF), dark: rgb(0x0A84FF))
+    static let destructive = Pair(light: rgb(0xE03131), dark: rgb(0xFF6B6B))
+
+    private static func rgb(_ value: UInt32) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((value >> 16) & 0xFF) / 255.0,
+            green: CGFloat((value >> 8) & 0xFF) / 255.0,
+            blue: CGFloat(value & 0xFF) / 255.0,
+            alpha: 1.0
+        )
+    }
+}
+
 enum AppMetrics {
     static let listRowHeight: CGFloat = 46
     static let compactRowHeight: CGFloat = 38
-    static let sidebarRowHeight: CGFloat = 28
-    static let sidebarGroupRowHeight: CGFloat = 24
-    static let sidebarWidth: CGFloat = 200
-    static let sidebarMinimumWidth: CGFloat = 180
-    static let sidebarMaximumWidth: CGFloat = 300
-    static let detailWidth: CGFloat = 300
-    static let detailMinimumWidth: CGFloat = 240
+    static let sidebarRowHeight: CGFloat = 32
+    static let sidebarGroupRowHeight: CGFloat = 26
+    static let sidebarWidth: CGFloat = 220
+    static let sidebarMinimumWidth: CGFloat = 190
+    static let sidebarMaximumWidth: CGFloat = 320
+    static let detailWidth: CGFloat = 320
+    static let detailMinimumWidth: CGFloat = 250
     static let popupWidth: CGFloat = 560
     static let popupHeight: CGFloat = 480
     static let cardCornerRadius: CGFloat = 10
@@ -108,6 +154,14 @@ enum AppMetrics {
     static let previewImageHeight: CGFloat = 180
     static let gridItemWidth: CGFloat = 180
     static let gridItemHeight: CGFloat = 112
+    static let panelCornerRadius: CGFloat = 14
+    static let panelInset: CGFloat = 12
+    static let windowTopInset: CGFloat = 34
+    static let categoryTileSize: CGFloat = 26
+    static let listLeadingTileSize: CGFloat = 26
+    static let tagChipHeight: CGFloat = 24
+    static let detailCardInset: CGFloat = 14
+    static let pasteButtonHeight: CGFloat = 38
 }
 
 enum AppIcon {
@@ -145,6 +199,82 @@ enum AppIcon {
         case .phone:
             return "phone"
         }
+    }
+
+    static func categoryTint(for category: ManagerCategory) -> NSColor {
+        switch category {
+        case .all:
+            return tint(0x3B82F6)
+        case .pinned:
+            return tint(0xF59E0B)
+        case .text:
+            return tint(0x2563EB)
+        case .richText:
+            return tint(0x8B5CF6)
+        case .html:
+            return tint(0xEC4899)
+        case .image:
+            return tint(0xA855F7)
+        case .link:
+            return tint(0x0EA5E9)
+        case .file:
+            return tint(0xF97316)
+        case .color:
+            return tint(0xF43F5E)
+        case .code:
+            return tint(0x10B981)
+        case .email:
+            return tint(0x22C55E)
+        case .phone:
+            return tint(0x14B8A6)
+        }
+    }
+
+    static func contentTypeTint(for type: ClipboardContentType?) -> NSColor {
+        switch type {
+        case .text:
+            return tint(0x2563EB)
+        case .richText:
+            return tint(0x8B5CF6)
+        case .html:
+            return tint(0xEC4899)
+        case .image:
+            return tint(0xA855F7)
+        case .link:
+            return tint(0x0EA5E9)
+        case .file:
+            return tint(0xF97316)
+        case .color:
+            return tint(0xF43F5E)
+        case .none:
+            return tint(0x6B7280)
+        }
+    }
+
+    static func sourceAppImage(bundleIdentifier: String?) -> NSImage? {
+        guard let identifier = bundleIdentifier, !identifier.isEmpty else {
+            return nil
+        }
+        if let cached = sourceIconCache[identifier] {
+            return cached
+        }
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier) else {
+            return nil
+        }
+        let image = NSWorkspace.shared.icon(forFile: url.path)
+        sourceIconCache[identifier] = image
+        return image
+    }
+
+    private static var sourceIconCache: [String: NSImage] = [:]
+
+    private static func tint(_ value: UInt32) -> NSColor {
+        NSColor(
+            srgbRed: CGFloat((value >> 16) & 0xFF) / 255.0,
+            green: CGFloat((value >> 8) & 0xFF) / 255.0,
+            blue: CGFloat(value & 0xFF) / 255.0,
+            alpha: 1.0
+        )
     }
 
     static func contentTypeSymbol(for type: ClipboardContentType?) -> String? {

@@ -15,7 +15,11 @@
 > Phase 23 polish tightened the popup preview, fixed dynamic appearance colors on
 > grid cards/separators, and added an exclusions empty state. Phase 24–25 added no
 > visual redesign: MIT license, complete documentation, screenshots and an unsigned
-> local DMG. Signed distribution remains pending. See
+> local DMG. Phase 26 redesigned the Full Manager as a dark-tuned dashboard
+> (colored category tiles, tag chips, hover row actions, floating preview card and
+> paste CTA) while preserving the native split view and accessibility contracts;
+> see [`decisions/0011-manager-dark-dashboard.md`](decisions/0011-manager-dark-dashboard.md).
+> Signed distribution remains pending. See
 > [`QA_REPORT.md`](QA_REPORT.md), [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md)
 > and [`Release.md`](Release.md).
 
@@ -168,18 +172,34 @@ Clipboard history may contain sensitive material. The interface must:
 - Explain why Accessibility permission is requested if automatic paste is implemented.
 - Make clear that clipboard data remains local unless the product owner later approves a different model.
 
-## 9. Visual direction — provisional
+## 9. Visual direction — implemented for the Manager
 
 The visual system should feel like a polished native macOS utility rather than a web dashboard.
 
-Provisional guidance:
+Approved guidance:
 - Use standard AppKit controls and platform conventions where they improve familiarity and accessibility.
 - Use restrained surfaces, separators and typography to establish hierarchy.
 - Avoid excessive shadows, gradients, decorative effects and oversized cards.
 - Make the popup compact and information-dense; allow the full manager more room for previews and organization.
-- Respect system appearance as a baseline. The exact light/dark/custom appearance model is not yet confirmed.
+- Respect system appearance as a baseline.
 
-No final color palette, typography scale, corner-radius system, icon family or component measurements have been approved yet.
+**Phase 26 Full Manager implementation:**
+- Adaptive light/dark palette with a dark-tuned dashboard: a shared sidebar/list
+  panel and a floating elevated preview card.
+- Colored category/content tiles (SF Symbols tinted white; drawn-letter fallback
+  below macOS 11), native source-list sidebar selection, and inset rounded
+  hover/selection rows.
+- Tag chips in the header (filters) and preview (assignment), hover copy/delete
+  row actions, and a blue "Click to paste" action in the preview card.
+- Row heights remain 46/38; the Quick Popup keeps its compact native
+  appearance, with its borderless window frame, vibrancy backdrop and content
+  clipped to a consistent 12 pt rounded shape (no rectangular outline).
+- The palette lives in `AppPalette` (`UI/Design/DesignSystem.swift`); see decision
+  record 0011.
+
+Remaining unapproved visual decisions: Quick Popup restyling, a user-selectable
+theme (System/Light/Dark), custom accent colors, and localization of the new
+dashboard labels.
 
 ## 10. Design states to cover
 

@@ -1801,3 +1801,62 @@ unvalidated; no compatibility claim is made.
 - No public release, tag or download.
 - No clean-machine or macOS 10.13 installation test.
 - No executed CI run; no XCTest run.
+
+## 38. Phase 26 implementation record — Manager dashboard redesign
+
+Restyles the Full Manager to the supplied dark dashboard mockup while keeping the
+native split view, table types and accessibility contracts. The Quick Popup,
+Settings and services are unchanged. See decision record 0011.
+
+### 38.1 Design foundation
+
+- `AppPalette` (`UI/Design/DesignSystem.swift`) provides paired light/dark role
+  colors: window base, panel surface, elevated and inset cards, row hover and
+  selection, chip fill/stroke, separator, secondary/preferred text, accent and
+  destructive.
+- `AppAppearance` resolves dark vs light from `effectiveAppearance` and is guarded
+  to macOS 10.14+; macOS 10.13 (light-only) uses the light palette.
+- `AppIcon` adds per-category/content tints and a cached
+  `NSWorkspace`-based source-application icon lookup.
+- New reusable AppKit views in `UI/Design/NativeComponents.swift`:
+  `ThemedPanelView` (per-corner rounded fill), `IconTileView`, `TagChipButton`,
+  `IconActionButton`, `PrimaryPasteButton` and `SourceRowView`.
+
+### 38.2 Layout
+
+- Window gains `.fullSizeContentView`, a hidden title and transparent titlebar;
+  the toolbar is retained but hidden so the manager is chrome-less. The content
+  view still hosts a 3-item `NSSplitViewController`.
+- Sidebar and center list share one rounded left/right panel
+  (`ThemedPanelView(corners: .left/.right)`, panel surface, thin divider); the
+  detail pane is a separate rounded elevated card.
+- Sidebar rows are 32 pt with 26×26 tinted category tiles; the table keeps
+  `manager.sidebar`, the `"Library"` label and source-list style. Selected text
+  adapts to key/inactive state through `backgroundStyle`.
+- The header adds a tag-filter `NSStackView` (`manager.tags`) and icon actions;
+  search, date and application filters remain. A footer (`manager.footer`) shows
+  the selection summary, clear-selection control, source application and utility
+  buttons. `manager.status` stays the empty/error overlay and remains hidden when
+  items exist.
+- List rows show a source-app icon or tinted content tile, one-line preview, pin
+  glyph and hover/selected copy/delete actions using `SourceRowView` blue insets.
+  Row heights stay 46/38.
+- The detail card keeps `manager.preview`/`manager.previewImage`, adds tag chips
+  (`manager.detailTags`), a copy affordance (`manager.previewCopy`), pin/delete
+  actions and a `PrimaryPasteButton` (`manager.paste`) that pastes into the
+  previous application.
+
+### 38.3 Compatibility
+
+- SF Symbols remain guarded to macOS 11 with drawn-letter/tile fallbacks.
+- `contentTintColor`, `viewDidChangeEffectiveAppearance` and dynamic-appearance
+  lookups are guarded. No dynamic `NSColor` provider is required on 10.13.
+- Release build with `MACOSX_DEPLOYMENT_TARGET = 10.13` succeeds; runtime 10.13
+  remains unverified.
+
+### 38.4 Verification
+
+- 303 unit + 112 integration tests pass, including the manager accessibility
+  identifier, split-view/toolbar, compact-row and new dashboard-control tests.
+- Dark and Light renders were inspected manually; VoiceOver and macOS 10.13
+  runtime audits remain outstanding.

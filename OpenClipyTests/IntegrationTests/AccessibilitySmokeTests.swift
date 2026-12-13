@@ -125,7 +125,8 @@ final class AccessibilitySmokeTests: XCTestCase {
             "manager.search", "manager.list", "manager.sidebar", "manager.preview",
             "manager.status", "manager.copy", "manager.pin", "manager.delete",
             "manager.clear", "manager.organize", "manager.viewMode",
-            "manager.dateFilter", "manager.appFilter"
+            "manager.dateFilter", "manager.appFilter", "manager.tags",
+            "manager.detailTags", "manager.paste", "manager.footer", "manager.previewCopy"
         ] {
             XCTAssertNotNil(find(identifier, in: root), "Missing \(identifier)")
         }

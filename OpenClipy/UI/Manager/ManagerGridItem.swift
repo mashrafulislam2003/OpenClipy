@@ -140,10 +140,14 @@ private final class GridCardView: NSView {
             yRadius: AppMetrics.cardCornerRadius
         )
 
-        (isHovered ? AppColors.hoverFill : AppColors.contentBackground).setFill()
+        (isHovered ? AppPalette.rowHover : AppPalette.elevatedSurface)
+            .resolved(for: effectiveAppearance)
+            .setFill()
         path.fill()
 
-        (isSelected ? AppColors.accent : AppColors.separator).setStroke()
+        (isSelected ? AppPalette.rowSelected : AppPalette.separator)
+            .resolved(for: effectiveAppearance)
+            .setStroke()
         path.lineWidth = lineWidth
         path.stroke()
     }

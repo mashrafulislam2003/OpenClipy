@@ -602,4 +602,35 @@ final class ManagerWindowControllerTests: XCTestCase {
 
         XCTAssertTrue(controller.statusMessage?.contains("clipboard operation failed") == true)
     }
+
+    func testDashboardExposesTagAndPasteControls() throws {
+        history.items = [makeItem("one")]
+        controller.reloadSynchronously()
+
+        let window = try XCTUnwrap(controller.window)
+        let contentView = try XCTUnwrap(window.contentView)
+
+        XCTAssertNotNil(findView(in: contentView, identifier: "manager.tags"))
+        XCTAssertNotNil(findView(in: contentView, identifier: "manager.paste"))
+        XCTAssertNotNil(findView(in: contentView, identifier: "manager.footer"))
+        XCTAssertNotNil(findView(in: contentView, identifier: "manager.previewCopy"))
+
+        let paste = findView(in: contentView, identifier: "manager.paste") as? NSButton
+        XCTAssertFalse(paste?.isEnabled ?? true, "Paste is disabled without a selection")
+
+        controller.selectItems(at: [0])
+        XCTAssertTrue(paste?.isEnabled ?? false, "Paste is enabled for a single selection")
+    }
+
+    private func findView(in view: NSView, identifier: String) -> NSView? {
+        if view.accessibilityIdentifier() == identifier {
+            return view
+        }
+        for subview in view.subviews {
+            if let found = findView(in: subview, identifier: identifier) {
+                return found
+            }
+        }
+        return nil
+    }
 }
