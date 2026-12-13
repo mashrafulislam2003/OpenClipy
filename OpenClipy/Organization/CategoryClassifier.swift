@@ -140,6 +140,36 @@ final class CategoryClassifier: Categorizing, Classifying {
         return hasFormatting || digits.count >= 10
     }
 
+    static let screenshotBundleIdentifiers: Set<String> = [
+        "com.apple.screencapture",
+        "pl.maketheweb.cleanshotx",
+        "com.techsmith.snagit",
+        "com.techsmith.snagit.capture",
+        "com.raycast.macos"
+    ]
+
+    static let screenshotNameMarkers = [
+        "screenshot", "screen shot", "cleanshot", "snagit", "snip"
+    ]
+
+    static func isScreenshot(
+        snapshot: ClipboardSnapshotItem,
+        fileReferences: [FileReferenceInfo]
+    ) -> Bool {
+        if let bundleIdentifier = snapshot.source.bundleIdentifier?.lowercased(),
+           screenshotBundleIdentifiers.contains(bundleIdentifier) {
+            return true
+        }
+        if let applicationName = snapshot.source.applicationName?.lowercased(),
+           screenshotNameMarkers.contains(where: { applicationName.contains($0) }) {
+            return true
+        }
+        return fileReferences.contains { reference in
+            let name = reference.displayName.lowercased()
+            return screenshotNameMarkers.contains(where: { name.contains($0) })
+        }
+    }
+
     private func looksLikeCode(_ text: String) -> Bool {
         let hasBraces = text.contains("{") && text.contains("}")
         let hasCall = text.contains("();")

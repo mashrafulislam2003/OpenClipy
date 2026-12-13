@@ -66,7 +66,15 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
                 representations: existing.representations,
                 isPinned: existing.isPinned,
                 categoryKey: existing.categoryKey,
-                lastUsedAt: existing.lastUsedAt
+                lastUsedAt: existing.lastUsedAt,
+                collectionIDs: existing.collectionIDs,
+                tagIDs: existing.tagIDs,
+                notes: existing.notes,
+                imageWidth: existing.imageWidth,
+                imageHeight: existing.imageHeight,
+                fileMetadata: existing.fileMetadata,
+                isScreenshot: existing.isScreenshot,
+                shortcut: existing.shortcut
             )
             try store.update(entry)
         } else {
@@ -76,6 +84,16 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
                 contentType: content.primaryType,
                 previewText: content.previewText
             )
+            let firstFile = content.metadata.fileReferences.first
+            let fileMetadata = firstFile.map { reference in
+                ClipboardFileMetadata(
+                    isDirectory: reference.isDirectory,
+                    fileExtension: reference.url.pathExtension.isEmpty
+                        ? nil
+                        : reference.url.pathExtension.lowercased(),
+                    byteCount: reference.byteCount
+                )
+            }
             entry = ClipboardItem(
                 primaryType: content.primaryType,
                 previewText: content.previewText,
@@ -83,7 +101,14 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
                 capturedAt: capturedAt,
                 contentFingerprint: fingerprint,
                 representations: representations,
-                categoryKey: classification.primaryKey
+                categoryKey: classification.primaryKey,
+                imageWidth: content.metadata.imagePixelWidth,
+                imageHeight: content.metadata.imagePixelHeight,
+                fileMetadata: fileMetadata,
+                isScreenshot: CategoryClassifier.isScreenshot(
+                    snapshot: snapshot,
+                    fileReferences: content.metadata.fileReferences
+                )
             )
             try store.insert(entry)
         }
@@ -109,6 +134,10 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
         try store.fetchAll()
     }
 
+    func item(id: UUID) throws -> ClipboardItem? {
+        try store.fetch(id: id)
+    }
+
     func setPinned(_ isPinned: Bool, for id: UUID) throws {
         guard let existing = try store.fetch(id: id) else {
             throw AppError.storageFailure(operation: "entry_not_found")
@@ -124,11 +153,32 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
             representations: existing.representations,
             isPinned: isPinned,
             categoryKey: existing.categoryKey,
-            lastUsedAt: existing.lastUsedAt
+            lastUsedAt: existing.lastUsedAt,
+            collectionIDs: existing.collectionIDs,
+            tagIDs: existing.tagIDs,
+            notes: existing.notes,
+            imageWidth: existing.imageWidth,
+            imageHeight: existing.imageHeight,
+            fileMetadata: existing.fileMetadata,
+            isScreenshot: existing.isScreenshot,
+            shortcut: existing.shortcut
         )
 
         try store.update(updated)
         events?.publish(.historyChanged)
+    }
+
+    func setNotes(_ notes: String?, for id: UUID) throws {
+        let trimmed = notes?.trimmingCharacters(in: .whitespacesAndNewlines)
+        try store.updateNotes(trimmed?.isEmpty == true ? nil : trimmed, for: id)
+        events?.publish(.historyChanged)
+        logger?.log(LogEvent(category: "history", name: "entry_note_updated"))
+    }
+
+    func setShortcut(_ shortcut: HotKey?, for id: UUID) throws {
+        try store.updateShortcut(shortcut, for: id)
+        events?.publish(.historyChanged)
+        logger?.log(LogEvent(category: "history", name: "entry_shortcut_updated"))
     }
 
     func setCategory(_ categoryKey: String?, for ids: [UUID]) throws {
@@ -215,7 +265,13 @@ final class ClipboardHistoryService: HistoryServicing, RetentionPolicyUpdating {
             categoryKey: existing.categoryKey,
             lastUsedAt: existing.lastUsedAt,
             collectionIDs: existing.collectionIDs,
-            tagIDs: existing.tagIDs
+            tagIDs: existing.tagIDs,
+            notes: existing.notes,
+            imageWidth: existing.imageWidth,
+            imageHeight: existing.imageHeight,
+            fileMetadata: existing.fileMetadata,
+            isScreenshot: existing.isScreenshot,
+            shortcut: existing.shortcut
         )
 
         try store.update(updated)

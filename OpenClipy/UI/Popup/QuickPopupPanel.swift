@@ -8,6 +8,8 @@ final class QuickPopupPanel: NSPanel {
     var onCopyShortcut: (() -> Void)?
     var onSearchShortcut: (() -> Void)?
     var onPinShortcut: (() -> Void)?
+    var onMoveSelection: ((Int) -> Void)?
+    var onOpenLibrary: (() -> Void)?
 
     override var canBecomeKey: Bool {
         true
@@ -30,6 +32,9 @@ final class QuickPopupPanel: NSPanel {
             case "p":
                 onPinShortcut?()
                 return
+            case "o":
+                onOpenLibrary?()
+                return
             default:
                 break
             }
@@ -40,6 +45,10 @@ final class QuickPopupPanel: NSPanel {
             onPaste?()
         case 53:
             onCancel?()
+        case 123, 126:
+            onMoveSelection?(-1)
+        case 124, 125:
+            onMoveSelection?(1)
         default:
             super.keyDown(with: event)
         }

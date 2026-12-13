@@ -50,6 +50,48 @@ final class PasteboardWriterTests: XCTestCase {
         )
     }
 
+    func testDragPayloadCarriesRepresentationsAndMarker() {
+        let item = textItem("drag me")
+        let payload = ClipboardDragPayload.pasteboardItem(
+            for: item,
+            attachments: attachments
+        )
+        XCTAssertEqual(
+            payload.string(forType: ClipboardDragPayload.historyItemType),
+            item.id.uuidString
+        )
+        XCTAssertEqual(
+            payload.string(forType: NSPasteboard.PasteboardType(ClipboardTypeDetector.textType)),
+            "drag me"
+        )
+    }
+
+    func testDropSnapshotsReadTextAndFileURLs() throws {
+        let dropPasteboard = NSPasteboard(
+            name: NSPasteboard.Name("org.openclipy.drop.\(UUID().uuidString)")
+        )
+        dropPasteboard.clearContents()
+        let textItem = NSPasteboardItem()
+        textItem.setString("dropped text", forType: .string)
+        let fileItem = NSPasteboardItem()
+        let fileURL = directory.appendingPathComponent("dropped.txt")
+        fileItem.setString(fileURL.absoluteString, forType: .fileURL)
+        dropPasteboard.writeObjects([textItem, fileItem])
+
+        let snapshots = ClipboardDragPayload.snapshots(from: dropPasteboard)
+        XCTAssertEqual(snapshots.count, 2)
+        XCTAssertEqual(snapshots[0].source.applicationName, "Drag & Drop")
+        XCTAssertEqual(
+            String(data: snapshots[0].representations[0].data, encoding: .utf8),
+            "dropped text"
+        )
+        XCTAssertEqual(
+            snapshots[1].representations[0].pasteboardType,
+            ClipboardTypeDetector.fileType
+        )
+        dropPasteboard.releaseGlobally()
+    }
+
     func testWritesInlineText() throws {
         try writer.write(textItem("restored"))
 

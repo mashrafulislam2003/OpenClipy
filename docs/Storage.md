@@ -45,11 +45,11 @@ and is not promised (Q-08).
   completion-handler methods conforming to the Phase 04 protocols. Completions
   are delivered on a configurable queue (main by default).
 
-## Schema (version 1)
+## Schema (version 2)
 
 | Table | Purpose |
 |---|---|
-| `entries` | One row per clipboard item: id, primary type, preview, source app, capture/last-used timestamps, fingerprint, pin flag, category key |
+| `entries` | One row per clipboard item: id, primary type, preview, source app, capture/last-used timestamps, fingerprint, pin flag, category key, notes, image dimensions, file kind/extension/size, screenshot flag, per-item shortcut key/modifiers |
 | `representations` | Pasteboard representations per entry: type, storage kind, inline text or attachment path, byte count, sort order; unique per `(entry_id, pasteboard_type)` |
 | `categories` | System category keys and display names (taxonomy undecided, Q-09) |
 | `collections`, `entry_collections` | User groups, many-to-many |
@@ -64,7 +64,11 @@ UUIDs are stored as text, dates as Unix seconds (`REAL`), booleans as integers.
 ## Migrations
 
 - Version is tracked in `PRAGMA user_version`; `StorageMigrations.latestVersion`
-  is 1.
+  is 2.
+- Version 2 (`linkhiv_metadata`) additively adds `notes`, `image_width`,
+  `image_height`, `file_is_directory`, `file_extension`, `file_size`,
+  `is_screenshot`, `shortcut_key_code` and `shortcut_modifiers` to `entries`,
+  plus an `is_screenshot` index. Version 1 is never edited.
 - Migrations run in ascending order inside a transaction that also updates the
   version. A failure rolls back both the schema change and the version.
 - A database newer than the app's migrations is rejected

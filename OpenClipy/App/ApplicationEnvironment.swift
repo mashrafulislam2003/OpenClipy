@@ -17,6 +17,8 @@ final class ApplicationEnvironment {
     let storage: StorageStack
     let history: ClipboardHistoryService
     let capturePipeline: HistoryCapturePipeline
+    let screenshotMonitor: ScreenshotFolderMonitor
+    let itemShortcuts: ItemShortcutService
 
     init(
         configuration: AppConfiguration,
@@ -34,6 +36,8 @@ final class ApplicationEnvironment {
         storage: StorageStack,
         history: ClipboardHistoryService,
         capturePipeline: HistoryCapturePipeline,
+        screenshotMonitor: ScreenshotFolderMonitor,
+        itemShortcuts: ItemShortcutService,
         events: EventBus
     ) {
         self.configuration = configuration
@@ -51,6 +55,8 @@ final class ApplicationEnvironment {
         self.storage = storage
         self.history = history
         self.capturePipeline = capturePipeline
+        self.screenshotMonitor = screenshotMonitor
+        self.itemShortcuts = itemShortcuts
         self.events = events
     }
 
@@ -109,6 +115,19 @@ final class ApplicationEnvironment {
             exclusions: settings,
             privacy: settings
         )
+        let screenshotMonitor = ScreenshotFolderMonitor(
+            history: history,
+            logger: logger,
+            fileManager: fileManager
+        )
+        let itemShortcuts = ItemShortcutService(
+            registrar: ItemCarbonHotKeyRegistrar(),
+            globalShortcuts: shortcuts,
+            itemsProvider: { [weak history] in
+                (try? history?.allItems()) ?? []
+            },
+            logger: logger
+        )
 
         return ApplicationEnvironment(
             configuration: configuration,
@@ -126,6 +145,8 @@ final class ApplicationEnvironment {
             storage: storage,
             history: history,
             capturePipeline: capturePipeline,
+            screenshotMonitor: screenshotMonitor,
+            itemShortcuts: itemShortcuts,
             events: events
         )
     }

@@ -15,6 +15,7 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
         static let popupClosesAfterSelection = "settings.popupClosesAfterSelection"
         static let compactRows = "settings.compactRows"
         static let sensitiveContentFilteringEnabled = "settings.sensitiveContentFilteringEnabled"
+        static let captureScreenshots = "settings.captureScreenshots"
     }
 
     private let itemRange = 1...10_000
@@ -59,6 +60,8 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
         settings.sensitiveContentFilteringEnabled = preferences.bool(
             forKey: Keys.sensitiveContentFilteringEnabled
         ) ?? AppSettings.default.sensitiveContentFilteringEnabled
+        settings.captureScreenshots = preferences.bool(forKey: Keys.captureScreenshots)
+            ?? AppSettings.default.captureScreenshots
 
         settings.excludedBundleIdentifiers = Set(
             splitList(preferences.string(forKey: Keys.excludedBundleIdentifiers))
@@ -84,6 +87,7 @@ final class SettingsService: SettingsConfiguring, CaptureExclusionsProviding {
             settings.sensitiveContentFilteringEnabled,
             forKey: Keys.sensitiveContentFilteringEnabled
         )
+        preferences.set(settings.captureScreenshots, forKey: Keys.captureScreenshots)
         preferences.set(
             trimmedBundles.sorted().joined(separator: "\n"),
             forKey: Keys.excludedBundleIdentifiers

@@ -19,6 +19,12 @@
 > (colored category tiles, tag chips, hover row actions, floating preview card and
 > paste CTA) while preserving the native split view and accessibility contracts;
 > see [`decisions/0011-manager-dark-dashboard.md`](decisions/0011-manager-dark-dashboard.md).
+> Phase 27 reworked both primary surfaces against Linkhiv's actual product UI:
+> the Manager became a three-column Linkhiv-style Library (type sidebar, metadata
+> rows, notes, per-item shortcuts, floating preview) and the Quick Popup became a
+> top-centered Clipboard Island rail. Schema v2 adds notes, image/file metadata,
+> screenshot history and per-item shortcuts; see
+> [`decisions/0012-linkhiv-experience.md`](decisions/0012-linkhiv-experience.md).
 > Signed distribution remains pending. See
 > [`QA_REPORT.md`](QA_REPORT.md), [`USABILITY_TEST_RESULTS.md`](USABILITY_TEST_RESULTS.md)
 > and [`Release.md`](Release.md).
@@ -197,9 +203,19 @@ Approved guidance:
 - The palette lives in `AppPalette` (`UI/Design/DesignSystem.swift`); see decision
   record 0011.
 
-Remaining unapproved visual decisions: Quick Popup restyling, a user-selectable
-theme (System/Light/Dark), custom accent colors, and localization of the new
-dashboard labels.
+**Phase 27 Linkhiv-inspired surfaces:**
+- Manager sidebar order and colors: All, Screenshots, Text, Links, Colors, Email,
+  Phone, Images, Videos, Snippets, Folders, Files, Shortcuts, Notes, Pinned, then
+  collections and tags; all categories are backed by captured data.
+- Soft neutral light palette, layered charcoal dark palette, soft blue row
+  selection, metadata rows, notes editor, per-item shortcut recorder and a
+  floating preview card with a prominent paste action.
+- Quick Popup is a separate 780×300 top-centered island: tag/type pills, a
+  horizontal card rail, selected preview, arrow-key navigation, direct paste and
+  an Open Library action.
+
+Remaining unapproved visual decisions: a user-selectable theme (System/Light/Dark),
+custom accent colors, localization of the new labels, and OCR/search inside images.
 
 ## 10. Design states to cover
 

@@ -316,6 +316,7 @@ final class TagChipButton: NSButton {
 
     private let chipStyle: Style
     private(set) var isActive = false
+    private var tintPair: AppPalette.Pair?
 
     init(title: String, style: Style = .tag, target: AnyObject?, action: Selector?) {
         self.chipStyle = style
@@ -344,6 +345,12 @@ final class TagChipButton: NSButton {
         refreshTitle()
     }
 
+    func setTint(_ tint: AppPalette.Pair?) {
+        tintPair = tint
+        needsDisplay = true
+        refreshTitle()
+    }
+
     private func configureTitle(_ title: String) {
         self.title = title
         refreshTitle()
@@ -353,6 +360,8 @@ final class TagChipButton: NSButton {
         let color: NSColor
         if isActive {
             color = .white
+        } else if let tintPair = tintPair {
+            color = tintPair.resolved(for: effectiveAppearance)
         } else {
             color = AppPalette.secondaryText.resolved(for: effectiveAppearance)
         }
@@ -377,7 +386,16 @@ final class TagChipButton: NSButton {
             path.fill()
         } else if chipStyle == .add {
             NSColor.clear.setFill()
-            AppPalette.chipStroke.resolved(for: effectiveAppearance).setStroke()
+            (tintPair?.resolved(for: effectiveAppearance) ?? AppPalette.chipStroke.resolved(for: effectiveAppearance))
+                .withAlphaComponent(0.55)
+                .setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        } else if let tintPair = tintPair {
+            let tint = tintPair.resolved(for: effectiveAppearance)
+            tint.withAlphaComponent(0.14).setFill()
+            path.fill()
+            tint.withAlphaComponent(0.42).setStroke()
             path.lineWidth = 1
             path.stroke()
         } else {
@@ -569,7 +587,7 @@ final class SourceRowView: NSTableRowView {
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
         if isSelected {
-            drawRowFill(AppPalette.rowSelected)
+            drawRowFill(AppPalette.librarySelection)
         } else if isHovered {
             drawRowFill(AppPalette.rowHover)
         }
@@ -579,7 +597,7 @@ final class SourceRowView: NSTableRowView {
         guard isSelected else {
             return
         }
-        drawRowFill(AppPalette.rowSelected)
+        drawRowFill(AppPalette.librarySelection)
     }
 
     private func drawRowFill(_ pair: AppPalette.Pair) {
@@ -587,6 +605,486 @@ final class SourceRowView: NSTableRowView {
         let path = NSBezierPath(roundedRect: rect, xRadius: 9, yRadius: 9)
         pair.resolved(for: effectiveAppearance).setFill()
         path.fill()
+    }
+}
+
+final class FilterPillButton: NSButton {
+    private var tintPair: AppPalette.Pair?
+    private(set) var isActive = false
+
+    init(
+        title: String,
+        symbolName: String?,
+        tint: AppPalette.Pair?,
+        target: AnyObject?,
+        action: Selector?
+    ) {
+        self.tintPair = tint
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        isBordered = false
+        bezelStyle = .regularSquare
+        focusRingType = .none
+        setButtonType(.momentaryChange)
+        font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        imagePosition = .imageLeading
+        imageScaling = .scaleProportionallyDown
+        if let symbolName = symbolName,
+           let image = AppIcon.symbol(symbolName, description: title) {
+            image.isTemplate = true
+            self.image = image
+        }
+        refresh(title: title)
+        setAccessibilityLabel(title)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("FilterPillButton does not support NSCoder")
+    }
+
+    func setActive(_ active: Bool) {
+        guard active != isActive else {
+            return
+        }
+        isActive = active
+        refresh()
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(
+            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5),
+            xRadius: bounds.height / 2,
+            yRadius: bounds.height / 2
+        )
+        if isActive {
+            AppPalette.elevatedSurface.resolved(for: effectiveAppearance).setFill()
+            path.fill()
+        } else if let tintPair = tintPair {
+            tintPair.resolved(for: effectiveAppearance).withAlphaComponent(0.9).setFill()
+            path.fill()
+        } else {
+            AppPalette.chipFill.resolved(for: effectiveAppearance).setFill()
+            path.fill()
+        }
+        super.draw(dirtyRect)
+    }
+
+    private func refresh(title: String? = nil) {
+        let text = title ?? self.title
+        let color: NSColor
+        if isActive {
+            color = AppPalette.preferredText.resolved(for: effectiveAppearance)
+        } else {
+            color = .white
+        }
+        attributedTitle = NSAttributedString(
+            string: text,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
+                .foregroundColor: color
+            ]
+        )
+        if #available(macOS 10.14, *) {
+            contentTintColor = isActive
+                ? AppPalette.preferredText.resolved(for: effectiveAppearance)
+                : .white
+        }
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refresh()
+    }
+}
+
+final class IslandCardItem: NSCollectionViewItem {
+    static let reuseIdentifier = NSUserInterfaceItemIdentifier("IslandCardItem")
+
+    private let cardView = IslandCardBackgroundView()
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let previewLabel = NSTextField(wrappingLabelWithString: "")
+    private let timeLabel = NSTextField(labelWithString: "")
+    private let typeTile = IconTileView()
+    private let sourceIcon = NSImageView()
+    private let pinView = NSImageView()
+
+    override func loadView() {
+        view = NSView()
+
+        titleLabel.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        titleLabel.maximumNumberOfLines = 2
+        titleLabel.lineBreakMode = .byTruncatingTail
+
+        previewLabel.font = NSFont.systemFont(ofSize: 11)
+        previewLabel.maximumNumberOfLines = 2
+        previewLabel.lineBreakMode = .byTruncatingTail
+
+        timeLabel.font = NSFont.systemFont(ofSize: 9, weight: .medium)
+
+        typeTile.isHidden = false
+        sourceIcon.imageScaling = .scaleProportionallyDown
+        sourceIcon.isHidden = true
+
+        pinView.imageScaling = .scaleProportionallyDown
+        pinView.isHidden = true
+        if let pin = AppIcon.symbol("pin.fill", description: "Pinned") {
+            pin.isTemplate = true
+            pinView.image = pin
+            if #available(macOS 10.14, *) {
+                pinView.contentTintColor = AppPalette.accent.resolved(for: view.effectiveAppearance)
+            }
+        }
+
+        for subview in [cardView, titleLabel, previewLabel, timeLabel, typeTile, sourceIcon, pinView] {
+            subview.translatesAutoresizingMaskIntoConstraints = false
+        }
+        view.addSubview(cardView)
+        cardView.addSubview(titleLabel)
+        cardView.addSubview(previewLabel)
+        cardView.addSubview(timeLabel)
+        cardView.addSubview(typeTile)
+        cardView.addSubview(sourceIcon)
+        cardView.addSubview(pinView)
+
+        NSLayoutConstraint.activate([
+            cardView.topAnchor.constraint(equalTo: view.topAnchor),
+            cardView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
+
+            titleLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 11),
+            titleLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 11),
+            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -11),
+
+            previewLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
+            previewLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            previewLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
+
+            timeLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            timeLabel.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -10),
+
+            sourceIcon.leadingAnchor.constraint(equalTo: timeLabel.trailingAnchor, constant: 4),
+            sourceIcon.centerYAnchor.constraint(equalTo: timeLabel.centerYAnchor),
+            sourceIcon.widthAnchor.constraint(equalToConstant: 11),
+            sourceIcon.heightAnchor.constraint(equalToConstant: 11),
+
+            typeTile.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -10),
+            typeTile.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -9),
+            typeTile.widthAnchor.constraint(equalToConstant: 17),
+            typeTile.heightAnchor.constraint(equalToConstant: 17),
+
+            pinView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -10),
+            pinView.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 9),
+            pinView.widthAnchor.constraint(equalToConstant: 11),
+            pinView.heightAnchor.constraint(equalToConstant: 11)
+        ])
+    }
+
+    override var isSelected: Bool {
+        didSet {
+            cardView.isSelected = isSelected
+            applyColors()
+        }
+    }
+
+    func configure(with viewModel: PopupItemViewModel) {
+        titleLabel.stringValue = viewModel.title
+        previewLabel.stringValue = viewModel.item.previewText ?? ""
+        timeLabel.stringValue = PopupFormatting.relativeTimestamp(from: viewModel.item.capturedAt)
+        typeTile.configure(contentType: viewModel.item.primaryType, badge: viewModel.typeBadge)
+        if let image = AppIcon.sourceAppImage(bundleIdentifier: viewModel.item.source.bundleIdentifier) {
+            sourceIcon.image = image
+            sourceIcon.isHidden = false
+        } else {
+            sourceIcon.image = nil
+            sourceIcon.isHidden = true
+        }
+        pinView.isHidden = !viewModel.item.isPinned || pinView.image == nil
+        view.setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
+        applyColors()
+    }
+
+    private func applyColors() {
+        let appearance: NSAppearance
+        if #available(macOS 10.14, *) {
+            appearance = view.effectiveAppearance
+        } else {
+            appearance = NSAppearance.current
+        }
+        titleLabel.textColor = AppPalette.preferredText.resolved(for: appearance)
+        previewLabel.textColor = AppPalette.secondaryText.resolved(for: appearance)
+        timeLabel.textColor = AppPalette.secondaryText.resolved(for: appearance)
+    }
+}
+
+private final class IslandCardBackgroundView: NSView {
+    var isSelected = false {
+        didSet { needsDisplay = true }
+    }
+    private var hovered = false
+    private var trackingArea: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea = trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovered = false
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(
+            roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75),
+            xRadius: AppMetrics.islandCardCornerRadius,
+            yRadius: AppMetrics.islandCardCornerRadius
+        )
+        let fill = isSelected
+            ? AppPalette.rowSelected.resolved(for: effectiveAppearance).withAlphaComponent(0.22)
+            : (hovered
+                ? AppPalette.islandCard.resolved(for: effectiveAppearance).blended(
+                    withFraction: 0.12,
+                    of: AppPalette.preferredText.resolved(for: effectiveAppearance)
+                ) ?? AppPalette.islandCard.resolved(for: effectiveAppearance)
+                : AppPalette.islandCard.resolved(for: effectiveAppearance))
+        fill.setFill()
+        path.fill()
+
+        if isSelected {
+            AppPalette.rowSelected.resolved(for: effectiveAppearance).setStroke()
+            path.lineWidth = 1.5
+            path.stroke()
+        } else {
+            AppPalette.islandStroke.resolved(for: effectiveAppearance).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        }
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+}
+
+final class NotesEditorView: NSView, NSTextViewDelegate {
+    var onChange: ((String?) -> Void)?
+
+    private let scrollView = NSScrollView()
+    private let textView = NSTextView()
+    private let placeholderLabel = NSTextField(labelWithString: "Add a note…")
+    private var isUpdating = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        wantsLayer = true
+        layer?.cornerRadius = 10
+        layer?.masksToBounds = true
+
+        textView.isRichText = false
+        textView.isEditable = true
+        textView.drawsBackground = false
+        textView.font = NSFont.systemFont(ofSize: 12)
+        textView.textColor = AppPalette.preferredText.resolved(for: effectiveAppearance)
+        textView.textContainerInset = NSSize(width: 9, height: 8)
+        textView.delegate = self
+        textView.setAccessibilityLabel("Item note")
+
+        textView.frame = scrollView.contentView.bounds
+        textView.minSize = NSSize(width: 0, height: 0)
+        textView.maxSize = NSSize(
+            width: CGFloat.greatestFiniteMagnitude,
+            height: CGFloat.greatestFiniteMagnitude
+        )
+        textView.isVerticallyResizable = true
+        textView.isHorizontallyResizable = false
+        textView.autoresizingMask = [.width]
+        textView.textContainer?.containerSize = NSSize(
+            width: scrollView.contentView.bounds.width,
+            height: CGFloat.greatestFiniteMagnitude
+        )
+        textView.textContainer?.widthTracksTextView = true
+
+        scrollView.documentView = textView
+        scrollView.hasVerticalScroller = true
+        scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+
+        placeholderLabel.font = NSFont.systemFont(ofSize: 12)
+        placeholderLabel.textColor = AppPalette.secondaryText.resolved(for: effectiveAppearance)
+        placeholderLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        addSubview(scrollView)
+        addSubview(placeholderLabel)
+
+        NSLayoutConstraint.activate([
+            scrollView.topAnchor.constraint(equalTo: topAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            placeholderLabel.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            placeholderLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 13),
+            placeholderLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -10)
+        ])
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("NotesEditorView does not support NSCoder")
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let path = NSBezierPath(roundedRect: bounds, xRadius: 10, yRadius: 10)
+        AppPalette.insetSurface.resolved(for: effectiveAppearance).setFill()
+        path.fill()
+        AppPalette.separator.resolved(for: effectiveAppearance).setStroke()
+        path.lineWidth = 1
+        path.stroke()
+    }
+
+    func setText(_ text: String?) {
+        isUpdating = true
+        textView.string = text ?? ""
+        isUpdating = false
+        updatePlaceholder()
+    }
+
+    var text: String {
+        textView.string
+    }
+
+    var isEditable: Bool {
+        get { textView.isEditable }
+        set { textView.isEditable = newValue }
+    }
+
+    func textDidChange(_ notification: Notification) {
+        updatePlaceholder()
+        guard !isUpdating else {
+            return
+        }
+        let trimmed = textView.string.trimmingCharacters(in: .whitespacesAndNewlines)
+        onChange?(trimmed.isEmpty ? nil : textView.string)
+    }
+
+    private func updatePlaceholder() {
+        placeholderLabel.isHidden = !textView.string.isEmpty
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        textView.textColor = AppPalette.preferredText.resolved(for: effectiveAppearance)
+        placeholderLabel.textColor = AppPalette.secondaryText.resolved(for: effectiveAppearance)
+        needsDisplay = true
+    }
+}
+
+final class ItemShortcutControlView: NSView {
+    var onChange: ((HotKey?) -> Void)?
+
+    private let label = NSTextField(labelWithString: "Shortcut")
+    private let recorder: ShortcutRecorderButton
+    private let clearButton: IconActionButton
+    private var currentShortcut: HotKey?
+    private let placeholder = HotKey(keyCode: 0, modifiers: HotKey.command)
+
+    override init(frame frameRect: NSRect) {
+        recorder = ShortcutRecorderButton(hotKey: placeholder)
+        clearButton = IconActionButton(
+            symbolName: "xmark.circle.fill",
+            fallbackTitle: "Clear",
+            accessibilityLabel: "Clear item shortcut",
+            target: nil,
+            action: nil
+        )
+        super.init(frame: frameRect)
+
+        label.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        label.textColor = AppPalette.secondaryText.resolved(for: effectiveAppearance)
+
+        recorder.onChange = { [weak self] hotKey in
+            guard let self = self else {
+                return
+            }
+            self.currentShortcut = hotKey
+            self.refresh()
+            self.onChange?(hotKey)
+        }
+        recorder.setAccessibilityLabel("Add item shortcut")
+        clearButton.target = self
+        clearButton.action = #selector(clearTapped)
+        clearButton.isHidden = true
+
+        for view in [label, recorder, clearButton] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(view)
+        }
+
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: leadingAnchor),
+            label.centerYAnchor.constraint(equalTo: centerYAnchor),
+            recorder.leadingAnchor.constraint(equalTo: label.trailingAnchor, constant: 10),
+            recorder.centerYAnchor.constraint(equalTo: centerYAnchor),
+            recorder.heightAnchor.constraint(equalToConstant: 22),
+            clearButton.leadingAnchor.constraint(equalTo: recorder.trailingAnchor, constant: 4),
+            clearButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            clearButton.widthAnchor.constraint(equalToConstant: 20),
+            clearButton.heightAnchor.constraint(equalToConstant: 20),
+            clearButton.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor)
+        ])
+
+        refresh()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ItemShortcutControlView does not support NSCoder")
+    }
+
+    func setShortcut(_ shortcut: HotKey?) {
+        currentShortcut = shortcut
+        if let shortcut = shortcut {
+            recorder.updateHotKey(shortcut)
+            recorder.setAccessibilityLabel("Item shortcut: \(shortcut.displayString)")
+        } else {
+            recorder.updateHotKey(placeholder)
+            recorder.title = "Add shortcut"
+            recorder.setAccessibilityLabel("Add item shortcut")
+        }
+        refresh()
+    }
+
+    @objc private func clearTapped() {
+        currentShortcut = nil
+        recorder.updateHotKey(placeholder)
+        recorder.title = "Add shortcut"
+        refresh()
+        onChange?(nil)
+    }
+
+    private func refresh() {
+        clearButton.isHidden = currentShortcut == nil
+        recorder.title = currentShortcut?.displayString ?? "Add shortcut"
     }
 }
 

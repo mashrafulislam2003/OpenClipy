@@ -20,8 +20,10 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
                 """
                 INSERT INTO entries (
                     id, primary_type, preview_text, source_bundle_id, source_name,
-                    captured_at, last_used_at, content_fingerprint, is_pinned, category_key
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    captured_at, last_used_at, content_fingerprint, is_pinned, category_key,
+                    notes, image_width, image_height, file_is_directory, file_extension,
+                    file_size, is_screenshot, shortcut_key_code, shortcut_modifiers
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 [
                     .text(item.id.uuidString),
@@ -33,7 +35,16 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
                     .optionalDouble(item.lastUsedAt?.timeIntervalSince1970),
                     .text(item.contentFingerprint),
                     .integer(item.isPinned ? 1 : 0),
-                    .optionalText(item.categoryKey)
+                    .optionalText(item.categoryKey),
+                    .optionalText(item.notes),
+                    .optionalInteger(item.imageWidth.map(Int64.init)),
+                    .optionalInteger(item.imageHeight.map(Int64.init)),
+                    .optionalInteger(item.fileMetadata.map { $0.isDirectory ? 1 : 0 }),
+                    .optionalText(item.fileMetadata?.fileExtension),
+                    .optionalInteger(item.fileMetadata?.byteCount),
+                    .integer(item.isScreenshot ? 1 : 0),
+                    .optionalInteger(item.shortcut.map { Int64($0.keyCode) }),
+                    .optionalInteger(item.shortcut.map { Int64($0.modifiers) })
                 ]
             )
 
@@ -50,7 +61,9 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
                 UPDATE entries SET
                     primary_type = ?, preview_text = ?, source_bundle_id = ?, source_name = ?,
                     captured_at = ?, last_used_at = ?, content_fingerprint = ?, is_pinned = ?,
-                    category_key = ?
+                    category_key = ?, notes = ?, image_width = ?, image_height = ?,
+                    file_is_directory = ?, file_extension = ?, file_size = ?,
+                    is_screenshot = ?, shortcut_key_code = ?, shortcut_modifiers = ?
                 WHERE id = ?
                 """,
                 [
@@ -63,6 +76,15 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
                     .text(item.contentFingerprint),
                     .integer(item.isPinned ? 1 : 0),
                     .optionalText(item.categoryKey),
+                    .optionalText(item.notes),
+                    .optionalInteger(item.imageWidth.map(Int64.init)),
+                    .optionalInteger(item.imageHeight.map(Int64.init)),
+                    .optionalInteger(item.fileMetadata.map { $0.isDirectory ? 1 : 0 }),
+                    .optionalText(item.fileMetadata?.fileExtension),
+                    .optionalInteger(item.fileMetadata?.byteCount),
+                    .integer(item.isScreenshot ? 1 : 0),
+                    .optionalInteger(item.shortcut.map { Int64($0.keyCode) }),
+                    .optionalInteger(item.shortcut.map { Int64($0.modifiers) }),
                     .text(item.id.uuidString)
                 ]
             )
@@ -265,6 +287,26 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
                 bindings
             )
         }
+    }
+
+    func updateNotes(_ notes: String?, for id: UUID) throws {
+        try ensureExists(id)
+        try database.execute(
+            "UPDATE entries SET notes = ? WHERE id = ?",
+            [.optionalText(notes), .text(id.uuidString)]
+        )
+    }
+
+    func updateShortcut(_ shortcut: HotKey?, for id: UUID) throws {
+        try ensureExists(id)
+        try database.execute(
+            "UPDATE entries SET shortcut_key_code = ?, shortcut_modifiers = ? WHERE id = ?",
+            [
+                .optionalInteger(shortcut.map { Int64($0.keyCode) }),
+                .optionalInteger(shortcut.map { Int64($0.modifiers) }),
+                .text(id.uuidString)
+            ]
+        )
     }
 
     func fetchCollections() throws -> [ClipboardCollection] {
@@ -548,6 +590,25 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
 
         let primaryType = statement.string("primary_type").flatMap(ClipboardContentType.init(rawValue:))
         let lastUsedAt = statement.double("last_used_at").map { Date(timeIntervalSince1970: $0) }
+        let fileIsDirectory = statement.isNull("file_is_directory")
+            ? nil
+            : statement.int("file_is_directory") != 0
+        let fileExtension = statement.string("file_extension")
+        let fileSize = statement.isNull("file_size") ? nil : statement.int64("file_size")
+        let fileMetadata = (fileIsDirectory == nil && fileExtension == nil && fileSize == nil)
+            ? nil
+            : ClipboardFileMetadata(
+                isDirectory: fileIsDirectory ?? false,
+                fileExtension: fileExtension,
+                byteCount: fileSize
+            )
+        let shortcut: HotKey? = statement.isNull("shortcut_key_code")
+            || statement.isNull("shortcut_modifiers")
+            ? nil
+            : HotKey(
+                keyCode: UInt32(statement.int64("shortcut_key_code")),
+                modifiers: UInt32(statement.int64("shortcut_modifiers"))
+            )
 
         return ClipboardItem(
             id: id,
@@ -562,7 +623,13 @@ final class SQLiteHistoryRepository: HistoryRepository, HistoryStore, SearchCand
             representations: [],
             isPinned: statement.int("is_pinned") != 0,
             categoryKey: statement.string("category_key"),
-            lastUsedAt: lastUsedAt
+            lastUsedAt: lastUsedAt,
+            notes: statement.string("notes"),
+            imageWidth: statement.isNull("image_width") ? nil : statement.int("image_width"),
+            imageHeight: statement.isNull("image_height") ? nil : statement.int("image_height"),
+            fileMetadata: fileMetadata,
+            isScreenshot: statement.int("is_screenshot") != 0,
+            shortcut: shortcut
         )
     }
 
@@ -677,7 +744,13 @@ private extension ClipboardItem {
             categoryKey: categoryKey,
             lastUsedAt: lastUsedAt,
             collectionIDs: collections,
-            tagIDs: tags
+            tagIDs: tags,
+            notes: notes,
+            imageWidth: imageWidth,
+            imageHeight: imageHeight,
+            fileMetadata: fileMetadata,
+            isScreenshot: isScreenshot,
+            shortcut: shortcut
         )
     }
 
@@ -694,7 +767,13 @@ private extension ClipboardItem {
             categoryKey: categoryKey,
             lastUsedAt: lastUsedAt,
             collectionIDs: collectionIDs,
-            tagIDs: tagIDs
+            tagIDs: tagIDs,
+            notes: notes,
+            imageWidth: imageWidth,
+            imageHeight: imageHeight,
+            fileMetadata: fileMetadata,
+            isScreenshot: isScreenshot,
+            shortcut: shortcut
         )
     }
 }

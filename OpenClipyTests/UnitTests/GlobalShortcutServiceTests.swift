@@ -33,6 +33,35 @@ private final class FakeShortcutRegistrar: ShortcutRegistering {
     }
 }
 
+private final class FakeItemShortcutRegistrar: ItemShortcutRegistering {
+    var handler: ((UUID) -> Void)?
+    private(set) var registered: [UUID: HotKey] = [:]
+    var failingHotKey: HotKey?
+
+    func setHandler(_ handler: @escaping (UUID) -> Void) {
+        self.handler = handler
+    }
+
+    func register(_ hotKey: HotKey, for id: UUID) throws {
+        if failingHotKey == hotKey {
+            throw HotKeyError.registrationConflict
+        }
+        registered[id] = hotKey
+    }
+
+    func unregister(id: UUID) {
+        registered[id] = nil
+    }
+
+    func unregisterAll() {
+        registered.removeAll()
+    }
+
+    func trigger(_ id: UUID) {
+        handler?(id)
+    }
+}
+
 private final class InMemoryPreferences: Preferences {
     private var values: [String: Any] = [:]
 
@@ -209,5 +238,36 @@ final class GlobalShortcutServiceTests: XCTestCase {
             reloaded.currentHotKey(for: .showPopup),
             HotKey(keyCode: 8, modifiers: HotKey.command | HotKey.shift)
         )
+    }
+
+    func testItemShortcutsValidateConflictsAndRefresh() {
+        let itemRegistrar = FakeItemShortcutRegistrar()
+        let itemID = UUID()
+        let itemShortcut = HotKey(keyCode: 1, modifiers: HotKey.option)
+        let item = ClipboardItem(
+            primaryType: .text,
+            previewText: "item",
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp",
+            representations: [],
+            shortcut: itemShortcut
+        )
+        let service = ItemShortcutService(
+            registrar: itemRegistrar,
+            globalShortcuts: GlobalShortcutService(
+                registrar: FakeShortcutRegistrar(),
+                preferences: preferences
+            ),
+            itemsProvider: { [item] }
+        )
+
+        XCTAssertThrowsError(
+            try service.validate(ShortcutAction.showPopup.defaultHotKey, for: itemID)
+        )
+        XCTAssertNoThrow(try service.validate(itemShortcut, for: itemID))
+
+        service.refresh()
+        XCTAssertEqual(itemRegistrar.registered[item.id], itemShortcut)
+        XCTAssertEqual(service.shortcut(for: item.id), itemShortcut)
     }
 }

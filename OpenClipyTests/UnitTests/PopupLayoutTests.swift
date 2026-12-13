@@ -2,6 +2,12 @@ import XCTest
 @testable import OpenClipy
 
 final class PopupLayoutTests: XCTestCase {
+    func testDefaultIslandSizeAndTopInset() {
+        XCTAssertEqual(PopupLayout.defaultSize.width, AppMetrics.islandWidth)
+        XCTAssertEqual(PopupLayout.defaultSize.height, AppMetrics.islandHeight)
+        XCTAssertEqual(PopupLayout.defaultTopInset, 12)
+    }
+
     func testCentersHorizontallyAndInsetsFromTop() {
         let frame = PopupLayout.frame(
             inVisibleFrame: CGRect(x: 0, y: 0, width: 1_440, height: 900),

@@ -17,6 +17,10 @@ enum SQLiteValue {
     static func optionalDouble(_ value: Double?) -> SQLiteValue {
         value.map(SQLiteValue.double) ?? .null
     }
+
+    static func optionalInteger(_ value: Int64?) -> SQLiteValue {
+        value.map(SQLiteValue.integer) ?? .null
+    }
 }
 
 final class SQLiteStatement {

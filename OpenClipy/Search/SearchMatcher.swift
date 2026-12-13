@@ -41,7 +41,11 @@ enum SearchMatcher {
             return 0
         }
 
-        let haystack = SearchNormalization.folded(item.previewText ?? "")
+        let haystack = SearchNormalization.folded(
+            [item.previewText, item.notes]
+                .compactMap { $0 }
+                .joined(separator: " ")
+        )
         guard !haystack.isEmpty else {
             return nil
         }

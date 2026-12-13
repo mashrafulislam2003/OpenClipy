@@ -15,6 +15,8 @@ private final class AccessibilityHistory: ManagerHistoryProviding, PopupHistoryP
     func editText(_ text: String, for id: UUID) throws -> ClipboardItem {
         throw AppError.featureUnavailable(feature: "text_editing")
     }
+    func setNotes(_ notes: String?, for id: UUID) throws {}
+    func setShortcut(_ shortcut: HotKey?, for id: UUID) throws {}
 }
 
 private final class AccessibilityWriter: ClipboardItemWriting {
@@ -104,8 +106,8 @@ final class AccessibilitySmokeTests: XCTestCase {
         XCTAssertNotNil(find("popup.hint", in: root))
         XCTAssertNotNil(find("popup.count", in: root))
 
-        let table = find("popup.list", in: root) as? NSTableView
-        XCTAssertEqual(table?.accessibilityLabel(), "Clipboard history")
+        let rail = find("popup.list", in: root) as? NSCollectionView
+        XCTAssertEqual(rail?.accessibilityLabel(), "Clipboard history")
 
         popup.hide()
     }

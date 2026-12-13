@@ -129,6 +129,7 @@ final class ClipboardContentProcessor: ClipboardProcessing {
             imagePixelWidth: imageInfo?.pixelWidth,
             imagePixelHeight: imageInfo?.pixelHeight,
             fileReferenceCount: fileReferences.isEmpty ? nil : fileReferences.count,
+            fileReferences: fileReferences,
             colorHex: colorInfo?.hexString,
             processedAt: now()
         )

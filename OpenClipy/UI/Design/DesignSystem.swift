@@ -115,6 +115,10 @@ enum AppPalette {
     static let elevatedSurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x303034))
     static let insetSurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x1F1F22))
     static let rowSelected = Pair(light: rgb(0x007AFF), dark: rgb(0x0A84FF))
+    static let librarySelection = Pair(
+        light: NSColor(srgbRed: 0.17, green: 0.47, blue: 1.0, alpha: 0.12),
+        dark: NSColor(srgbRed: 0.35, green: 0.58, blue: 1.0, alpha: 0.28)
+    )
     static let rowHover = Pair(
         light: NSColor.black.withAlphaComponent(0.05),
         dark: NSColor.white.withAlphaComponent(0.07)
@@ -126,6 +130,18 @@ enum AppPalette {
     static let preferredText = Pair(light: rgb(0x1D1D1F), dark: rgb(0xF2F2F4))
     static let accent = Pair(light: rgb(0x007AFF), dark: rgb(0x0A84FF))
     static let destructive = Pair(light: rgb(0xE03131), dark: rgb(0xFF6B6B))
+    static let libraryCanvas = Pair(light: rgb(0xF2F6FB), dark: rgb(0x0E0F12))
+    static let librarySidebar = Pair(light: rgb(0xFFFFFF), dark: rgb(0x17181C))
+    static let librarySurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x1B1C21))
+    static let islandSurface = Pair(light: rgb(0xF7F8FA), dark: rgb(0x0B0B0D))
+    static let islandCard = Pair(light: rgb(0xEDEFF3), dark: rgb(0x18181B))
+    static let islandStroke = Pair(light: rgb(0xD8DCE3), dark: rgb(0x2C2C31))
+    static let tagBlue = Pair(light: rgb(0x2C77FF), dark: rgb(0x5AA2FF))
+    static let tagGreen = Pair(light: rgb(0x1FA855), dark: rgb(0x3DDC84))
+    static let tagOrange = Pair(light: rgb(0xE9781A), dark: rgb(0xFF9F43))
+    static let tagPurple = Pair(light: rgb(0x7C4DFF), dark: rgb(0xB18CFF))
+    static let tagRed = Pair(light: rgb(0xE0395A), dark: rgb(0xFF6B8A))
+    static let tagTeal = Pair(light: rgb(0x12A594), dark: rgb(0x2ED3C0))
 
     private static func rgb(_ value: UInt32) -> NSColor {
         NSColor(
@@ -142,9 +158,9 @@ enum AppMetrics {
     static let compactRowHeight: CGFloat = 38
     static let sidebarRowHeight: CGFloat = 32
     static let sidebarGroupRowHeight: CGFloat = 26
-    static let sidebarWidth: CGFloat = 220
-    static let sidebarMinimumWidth: CGFloat = 190
-    static let sidebarMaximumWidth: CGFloat = 320
+    static let sidebarWidth: CGFloat = 240
+    static let sidebarMinimumWidth: CGFloat = 220
+    static let sidebarMaximumWidth: CGFloat = 340
     static let detailWidth: CGFloat = 320
     static let detailMinimumWidth: CGFloat = 250
     static let popupWidth: CGFloat = 560
@@ -162,6 +178,17 @@ enum AppMetrics {
     static let tagChipHeight: CGFloat = 24
     static let detailCardInset: CGFloat = 14
     static let pasteButtonHeight: CGFloat = 38
+    static let listThumbnailSize: CGFloat = 32
+    static let headerHeight: CGFloat = 56
+    static let notesEditorHeight: CGFloat = 88
+    static let islandWidth: CGFloat = 780
+    static let islandHeight: CGFloat = 300
+
+    static let islandExpandedHeight: CGFloat = 460
+    static let islandCardWidth: CGFloat = 196
+    static let islandCardHeight: CGFloat = 132
+    static let islandCornerRadius: CGFloat = 22
+    static let islandCardCornerRadius: CGFloat = 14
 }
 
 enum AppIcon {
@@ -175,58 +202,70 @@ enum AppIcon {
     static func categorySymbol(for category: ManagerCategory) -> String? {
         switch category {
         case .all:
-            return "tray.full"
-        case .pinned:
-            return "pin"
+            return "square.grid.2x2.fill"
+        case .screenshots:
+            return "camera.viewfinder"
         case .text:
             return "text.alignleft"
-        case .richText:
-            return "doc.richtext"
-        case .html:
-            return "chevron.left.forwardslash.chevron.right"
-        case .image:
-            return "photo"
-        case .link:
+        case .links:
             return "link"
-        case .file:
-            return "doc"
-        case .color:
-            return "paintpalette"
-        case .code:
-            return "curlybraces"
+        case .colors:
+            return "paintpalette.fill"
         case .email:
-            return "envelope"
+            return "envelope.fill"
         case .phone:
-            return "phone"
+            return "phone.fill"
+        case .images:
+            return "photo.fill"
+        case .videos:
+            return "play.rectangle.fill"
+        case .snippets:
+            return "chevron.left.forwardslash.chevron.right"
+        case .folders:
+            return "folder.fill"
+        case .files:
+            return "doc.fill"
+        case .shortcuts:
+            return "keyboard"
+        case .notes:
+            return "note.text"
+        case .pinned:
+            return "pin.fill"
         }
     }
 
     static func categoryTint(for category: ManagerCategory) -> NSColor {
         switch category {
         case .all:
-            return tint(0x3B82F6)
-        case .pinned:
-            return tint(0xF59E0B)
+            return tint(0x2C77FF)
+        case .screenshots:
+            return tint(0xD62EF0)
         case .text:
-            return tint(0x2563EB)
-        case .richText:
-            return tint(0x8B5CF6)
-        case .html:
-            return tint(0xEC4899)
-        case .image:
-            return tint(0xA855F7)
-        case .link:
-            return tint(0x0EA5E9)
-        case .file:
-            return tint(0xF97316)
-        case .color:
-            return tint(0xF43F5E)
-        case .code:
-            return tint(0x10B981)
+            return tint(0x8D8D92)
+        case .links:
+            return tint(0x2ACB4E)
+        case .colors:
+            return tint(0xFF4D6D)
         case .email:
-            return tint(0x22C55E)
+            return tint(0x6271FF)
         case .phone:
+            return tint(0x2EC4B6)
+        case .images:
+            return tint(0x0086FF)
+        case .videos:
+            return tint(0xFF3B30)
+        case .snippets:
+            return tint(0xF59E0B)
+        case .folders:
+            return tint(0x61ACDD)
+        case .files:
+            return tint(0xF4C430)
+        case .shortcuts:
+            return tint(0xF97316)
+        case .notes:
             return tint(0x14B8A6)
+        case .pinned:
+            return tint(0x0A84FF)
         }
     }
 

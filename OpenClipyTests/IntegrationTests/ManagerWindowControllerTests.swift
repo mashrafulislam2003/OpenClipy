@@ -28,8 +28,30 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
             representations: item.representations,
             isPinned: isPinned,
             categoryKey: item.categoryKey,
-            lastUsedAt: item.lastUsedAt
+            lastUsedAt: item.lastUsedAt,
+            collectionIDs: item.collectionIDs,
+            tagIDs: item.tagIDs,
+            notes: item.notes,
+            imageWidth: item.imageWidth,
+            imageHeight: item.imageHeight,
+            fileMetadata: item.fileMetadata,
+            isScreenshot: item.isScreenshot,
+            shortcut: item.shortcut
         )
+    }
+
+    func setNotes(_ notes: String?, for id: UUID) throws {
+        guard let index = items.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        items[index].notes = notes
+    }
+
+    func setShortcut(_ shortcut: HotKey?, for id: UUID) throws {
+        guard let index = items.firstIndex(where: { $0.id == id }) else {
+            return
+        }
+        items[index].shortcut = shortcut
     }
 
     func remove(id: UUID) throws {
@@ -57,7 +79,15 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
                 representations: item.representations,
                 isPinned: item.isPinned,
                 categoryKey: categoryKey,
-                lastUsedAt: item.lastUsedAt
+                lastUsedAt: item.lastUsedAt,
+                collectionIDs: item.collectionIDs,
+                tagIDs: item.tagIDs,
+                notes: item.notes,
+                imageWidth: item.imageWidth,
+                imageHeight: item.imageHeight,
+                fileMetadata: item.fileMetadata,
+                isScreenshot: item.isScreenshot,
+                shortcut: item.shortcut
             )
         }
     }
@@ -92,7 +122,15 @@ private final class FakeManagerHistory: ManagerHistoryProviding {
             representations: representations,
             isPinned: item.isPinned,
             categoryKey: item.categoryKey,
-            lastUsedAt: item.lastUsedAt
+            lastUsedAt: item.lastUsedAt,
+            collectionIDs: item.collectionIDs,
+            tagIDs: item.tagIDs,
+            notes: item.notes,
+            imageWidth: item.imageWidth,
+            imageHeight: item.imageHeight,
+            fileMetadata: item.fileMetadata,
+            isScreenshot: item.isScreenshot,
+            shortcut: item.shortcut
         )
         items[index] = updated
         return updated
@@ -308,7 +346,7 @@ final class ManagerWindowControllerTests: XCTestCase {
         ]
         controller.reloadSynchronously()
 
-        controller.selectCategory(.image)
+        controller.selectCategory(.images)
         XCTAssertEqual(controller.displayedItemCount, 1)
 
         controller.selectCategory(.pinned)
@@ -442,7 +480,7 @@ final class ManagerWindowControllerTests: XCTestCase {
             "code"
         )
 
-        controller.selectCategory(.code)
+        controller.selectCategory(.snippets)
         XCTAssertEqual(controller.displayedItemCount, 1)
 
         controller.selectItems(at: [0])

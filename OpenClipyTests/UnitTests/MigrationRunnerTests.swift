@@ -26,7 +26,7 @@ final class MigrationRunnerTests: XCTestCase {
     func testInitialMigrationCreatesSchema() throws {
         let applied = try MigrationRunner().migrate(database)
 
-        XCTAssertEqual(applied, 1)
+        XCTAssertEqual(applied, Int(StorageMigrations.latestVersion))
         XCTAssertEqual(try database.userVersion(), StorageMigrations.latestVersion)
 
         let tables = try database.query(
@@ -39,9 +39,12 @@ final class MigrationRunnerTests: XCTestCase {
     }
 
     func testMigrationIsIdempotent() throws {
-        XCTAssertEqual(try MigrationRunner().migrate(database), 1)
+        XCTAssertEqual(
+            try MigrationRunner().migrate(database),
+            Int(StorageMigrations.latestVersion)
+        )
         XCTAssertEqual(try MigrationRunner().migrate(database), 0)
-        XCTAssertEqual(try database.userVersion(), 1)
+        XCTAssertEqual(try database.userVersion(), StorageMigrations.latestVersion)
     }
 
     func testNewerDatabaseIsRejected() throws {

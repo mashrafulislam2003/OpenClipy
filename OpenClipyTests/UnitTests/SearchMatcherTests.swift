@@ -53,6 +53,18 @@ final class SearchMatcherTests: XCTestCase {
         XCTAssertEqual(results.count, 1)
     }
 
+    func testSearchesItemNotes() {
+        var noted = item("unrelated preview")
+        noted.notes = "Remember the launch checklist"
+        let results = SearchMatcher.search(
+            [noted, item("launch elsewhere")],
+            query: SearchQuery(text: "checklist"),
+            limit: 10
+        )
+        XCTAssertEqual(results.count, 1)
+        XCTAssertEqual(results.first?.notes, "Remember the launch checklist")
+    }
+
     func testFuzzySubsequenceMatches() {
         let results = SearchMatcher.search(
             [item("clipboard history"), item("unrelated")],

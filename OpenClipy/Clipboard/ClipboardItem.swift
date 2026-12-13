@@ -43,6 +43,18 @@ struct ClipboardRepresentation: Equatable {
     }
 }
 
+struct ClipboardFileMetadata: Equatable {
+    let isDirectory: Bool
+    let fileExtension: String?
+    let byteCount: Int64?
+
+    init(isDirectory: Bool, fileExtension: String?, byteCount: Int64?) {
+        self.isDirectory = isDirectory
+        self.fileExtension = fileExtension
+        self.byteCount = byteCount
+    }
+}
+
 struct ClipboardItem: Equatable {
     let id: UUID
     let primaryType: ClipboardContentType?
@@ -56,6 +68,12 @@ struct ClipboardItem: Equatable {
     var lastUsedAt: Date?
     var collectionIDs: [UUID]
     var tagIDs: [UUID]
+    var notes: String?
+    var imageWidth: Int?
+    var imageHeight: Int?
+    var fileMetadata: ClipboardFileMetadata?
+    var isScreenshot: Bool
+    var shortcut: HotKey?
 
     init(
         id: UUID = UUID(),
@@ -69,7 +87,13 @@ struct ClipboardItem: Equatable {
         categoryKey: String? = nil,
         lastUsedAt: Date? = nil,
         collectionIDs: [UUID] = [],
-        tagIDs: [UUID] = []
+        tagIDs: [UUID] = [],
+        notes: String? = nil,
+        imageWidth: Int? = nil,
+        imageHeight: Int? = nil,
+        fileMetadata: ClipboardFileMetadata? = nil,
+        isScreenshot: Bool = false,
+        shortcut: HotKey? = nil
     ) {
         self.id = id
         self.primaryType = primaryType
@@ -83,6 +107,12 @@ struct ClipboardItem: Equatable {
         self.lastUsedAt = lastUsedAt
         self.collectionIDs = collectionIDs
         self.tagIDs = tagIDs
+        self.notes = notes
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.fileMetadata = fileMetadata
+        self.isScreenshot = isScreenshot
+        self.shortcut = shortcut
     }
 
     func representation(ofType pasteboardType: String) -> ClipboardRepresentation? {

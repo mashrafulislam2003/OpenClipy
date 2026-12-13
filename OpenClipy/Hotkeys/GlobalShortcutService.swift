@@ -44,6 +44,109 @@ protocol ShortcutConfiguring: AnyObject {
     func resetShortcuts() throws
 }
 
+protocol ItemShortcutRegistering: AnyObject {
+    func setHandler(_ handler: @escaping (UUID) -> Void)
+    func register(_ hotKey: HotKey, for id: UUID) throws
+    func unregister(id: UUID)
+    func unregisterAll()
+}
+
+protocol ItemShortcutProviding: AnyObject {
+    func validate(_ hotKey: HotKey?, for id: UUID) throws
+    func shortcut(for id: UUID) -> HotKey?
+    func refresh()
+}
+
+final class ItemShortcutService: ItemShortcutProviding {
+    private let registrar: ItemShortcutRegistering
+    private let globalShortcuts: ShortcutConfiguring?
+    private let itemsProvider: () -> [ClipboardItem]
+    private let logger: Logging?
+    private var registered: [UUID: HotKey] = [:]
+
+    init(
+        registrar: ItemShortcutRegistering,
+        globalShortcuts: ShortcutConfiguring?,
+        itemsProvider: @escaping () -> [ClipboardItem],
+        logger: Logging? = nil
+    ) {
+        self.registrar = registrar
+        self.globalShortcuts = globalShortcuts
+        self.itemsProvider = itemsProvider
+        self.logger = logger
+    }
+
+    func start(onPaste: @escaping (UUID) -> Void) {
+        registrar.setHandler(onPaste)
+    }
+
+    func validate(_ hotKey: HotKey?, for id: UUID) throws {
+        guard let hotKey = hotKey else {
+            return
+        }
+        for action in ShortcutAction.allCases {
+            if globalShortcuts?.currentHotKey(for: action) == hotKey {
+                throw HotKeyError.registrationConflict
+            }
+        }
+        for (otherID, otherHotKey) in registered where otherID != id {
+            if otherHotKey == hotKey {
+                throw HotKeyError.registrationConflict
+            }
+        }
+    }
+
+    func shortcut(for id: UUID) -> HotKey? {
+        registered[id]
+    }
+
+    func refresh() {
+        let items = itemsProvider()
+        let shortcuts = Dictionary(
+            uniqueKeysWithValues: items.compactMap { item in
+                item.shortcut.map { (item.id, $0) }
+            }
+        )
+
+        let staleIDs = registered.compactMap { id, hotKey in
+            shortcuts[id] != hotKey ? id : nil
+        }
+        for id in staleIDs {
+            registrar.unregister(id: id)
+            registered.removeValue(forKey: id)
+        }
+
+        let pending = shortcuts.filter { id, hotKey in
+            registered[id] != hotKey
+        }
+        for (id, hotKey) in pending {
+            if registered[id] != nil {
+                registrar.unregister(id: id)
+                registered.removeValue(forKey: id)
+            }
+            do {
+                try validate(hotKey, for: id)
+                try registrar.register(hotKey, for: id)
+                registered[id] = hotKey
+            } catch {
+                logger?.log(
+                    LogEvent(
+                        category: "shortcuts",
+                        name: "item_shortcut_failed",
+                        level: .error,
+                        values: ["operation": .identifier("register_item")]
+                    )
+                )
+            }
+        }
+    }
+
+    func unregisterAll() {
+        registrar.unregisterAll()
+        registered.removeAll()
+    }
+}
+
 final class GlobalShortcutService: ShortcutConfiguring {
     private let registrar: ShortcutRegistering
     private let preferences: Preferences

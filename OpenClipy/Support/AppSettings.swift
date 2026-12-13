@@ -10,6 +10,7 @@ struct AppSettings: Equatable {
     var popupClosesAfterSelection: Bool = true
     var compactRows: Bool = false
     var sensitiveContentFilteringEnabled: Bool = true
+    var captureScreenshots: Bool = true
 
     static let `default` = AppSettings()
 

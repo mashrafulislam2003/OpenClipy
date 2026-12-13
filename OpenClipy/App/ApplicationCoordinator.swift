@@ -8,6 +8,9 @@ final class ApplicationCoordinator {
     private let mainMenuController = MainMenuController()
     private var settingsWindowController: SettingsWindowController?
     private var monitoringSubscription: EventSubscription?
+    private var historySubscription: EventSubscription?
+    private var workspaceObserver: NSObjectProtocol?
+    private var pasteTargetBundleIdentifier: String?
 
     private(set) var isRunning = false
 
@@ -28,7 +31,9 @@ final class ApplicationCoordinator {
             quickActions: environment.quickActions,
             historySettings: environment.settings,
             shortcuts: environment.shortcuts,
-            settings: environment.settings
+            settings: environment.settings,
+            itemShortcuts: environment.itemShortcuts,
+            dropImporter: environment.history
         )
         self.popupController = QuickPopupController(
             history: environment.history,
@@ -39,8 +44,13 @@ final class ApplicationCoordinator {
             attachments: environment.storage.attachments,
             logger: environment.logger,
             events: environment.events,
-            settings: environment.settings
+            settings: environment.settings,
+            tags: environment.organization,
+            importer: environment.history
         )
+        self.popupController.onOpenLibrary = { [weak self] in
+            self?.showManager()
+        }
     }
 
     func start() {
@@ -92,6 +102,31 @@ final class ApplicationCoordinator {
                 self?.showManager()
             }
         }
+        environment.itemShortcuts.start { [weak self] id in
+            self?.pasteItem(id)
+        }
+        environment.itemShortcuts.refresh()
+        historySubscription = environment.events.subscribe { [weak self] event in
+            guard event == .historyChanged else {
+                return
+            }
+            DispatchQueue.main.async {
+                self?.environment.itemShortcuts.refresh()
+            }
+        }
+        workspaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            guard let application = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+                as? NSRunningApplication,
+                let bundleIdentifier = application.bundleIdentifier,
+                bundleIdentifier != Bundle.main.bundleIdentifier else {
+                return
+            }
+            self?.pasteTargetBundleIdentifier = bundleIdentifier
+        }
     }
 
     func stop() {
@@ -102,8 +137,16 @@ final class ApplicationCoordinator {
         isRunning = false
         monitoringSubscription?.cancel()
         monitoringSubscription = nil
+        historySubscription?.cancel()
+        historySubscription = nil
+        if let workspaceObserver = workspaceObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+        }
+        workspaceObserver = nil
         environment.shortcuts.unregisterAll()
+        environment.itemShortcuts.unregisterAll()
         environment.capturePipeline.stop()
+        environment.screenshotMonitor.stop()
         settingsWindowController?.close()
         settingsWindowController = nil
         popupController.hide()
@@ -114,6 +157,16 @@ final class ApplicationCoordinator {
 
     func showPopup() {
         popupController.show()
+    }
+
+    private func pasteItem(_ id: UUID) {
+        guard let item = try? environment.history.item(id: id) else {
+            return
+        }
+        try? environment.paste.paste(
+            item,
+            targetBundleIdentifier: pasteTargetBundleIdentifier
+        )
     }
 
     func showSettings() {
@@ -147,9 +200,20 @@ final class ApplicationCoordinator {
     }
 
     private func applyConfigurationToUI() {
-        let enabled = environment.settings.current().monitoringEnabled
-        menuBarController.setMonitoringEnabled(enabled)
+        let settings = environment.settings.current()
+        menuBarController.setMonitoringEnabled(settings.monitoringEnabled)
         syncMonitoringFromSettings()
+        syncScreenshotMonitoring()
+    }
+
+    private func syncScreenshotMonitoring() {
+        let settings = environment.settings.current()
+        let shouldRun = settings.monitoringEnabled && settings.captureScreenshots
+        if shouldRun {
+            environment.screenshotMonitor.start()
+        } else {
+            environment.screenshotMonitor.stop()
+        }
     }
 
     private func syncMonitoringFromSettings() {

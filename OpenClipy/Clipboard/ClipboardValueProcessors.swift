@@ -41,6 +41,7 @@ struct FileReferenceInfo: Equatable {
     let displayName: String
     let isDirectory: Bool
     let exists: Bool
+    let byteCount: Int64?
 }
 
 enum FileReferenceInspector {
@@ -68,11 +69,18 @@ enum FileReferenceInspector {
 
             var isDirectory: ObjCBool = false
             let exists = fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory)
+            var byteCount: Int64?
+            if exists, !isDirectory.boolValue,
+               let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+               let size = attributes[.size] as? NSNumber {
+                byteCount = size.int64Value
+            }
             return FileReferenceInfo(
                 url: url,
                 displayName: url.lastPathComponent.isEmpty ? url.path : url.lastPathComponent,
                 isDirectory: exists ? isDirectory.boolValue : false,
-                exists: exists
+                exists: exists,
+                byteCount: byteCount
             )
         }
     }

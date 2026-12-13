@@ -13,4 +13,6 @@ protocol HistoryStore: AnyObject {
     func deleteAll() throws
     func count() throws -> Int
     func updateCategory(_ categoryKey: String?, for ids: [UUID]) throws
+    func updateNotes(_ notes: String?, for id: UUID) throws
+    func updateShortcut(_ shortcut: HotKey?, for id: UUID) throws
 }

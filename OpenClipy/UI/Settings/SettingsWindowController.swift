@@ -14,6 +14,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private var closeAfterSelectionCheckbox: NSButton?
     private var compactRowsCheckbox: NSButton?
     private var sensitiveFilteringCheckbox: NSButton?
+    private var screenshotCheckbox: NSButton?
     private var contentTypeCheckboxes: [ClipboardContentType: NSButton] = [:]
     private var bundleTable: NSTableView?
     private var bundleEmptyLabel: NSTextField?
@@ -211,6 +212,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         updated.popupClosesAfterSelection = closeAfterSelectionCheckbox?.state == .on
         updated.compactRows = compactRowsCheckbox?.state == .on
         updated.sensitiveContentFilteringEnabled = sensitiveFilteringCheckbox?.state == .on
+        updated.captureScreenshots = screenshotCheckbox?.state == .on
 
         guard let items = Int(itemsField?.stringValue ?? ""), items > 0 else {
             throw SettingsError.invalidHistoryItems
@@ -250,6 +252,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         closeAfterSelectionCheckbox?.state = current.popupClosesAfterSelection ? .on : .off
         compactRowsCheckbox?.state = current.compactRows ? .on : .off
         sensitiveFilteringCheckbox?.state = current.sensitiveContentFilteringEnabled ? .on : .off
+        screenshotCheckbox?.state = current.captureScreenshots ? .on : .off
 
         for (type, checkbox) in contentTypeCheckboxes {
             checkbox.state = current.excludedContentTypes.contains(type) ? .on : .off
@@ -555,6 +558,18 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
 
         let note = noteLabel("Limits apply to unpinned items. Pinned items are always kept.")
 
+        let screenshotCheckbox = NSButton(
+            checkboxWithTitle: "Add new screenshots from the macOS screenshot folder",
+            target: nil,
+            action: nil
+        )
+        screenshotCheckbox.setAccessibilityIdentifier("settings.captureScreenshots")
+        self.screenshotCheckbox = screenshotCheckbox
+        let screenshotNote = noteLabel(
+            "Screenshots are read locally and never uploaded. Only new files created "
+            + "while clipboard monitoring is enabled are added."
+        )
+
         return makePane(
             title: "Clipboard History",
             identifier: "settings.historyPane",
@@ -563,6 +578,9 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
                 labeledRow(title: "Maximum items", field: items),
                 labeledRow(title: "Retention days", field: days),
                 note,
+                NativeViewFactory.sectionHeader("Screenshots"),
+                screenshotCheckbox,
+                screenshotNote,
                 clearButton
             ]
         )

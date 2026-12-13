@@ -36,6 +36,14 @@ pre-release state, not published downloads.
   embedded and verifies installation/launch locally.
 - Draft static landing and release-status pages under `docs/`, plus a maintenance
   and community strategy covering triage, reviews, security, releases and roadmap.
+- Per-item notes, persisted image/file metadata (dimensions, folder/file kind,
+  extension, size), per-item paste shortcuts, and local screenshot-folder history
+  (schema v2).
+- Linkhiv-style Library categories backed by real data: Screenshots, Text, Links,
+  Colors, Email, Phone, Images, Videos, Snippets, Folders, Files, Shortcuts,
+  Notes and Pinned.
+- Drag clips out of the Library or Island into other apps, and drop files, images
+  or text onto either surface to add them to history.
 
 ### Changed
 
@@ -44,11 +52,12 @@ pre-release state, not published downloads.
 - Popup previews use two lines in a compact 72 pt block.
 - Manager grid cards and separators follow light/dark appearance at draw time.
 - Settings exclusions show an explicit empty state.
-- The Full Manager is redesigned as an adaptive dark-tuned dashboard: rounded
-  shared sidebar/list panel, colored category tiles, tag chips, hover copy/delete
-  row actions, a floating preview card and a "Click to paste" action. Behavior,
-  identifiers, the three-pane split view and 46/38 row heights are unchanged; the
-  Quick Popup and Settings keep their existing appearance.
+- The Full Manager follows Linkhiv's actual Clipboard Library: a soft neutral /
+  layered charcoal three-column layout with type-colored sidebar, metadata-rich
+  rows, tag pills, notes, per-item shortcuts and a floating preview card.
+- The Quick Popup is now a top-centered Clipboard Island: a compact horizontal
+  rail of clip cards with tag/type filter pills, search, selected preview,
+  keyboard navigation and an Open Library action. The surfaces remain separate.
 
 ### Fixed
 
@@ -76,7 +85,7 @@ pre-release state, not published downloads.
 ### Notes
 
 - No signed or notarized build and no public release.
-- XCTest has been executed locally (303 unit + 113 integration tests passing);
+- XCTest has been executed locally (310 unit + 115 integration tests passing);
   CI, macOS 10.13 and VoiceOver remain unvalidated.
 - Database encryption and secure erase are not implemented.
 

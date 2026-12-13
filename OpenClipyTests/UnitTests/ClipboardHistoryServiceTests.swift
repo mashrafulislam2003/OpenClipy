@@ -313,6 +313,53 @@ final class ClipboardHistoryServiceTests: XCTestCase {
         XCTAssertFalse(try service.recentItems(limit: 10).contains { $0.id == old.id })
     }
 
+    func testNotesAndShortcutPersistOnItem() throws {
+        let item = try service.record(snapshot: textSnapshot("noted"))
+        let shortcut = HotKey(keyCode: 9, modifiers: HotKey.command | HotKey.option)
+
+        try service.setNotes("Launch context", for: item.id)
+        try service.setShortcut(shortcut, for: item.id)
+
+        let fetched = try XCTUnwrap(service.item(id: item.id))
+        XCTAssertEqual(fetched.notes, "Launch context")
+        XCTAssertEqual(fetched.shortcut, shortcut)
+    }
+
+    func testScreenshotFolderImportsNewImages() throws {
+        let screenshotDirectory = directory.appendingPathComponent("Screenshots", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: screenshotDirectory,
+            withIntermediateDirectories: true
+        )
+        let png = try XCTUnwrap(TestImageFactory.png(width: 24, height: 12))
+        try png.write(to: screenshotDirectory.appendingPathComponent("Screenshot 2026-01-01.png"))
+
+        let monitor = ScreenshotFolderMonitor(
+            history: service,
+            logger: RecordingLogger(),
+            fileManager: .default
+        )
+        let snapshots = monitor.importNewFiles(
+            in: screenshotDirectory,
+            modifiedAfter: Date(timeIntervalSince1970: 0)
+        )
+        XCTAssertEqual(snapshots.count, 1)
+
+        let item = try service.record(snapshot: snapshots[0])
+        XCTAssertTrue(item.isScreenshot)
+        XCTAssertEqual(item.primaryType, .image)
+        XCTAssertEqual(item.imageWidth, 24)
+        XCTAssertEqual(item.imageHeight, 12)
+        XCTAssertEqual(item.source.bundleIdentifier, "com.apple.screencapture")
+
+        XCTAssertTrue(
+            monitor.importNewFiles(
+                in: screenshotDirectory,
+                modifiedAfter: Date(timeIntervalSince1970: 0)
+            ).isEmpty
+        )
+    }
+
     func testEmptySnapshotIsRejected() {
         XCTAssertThrowsError(try service.record(snapshot: ClipboardSnapshotItem(representations: [])))
     }

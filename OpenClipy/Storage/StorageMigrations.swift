@@ -7,7 +7,7 @@ struct StorageMigration {
 }
 
 enum StorageMigrations {
-    static let latestVersion: Int32 = 1
+    static let latestVersion: Int32 = 2
 
     static let all: [StorageMigration] = [
         StorageMigration(version: 1, name: "initial", apply: { database in
@@ -107,6 +107,22 @@ enum StorageMigrations {
                     PRIMARY KEY(entry_id, tag_id)
                 );
                 """
+            )
+        }),
+        StorageMigration(version: 2, name: "linkhiv_metadata", apply: { database in
+            try database.execute("ALTER TABLE entries ADD COLUMN notes TEXT;")
+            try database.execute("ALTER TABLE entries ADD COLUMN image_width INTEGER;")
+            try database.execute("ALTER TABLE entries ADD COLUMN image_height INTEGER;")
+            try database.execute("ALTER TABLE entries ADD COLUMN file_is_directory INTEGER;")
+            try database.execute("ALTER TABLE entries ADD COLUMN file_extension TEXT;")
+            try database.execute("ALTER TABLE entries ADD COLUMN file_size INTEGER;")
+            try database.execute(
+                "ALTER TABLE entries ADD COLUMN is_screenshot INTEGER NOT NULL DEFAULT 0;"
+            )
+            try database.execute("ALTER TABLE entries ADD COLUMN shortcut_key_code INTEGER;")
+            try database.execute("ALTER TABLE entries ADD COLUMN shortcut_modifiers INTEGER;")
+            try database.execute(
+                "CREATE INDEX idx_entries_is_screenshot ON entries(is_screenshot);"
             )
         })
     ]

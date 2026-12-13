@@ -25,6 +25,7 @@ struct ClipboardContentMetadata: Equatable {
     let imagePixelWidth: Int?
     let imagePixelHeight: Int?
     let fileReferenceCount: Int?
+    let fileReferences: [FileReferenceInfo]
     let colorHex: String?
     let processedAt: Date
 }

@@ -1860,3 +1860,66 @@ Settings and services are unchanged. See decision record 0011.
   identifier, split-view/toolbar, compact-row and new dashboard-control tests.
 - Dark and Light renders were inspected manually; VoiceOver and macOS 10.13
   runtime audits remain outstanding.
+
+## 39. Phase 27 implementation record — Linkhiv-inspired Library and Island
+
+Rebuilds the Manager and Quick Popup against Linkhiv's actual Clipboard Library
+and Clipboard Island while retaining OpenClipy's AppKit architecture and 10.13
+target. See decision record 0012.
+
+### 39.1 Data
+
+- Schema v2 adds notes, image dimensions, file folder/extension/size metadata,
+  a screenshot flag and per-item shortcut key/modifiers to `entries`.
+- `ClipboardHistoryService.record` now persists `ClipboardContentMetadata` image
+  and file reference information instead of discarding it.
+- `ScreenshotFolderMonitor` (in `Clipboard/PasteboardMonitor.swift`) resolves the
+  macOS screenshot folder, watches it with a dispatch file-system source and
+  imports new supported images as screenshot history items. It runs only while
+  monitoring and the `captureScreenshots` setting are enabled.
+- `ItemShortcutService` + `ItemCarbonHotKeyRegistrar` register per-item shortcuts
+  with UUID-keyed Carbon IDs, validate conflicts against the two global shortcuts,
+  and paste through `ClipboardPasteService`.
+- `SearchMatcher` folds item notes into its haystack.
+
+### 39.2 Manager
+
+- `ManagerCategory` now exposes 15 Linkhiv-style categories, all backed by real
+  data: All, Screenshots, Text, Links, Colors, Email, Phone, Images, Videos,
+  Snippets, Folders, Files, Shortcuts, Notes, Pinned.
+- Sidebar: Linkhiv type colors/tiles, no heading, 240 pt preferred width.
+- List rows: thumbnail/content tile, title, metadata subtitle (file size/kind or
+  image dimensions, relative time, source app, note/shortcut indicators), source
+  app icon, pin and hover copy/delete; soft blue selection.
+- Header: List/Grid and tinted tag pills. Bottom bar: item count, search,
+  date/application filters and utility icons.
+- Detail: large media/text card, metadata line, tag chips, notes editor,
+  per-item shortcut recorder, copy/pin/delete/organize/clear actions and paste.
+- RTF/HTML previews use `NSAttributedString` document import; file rows show a
+  local name/kind/size/path preview.
+
+### 39.3 Quick Popup
+
+- `PopupLayout.defaultSize` is 780×300 with a 12 pt top inset.
+- A top-centered, rounded, near-black island surface hosts brand/count/search,
+  Open Library, tag pills, type filter pills (with a More menu for the remaining
+  types), a horizontal `NSCollectionView` rail of `IslandCardItem`s, a selected
+  preview strip and a hint footer.
+- Arrow keys move the rail; Return pastes; ⌘C/⌘P/⌘F/⌘O/Escape keep their roles.
+  Selection, copy/pin/delete and status strings are unchanged.
+
+### 39.4 Drag and drop
+
+- `ClipboardDragPayload` builds pasteboard items from all representations and a
+  custom history-item marker; used by Manager list/grid and the Island rail.
+- Both surfaces register file/image/text drops and import them through
+  `ClipboardHistoryService`, ignoring internal re-drops.
+
+### 39.5 Compatibility and verification
+
+- Only 10.13-safe APIs; appearance drawing guarded to 10.14+, dynamic appearance
+  fallback to light on 10.13.
+- 310 unit + 115 integration tests pass; Release build with
+  `MACOSX_DEPLOYMENT_TARGET = 10.13` succeeds. Dark/Light renders of the Library
+  and Island were compared with the Linkhiv reference images. macOS 10.13 runtime
+  and VoiceOver remain unverified.

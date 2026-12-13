@@ -118,3 +118,133 @@ final class CarbonHotKeyRegistrar: ShortcutRegistering {
         )
     }
 }
+
+final class ItemCarbonHotKeyRegistrar: ItemShortcutRegistering {
+    private var references: [UUID: EventHotKeyRef] = [:]
+    private var idsByUUID: [UUID: UInt32] = [:]
+    private var uuidsByID: [UInt32: UUID] = [:]
+    private var nextID: UInt32 = 1
+    private var eventHandler: EventHandlerRef?
+    private var handler: ((UUID) -> Void)?
+
+    private static let signature: OSType = 0x4F_43_49_49
+
+    func setHandler(_ handler: @escaping (UUID) -> Void) {
+        self.handler = handler
+        installEventHandlerIfNeeded()
+    }
+
+    func register(_ hotKey: HotKey, for id: UUID) throws {
+        installEventHandlerIfNeeded()
+
+        let identifier: UInt32
+        if let existing = idsByUUID[id] {
+            identifier = existing
+            if let reference = references[id] {
+                UnregisterEventHotKey(reference)
+                references.removeValue(forKey: id)
+            }
+        } else {
+            identifier = nextID
+            nextID += 1
+            idsByUUID[id] = identifier
+            uuidsByID[identifier] = id
+        }
+
+        let eventHotKeyID = EventHotKeyID(signature: Self.signature, id: identifier)
+        var reference: EventHotKeyRef?
+        let status = RegisterEventHotKey(
+            hotKey.keyCode,
+            hotKey.modifiers,
+            eventHotKeyID,
+            GetApplicationEventTarget(),
+            0,
+            &reference
+        )
+
+        guard status == noErr, let registered = reference else {
+            throw HotKeyError.registrationConflict
+        }
+        references[id] = registered
+    }
+
+    func unregister(id: UUID) {
+        if let reference = references.removeValue(forKey: id) {
+            UnregisterEventHotKey(reference)
+        }
+        if let identifier = idsByUUID.removeValue(forKey: id) {
+            uuidsByID.removeValue(forKey: identifier)
+        }
+    }
+
+    func unregisterAll() {
+        for reference in references.values {
+            UnregisterEventHotKey(reference)
+        }
+        references.removeAll()
+        idsByUUID.removeAll()
+        uuidsByID.removeAll()
+    }
+
+    deinit {
+        unregisterAll()
+        if let eventHandler = eventHandler {
+            RemoveEventHandler(eventHandler)
+        }
+    }
+
+    fileprivate func handle(identifier: UInt32) {
+        guard let id = uuidsByID[identifier] else {
+            return
+        }
+        handler?(id)
+    }
+
+    private func installEventHandlerIfNeeded() {
+        guard eventHandler == nil else {
+            return
+        }
+
+        var eventType = EventTypeSpec(
+            eventClass: OSType(kEventClassKeyboard),
+            eventKind: UInt32(kEventHotKeyPressed)
+        )
+
+        let callback: EventHandlerUPP = { _, event, userData in
+            guard let event = event, let userData = userData else {
+                return OSStatus(eventNotHandledErr)
+            }
+
+            let registrar = Unmanaged<ItemCarbonHotKeyRegistrar>
+                .fromOpaque(userData)
+                .takeUnretainedValue()
+
+            var identifier = EventHotKeyID()
+            let status = GetEventParameter(
+                event,
+                EventParamName(kEventParamDirectObject),
+                EventParamType(typeEventHotKeyID),
+                nil,
+                MemoryLayout<EventHotKeyID>.size,
+                nil,
+                &identifier
+            )
+
+            guard status == noErr else {
+                return OSStatus(eventNotHandledErr)
+            }
+
+            registrar.handle(identifier: identifier.id)
+            return noErr
+        }
+
+        InstallEventHandler(
+            GetApplicationEventTarget(),
+            callback,
+            1,
+            &eventType,
+            Unmanaged.passUnretained(self).toOpaque(),
+            &eventHandler
+        )
+    }
+}

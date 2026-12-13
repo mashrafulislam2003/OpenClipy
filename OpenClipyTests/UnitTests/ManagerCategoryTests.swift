@@ -6,7 +6,11 @@ final class ManagerCategoryTests: XCTestCase {
         _ preview: String,
         type: ClipboardContentType?,
         pinned: Bool = false,
-        categoryKey: String? = nil
+        categoryKey: String? = nil,
+        fileMetadata: ClipboardFileMetadata? = nil,
+        isScreenshot: Bool = false,
+        notes: String? = nil,
+        shortcut: HotKey? = nil
     ) -> ClipboardItem {
         ClipboardItem(
             primaryType: type,
@@ -15,17 +19,23 @@ final class ManagerCategoryTests: XCTestCase {
             contentFingerprint: "fp-\(preview)",
             representations: [],
             isPinned: pinned,
-            categoryKey: categoryKey
+            categoryKey: categoryKey,
+            notes: notes,
+            fileMetadata: fileMetadata,
+            isScreenshot: isScreenshot,
+            shortcut: shortcut
         )
     }
 
     func testTitlesAndContentTypes() {
-        XCTAssertEqual(ManagerCategory.all.title, "All Items")
+        XCTAssertEqual(ManagerCategory.all.title, "All")
+        XCTAssertEqual(ManagerCategory.screenshots.title, "Screenshots")
         XCTAssertEqual(ManagerCategory.pinned.title, "Pinned")
-        XCTAssertEqual(ManagerCategory.image.title, "Images")
+        XCTAssertEqual(ManagerCategory.images.title, "Images")
+        XCTAssertEqual(ManagerCategory.snippets.title, "Snippets")
         XCTAssertNil(ManagerCategory.all.contentType)
         XCTAssertNil(ManagerCategory.pinned.contentType)
-        XCTAssertEqual(ManagerCategory.link.contentType, .link)
+        XCTAssertEqual(ManagerCategory.links.contentType, .link)
     }
 
     func testFilteringByCategory() {
@@ -37,10 +47,10 @@ final class ManagerCategoryTests: XCTestCase {
         ]
 
         XCTAssertEqual(ManagerFilter.items(items, in: .all).count, 4)
-        XCTAssertEqual(ManagerFilter.items(items, in: .image).count, 2)
+        XCTAssertEqual(ManagerFilter.items(items, in: .images).count, 2)
         XCTAssertEqual(ManagerFilter.items(items, in: .pinned).count, 1)
-        XCTAssertEqual(ManagerFilter.items(items, in: .link).count, 1)
-        XCTAssertTrue(ManagerFilter.items(items, in: .color).isEmpty)
+        XCTAssertEqual(ManagerFilter.items(items, in: .links).count, 1)
+        XCTAssertTrue(ManagerFilter.items(items, in: .colors).isEmpty)
     }
 
     func testCounts() {
@@ -54,26 +64,30 @@ final class ManagerCategoryTests: XCTestCase {
         XCTAssertEqual(counts[.all], 3)
         XCTAssertEqual(counts[.text], 2)
         XCTAssertEqual(counts[.pinned], 1)
-        XCTAssertEqual(counts[.image], 1)
-        XCTAssertEqual(counts[.html], 0)
+        XCTAssertEqual(counts[.images], 1)
         XCTAssertEqual(counts[.email], 0)
     }
 
-    func testAllCategoriesAreListedInStableOrder() {
-        XCTAssertEqual(ManagerCategory.allCases.first, .all)
-        XCTAssertEqual(ManagerCategory.allCases[1], .pinned)
-        XCTAssertEqual(ManagerCategory.allCases.count, 12)
-        XCTAssertEqual(ManagerCategory.allCases.suffix(3), [.code, .email, .phone])
+    func testAllCategoriesAreListedInStableLinkhivOrder() {
+        XCTAssertEqual(
+            ManagerCategory.allCases,
+            [
+                .all, .screenshots, .text, .links, .colors, .email, .phone,
+                .images, .videos, .snippets, .folders, .files, .shortcuts,
+                .notes, .pinned
+            ]
+        )
+        XCTAssertEqual(ManagerCategory.allCases.count, 15)
     }
 
     func testPatternCategoriesMatchCategoryKey() {
         let email = item("mail", type: .text, categoryKey: "email")
-        let code = item("code", type: .text, categoryKey: "code")
+        let snippet = item("code", type: .text, categoryKey: "code")
         let plain = item("plain", type: .text)
 
-        XCTAssertEqual(ManagerFilter.items([email, code, plain], in: .email).count, 1)
-        XCTAssertEqual(ManagerFilter.items([email, code, plain], in: .code).count, 1)
-        XCTAssertEqual(ManagerFilter.items([email, code, plain], in: .text).count, 1)
+        XCTAssertEqual(ManagerFilter.items([email, snippet, plain], in: .email).count, 1)
+        XCTAssertEqual(ManagerFilter.items([email, snippet, plain], in: .snippets).count, 1)
+        XCTAssertEqual(ManagerFilter.items([email, snippet, plain], in: .text).count, 1)
     }
 
     func testPatternCategoriesExcludePlainContent() {
@@ -81,5 +95,48 @@ final class ManagerCategoryTests: XCTestCase {
 
         XCTAssertTrue(ManagerFilter.items([plain], in: .email).isEmpty)
         XCTAssertTrue(ManagerFilter.items([plain], in: .phone).isEmpty)
+    }
+
+    func testLinkhivDerivedCategories() {
+        let screenshot = item("shot", type: .image, isScreenshot: true)
+        let image = item("image", type: .image)
+        let video = item(
+            "movie",
+            type: .file,
+            fileMetadata: ClipboardFileMetadata(
+                isDirectory: false,
+                fileExtension: "mov",
+                byteCount: 10
+            )
+        )
+        let folder = item(
+            "folder",
+            type: .file,
+            fileMetadata: ClipboardFileMetadata(
+                isDirectory: true,
+                fileExtension: nil,
+                byteCount: nil
+            )
+        )
+        let file = item(
+            "doc",
+            type: .file,
+            fileMetadata: ClipboardFileMetadata(
+                isDirectory: false,
+                fileExtension: "pdf",
+                byteCount: 10
+            )
+        )
+        let noted = item("noted", type: .text, notes: "context")
+        let shortcut = item("shortcut", type: .text, shortcut: HotKey(keyCode: 9, modifiers: HotKey.command))
+        let items = [screenshot, image, video, folder, file, noted, shortcut]
+
+        XCTAssertEqual(ManagerFilter.items(items, in: .screenshots), [screenshot])
+        XCTAssertEqual(ManagerFilter.items(items, in: .images), [image])
+        XCTAssertEqual(ManagerFilter.items(items, in: .videos), [video])
+        XCTAssertEqual(ManagerFilter.items(items, in: .folders), [folder])
+        XCTAssertEqual(ManagerFilter.items(items, in: .files), [file])
+        XCTAssertEqual(ManagerFilter.items(items, in: .notes), [noted])
+        XCTAssertEqual(ManagerFilter.items(items, in: .shortcuts), [shortcut])
     }
 }

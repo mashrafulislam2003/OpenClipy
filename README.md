@@ -84,26 +84,36 @@ system Reduce Motion preference are respected.
 - Multiple pasteboard representations preserved for a single entry.
 - Deduplication with newest-first ordering.
 - Images and binary representations stored as content-addressed attachments.
+- Optional local screenshot-folder history (new macOS screenshots only).
 - Default limits: 500 items and 7-day retention. Pinned items are exempt from both
   and do not count toward the item limit.
 
 ### Access
 
-- **Quick Popup** (`⌥⌘V`): search, two-line preview, image/color previews and
-  keyboard-first selection.
-- **Full Manager** (`⌥⌘M`): list and grid modes, category sidebar, collections,
-  tags, multi-select bulk actions and a detail preview pane.
+- **Clipboard Island** (`⌥⌘V`): a top-centered horizontal rail of recent clips with
+  search, tag/type filter pills, content previews, keyboard navigation and direct
+  paste. `⌘O` opens the Library.
+- **Full Manager** (`⌥⌘M`): the Linkhiv-inspired Library with type sidebar,
+  searchable history, image/file metadata, notes, tags/collections, a floating
+  preview card and a prominent paste action.
 - Press `↩` to paste the selected item straight into the previous app
   (Accessibility permission required); `⌘C` copies it to the clipboard instead.
+- Drag clips out into other apps, or drop files/images/text onto the Library or
+  Island to add them to history.
 - Pause or resume monitoring from the menu bar or Settings.
 
 ### Search and organization
 
-- Instant exact, prefix, word-boundary, substring and subsequence-fuzzy matching.
+- Instant exact, prefix, word-boundary, substring and subsequence-fuzzy matching,
+  including per-item notes.
 - Filters for content type, date range, application, category, collection and tag.
-- Automatic content categories with manual re-categorization.
-- Pinned items, named collections and custom tags.
-- Text editing, code language labels, color utilities and local quick actions.
+- Linkhiv-style categories backed by real data: Screenshots, Text, Links, Colors,
+  Email, Phone, Images, Videos, Snippets, Folders, Files, Shortcuts, Notes and
+  Pinned.
+- Per-item notes, custom tags, named collections, pins and per-item paste
+  shortcuts.
+- Text editing, rich-text/HTML previews, file/folder metadata, code language
+  labels, color utilities and local quick actions.
 
 ### Privacy
 

@@ -1,6 +1,6 @@
 import AppKit
 
-final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSource, NSTableViewDelegate {
+final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate {
     private let history: PopupHistoryProviding
     private let searchService: ClipboardSearching?
     private let writer: ClipboardItemWriting
@@ -14,9 +14,18 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private let previewQueue: DispatchQueue
     private let itemLimit: Int
     private let settings: SettingsReading?
+    private let tagProvider: PopupTagProviding?
+    private let importer: PopupItemImporting?
 
     private var panel: QuickPopupPanel?
     private var tableView: NSTableView?
+    private var collectionView: NSCollectionView?
+    private var filterCategory: ManagerCategory = .all
+    private var selectedTagID: UUID?
+    private var filterStack: NSStackView?
+    private var tagStrip: NSStackView?
+    private var tags: [ClipboardTag] = []
+    var onOpenLibrary: (() -> Void)?
     private var scrollView: NSScrollView?
     private var searchField: NSSearchField?
     private var statusLabel: NSTextField?
@@ -55,7 +64,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         loadQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.load", qos: .userInitiated),
         previewQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.preview", qos: .utility),
         itemLimit: Int = 100,
-        settings: SettingsReading? = nil
+        settings: SettingsReading? = nil,
+        tags: PopupTagProviding? = nil,
+        importer: PopupItemImporting? = nil
     ) {
         self.history = history
         self.searchService = search
@@ -70,6 +81,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.previewQueue = previewQueue
         self.itemLimit = itemLimit
         self.settings = settings
+        self.tagProvider = tags
+        self.importer = importer
         super.init()
         observePasteTargetChanges()
     }
@@ -95,8 +108,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         position(panel)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
-        if let tableView = tableView {
-            panel.makeFirstResponder(tableView)
+        reloadTags()
+        if let collectionView = collectionView {
+            panel.makeFirstResponder(collectionView)
         }
         installGlobalMonitor()
         subscribeToHistoryChanges()
@@ -119,6 +133,92 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
     func numberOfRows(in tableView: NSTableView) -> Int {
         items.count
+    }
+
+    func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
+        items.count
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        itemForRepresentedObjectAt indexPath: IndexPath
+    ) -> NSCollectionViewItem {
+        let item = collectionView.makeItem(
+            withIdentifier: IslandCardItem.reuseIdentifier,
+            for: indexPath
+        )
+        if let card = item as? IslandCardItem, indexPath.item < items.count {
+            card.configure(with: items[indexPath.item])
+        }
+        return item
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        didSelectItemsAt indexPaths: Set<IndexPath>
+    ) {
+        if let index = indexPaths.first?.item {
+            selectedIndex = index
+        }
+        updatePreviewForSelection()
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        pasteboardWriterForItemAt indexPath: IndexPath
+    ) -> NSPasteboardWriting? {
+        guard indexPath.item < items.count else {
+            return nil
+        }
+        return ClipboardDragPayload.pasteboardItem(
+            for: items[indexPath.item].item,
+            attachments: attachments
+        )
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        validateDrop draggingInfo: NSDraggingInfo,
+        proposedIndexPath proposedDropIndexPath: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
+        dropOperation proposedDropOperation: UnsafeMutablePointer<NSCollectionView.DropOperation>
+    ) -> NSDragOperation {
+        importer != nil ? .copy : []
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        acceptDrop draggingInfo: NSDraggingInfo,
+        indexPath: IndexPath,
+        dropOperation: NSCollectionView.DropOperation
+    ) -> Bool {
+        importDroppedItems(from: draggingInfo)
+    }
+
+    private func importDroppedItems(from info: NSDraggingInfo) -> Bool {
+        guard let importer = importer else {
+            return false
+        }
+        let pasteboard = info.draggingPasteboard
+        if pasteboard.types?.contains(ClipboardDragPayload.historyItemType) == true {
+            return false
+        }
+        let snapshots = ClipboardDragPayload.snapshots(from: pasteboard)
+        guard !snapshots.isEmpty else {
+            return false
+        }
+
+        var imported = 0
+        for snapshot in snapshots {
+            if (try? importer.record(snapshot: snapshot)) != nil {
+                imported += 1
+            }
+        }
+        guard imported > 0 else {
+            return false
+        }
+        reloadSynchronously()
+        showStatus("Imported \(imported) item\(imported == 1 ? "" : "s")")
+        return true
     }
 
     func tableView(
@@ -157,6 +257,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             return
         }
 
+        reloadTags()
         generation += 1
         let currentGeneration = generation
         let query = makeQuery()
@@ -179,6 +280,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     func reloadSynchronously() {
+        reloadTags()
         generation += 1
         let query = makeQuery()
         apply(loadItems(for: query), query: query)
@@ -200,28 +302,41 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     private func applyAppearanceSettings() {
-        tableView?.rowHeight = settings?.current().compactRows == true
-            ? AppMetrics.compactRowHeight
-            : AppMetrics.listRowHeight
+        collectionView?.reloadData()
     }
 
     private func makeQuery() -> SearchQuery {
-        SearchQuery(text: searchField?.stringValue ?? "")
+        var filters = SearchFilters()
+        if let selectedTagID = selectedTagID,
+           let tag = tags.first(where: { $0.id == selectedTagID }) {
+            filters.tagNames = [tag.normalizedName]
+        }
+        return SearchQuery(text: searchField?.stringValue ?? "", filters: filters)
     }
 
     private func loadItems(for query: SearchQuery) -> Result<[ClipboardItem], AppError> {
         do {
             let limit = currentItemLimit
-
+            let rawItems: [ClipboardItem]
             if !query.trimmedText.isEmpty, let searchService = searchService {
-                return .success(try searchService.search(query, limit: limit))
+                rawItems = try searchService.search(query, limit: limit)
+            } else {
+                let recent = try history.recentItems(limit: limit)
+                rawItems = query.trimmedText.isEmpty
+                    ? recent
+                    : SearchMatcher.search(recent, query: query, limit: limit)
             }
 
-            let recent = try history.recentItems(limit: limit)
-            if query.trimmedText.isEmpty {
-                return .success(recent)
+            let filtered = rawItems.filter { item in
+                guard filterCategory.matches(item) else {
+                    return false
+                }
+                if let selectedTagID = selectedTagID {
+                    return item.tagIDs.contains(selectedTagID)
+                }
+                return true
             }
-            return .success(SearchMatcher.search(recent, query: query, limit: limit))
+            return .success(filtered)
         } catch let error as AppError {
             return .failure(error)
         } catch {
@@ -250,9 +365,15 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
 
         selectedIndex = index
-        if let tableView = tableView {
-            tableView.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false)
-        }
+        let indexPath = IndexPath(item: index, section: 0)
+        collectionView?.selectItems(
+            at: [indexPath],
+            scrollPosition: .nearestHorizontalEdge
+        )
+        collectionView?.scrollToItems(
+            at: [indexPath],
+            scrollPosition: .nearestHorizontalEdge
+        )
         updatePreviewForSelection()
     }
 
@@ -442,17 +563,19 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
 
         setLoading(false)
-        applyAppearanceSettings()
-        tableView?.reloadData()
+        collectionView?.reloadData()
 
         if items.isEmpty {
             selectedIndex = -1
-            tableView?.deselectAll(nil)
+            collectionView?.deselectAll(nil)
             showStatus(emptyMessage(for: query))
         } else {
             selectedIndex = 0
-            tableView?.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
-            tableView?.scrollRowToVisible(0)
+            let indexPath = IndexPath(item: 0, section: 0)
+            collectionView?.selectItems(
+                at: [indexPath],
+                scrollPosition: .nearestHorizontalEdge
+            )
             hideStatus()
         }
 
@@ -514,7 +637,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     private func updatePreviewForSelection() {
-        let row = tableView.map { $0.selectedRow >= 0 ? $0.selectedRow : selectedIndex } ?? selectedIndex
+        let collectionRow = collectionView?.selectionIndexPaths.first?.item
+        let row = collectionRow ?? selectedIndex
         guard row >= 0, row < items.count else {
             clearPreview()
             return
@@ -727,6 +851,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.onCopyShortcut = { [weak self] in self?.restoreSelection() }
         panel.onSearchShortcut = { [weak self] in self?.focusSearch() }
         panel.onPinShortcut = { [weak self] in self?.togglePinSelection() }
+        panel.onMoveSelection = { [weak self] delta in self?.moveSelection(by: delta) }
+        panel.onOpenLibrary = { [weak self] in self?.onOpenLibrary?() }
         panel.contentView = makeContentView()
         panel.configureRoundedChrome()
 
@@ -758,23 +884,44 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             effectView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         ])
 
+        let islandBackground = ThemedPanelView()
+        islandBackground.fill = AppPalette.islandSurface
+        islandBackground.corners = .all
+        islandBackground.cornerRadius = QuickPopupPanel.cornerRadius
+        islandBackground.translatesAutoresizingMaskIntoConstraints = false
+        effectView.addSubview(islandBackground)
+        NSLayoutConstraint.activate([
+            islandBackground.topAnchor.constraint(equalTo: effectView.topAnchor),
+            islandBackground.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
+            islandBackground.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
+            islandBackground.bottomAnchor.constraint(equalTo: effectView.bottomAnchor)
+        ])
+
+        let brandTile = IconTileView()
+        brandTile.configure(
+            symbolName: "square.grid.2x2.fill",
+            fallback: "O",
+            tint: AppPalette.tagBlue.resolved(for: effectView.effectiveAppearance),
+            accessibleText: "OpenClipy"
+        )
+
         let titleLabel = NSTextField(labelWithString: "OpenClipy")
-        titleLabel.font = AppTypography.headline
+        titleLabel.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+        titleLabel.textColor = AppPalette.preferredText.resolved(for: effectView.effectiveAppearance)
 
         let countLabel = NSTextField(labelWithString: "")
-        countLabel.font = AppTypography.subheadline
-        countLabel.textColor = AppColors.secondaryLabel
-        countLabel.alignment = .right
+        countLabel.font = AppTypography.footnote
+        countLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
         countLabel.setAccessibilityIdentifier("popup.count")
 
         let header = NSView()
-        header.addSubview(titleLabel)
-        header.addSubview(countLabel)
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        countLabel.translatesAutoresizingMaskIntoConstraints = false
+        for view in [brandTile, titleLabel, countLabel] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            header.addSubview(view)
+        }
 
         let searchField = NSSearchField()
-        searchField.placeholderString = "Search clipboard history"
+        searchField.placeholderString = "Search…"
         searchField.setAccessibilityLabel("Search clipboard history")
         searchField.setAccessibilityIdentifier("popup.search")
         searchField.delegate = self
@@ -782,38 +929,98 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         searchField.sendsSearchStringImmediately = false
         self.searchField = searchField
 
-        let previewContainer = makePreviewContainer()
+        let openLibrary = IconActionButton(
+            symbolName: "macwindow",
+            fallbackTitle: "Library",
+            accessibilityLabel: "Open clipboard library",
+            target: self,
+            action: #selector(openLibraryTapped)
+        )
+        openLibrary.setAccessibilityIdentifier("popup.openLibrary")
 
-        let tableView = NSTableView()
-        tableView.headerView = nil
-        tableView.rowHeight = AppMetrics.listRowHeight
-        tableView.intercellSpacing = .zero
-        tableView.backgroundColor = .clear
-        tableView.focusRingType = .none
-        tableView.selectionHighlightStyle = .regular
-        tableView.delegate = self
-        tableView.dataSource = self
-        tableView.target = self
-        tableView.doubleAction = #selector(tableDoubleClicked)
-        tableView.setAccessibilityLabel("Clipboard history")
-        tableView.setAccessibilityIdentifier("popup.list")
+        let filterRow = NSView()
+        let tagStack = NSStackView()
+        tagStack.orientation = .horizontal
+        tagStack.spacing = 6
+        tagStack.alignment = .centerY
+        tagStack.setAccessibilityIdentifier("popup.tags")
+        tagStrip = tagStack
+
+        let filterStack = NSStackView()
+        filterStack.orientation = .horizontal
+        filterStack.spacing = 6
+        filterStack.alignment = .centerY
+        filterStack.setAccessibilityIdentifier("popup.filters")
+        self.filterStack = filterStack
+
+        for view in [tagStack, filterStack] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            filterRow.addSubview(view)
+        }
+
+        let layout = NSCollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.itemSize = NSSize(
+            width: AppMetrics.islandCardWidth,
+            height: AppMetrics.islandCardHeight
+        )
+        layout.minimumInteritemSpacing = 8
+        layout.minimumLineSpacing = 8
+        layout.sectionInset = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+
+        let collection = NSCollectionView()
+        collection.collectionViewLayout = layout
+        collection.dataSource = self
+        collection.delegate = self
+        collection.isSelectable = true
+        collection.allowsMultipleSelection = false
+        collection.allowsEmptySelection = true
+        collection.backgroundColors = [.clear]
+        collection.register(
+            IslandCardItem.self,
+            forItemWithIdentifier: IslandCardItem.reuseIdentifier
+        )
+        collection.setAccessibilityLabel("Clipboard history")
+        collection.setAccessibilityIdentifier("popup.list")
+        collection.registerForDraggedTypes([.fileURL, .png, .tiff, .string])
         let menu = NSMenu()
         menu.delegate = self
-        tableView.menu = menu
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("item"))
-        column.resizingMask = .autoresizingMask
-        tableView.addTableColumn(column)
+        collection.menu = menu
+        let doubleClick = NSClickGestureRecognizer(
+            target: self,
+            action: #selector(tableDoubleClicked)
+        )
+        doubleClick.numberOfClicksRequired = 2
+        collection.addGestureRecognizer(doubleClick)
+        self.collectionView = collection
 
         let scrollView = NSScrollView()
-        scrollView.documentView = tableView
-        scrollView.hasVerticalScroller = true
+        scrollView.documentView = collection
+        scrollView.hasVerticalScroller = false
+        scrollView.hasHorizontalScroller = true
+        scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         scrollView.scrollerStyle = .overlay
+        self.scrollView = scrollView
+
+        let previewTextLabel = NSTextField(wrappingLabelWithString: "")
+        previewTextLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        previewTextLabel.textColor = AppPalette.preferredText.resolved(for: effectView.effectiveAppearance)
+        previewTextLabel.maximumNumberOfLines = 2
+        previewTextLabel.lineBreakMode = .byTruncatingTail
+        previewTextLabel.setAccessibilityIdentifier("popup.preview")
+        self.previewTextLabel = previewTextLabel
+
+        let previewMetaLabel = NSTextField(labelWithString: "")
+        previewMetaLabel.font = AppTypography.footnote
+        previewMetaLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
+        previewMetaLabel.lineBreakMode = .byTruncatingTail
+        self.previewMetaLabel = previewMetaLabel
 
         let statusLabel = NSTextField(labelWithString: "")
         statusLabel.alignment = .center
-        statusLabel.textColor = AppColors.secondaryLabel
+        statusLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
         statusLabel.font = AppTypography.callout
         statusLabel.maximumNumberOfLines = 2
         statusLabel.isHidden = true
@@ -827,44 +1034,71 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         spinner.isHidden = true
 
         let hintLabel = NSTextField(
-            labelWithString: "↑ ↓ navigate    ↩ paste    ⌘C copy    ⌘P pin    esc close"
+            labelWithString: "← → navigate    ↩ paste    ⌘C copy    ⌘P pin    esc close"
         )
         hintLabel.alignment = .center
         hintLabel.font = AppTypography.footnote
-        hintLabel.textColor = AppColors.secondaryLabel
+        hintLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
         hintLabel.setAccessibilityIdentifier("popup.hint")
 
-        for view in [header, searchField, previewContainer, scrollView, statusLabel, spinner, hintLabel] {
-            effectView.addSubview(view)
+        for view in [
+            header, searchField, openLibrary, filterRow, scrollView,
+            previewTextLabel, previewMetaLabel, statusLabel, spinner, hintLabel
+        ] {
             view.translatesAutoresizingMaskIntoConstraints = false
+            effectView.addSubview(view)
         }
 
         NSLayoutConstraint.activate([
             header.topAnchor.constraint(equalTo: effectView.topAnchor, constant: 12),
-            header.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            header.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            header.heightAnchor.constraint(equalToConstant: 20),
+            header.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 14),
+            header.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -14),
+            header.heightAnchor.constraint(equalToConstant: 26),
 
-            titleLabel.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            brandTile.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            brandTile.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            brandTile.widthAnchor.constraint(equalToConstant: 22),
+            brandTile.heightAnchor.constraint(equalToConstant: 22),
+            titleLabel.leadingAnchor.constraint(equalTo: brandTile.trailingAnchor, constant: 7),
             titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            countLabel.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            countLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
             countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            countLabel.leadingAnchor.constraint(greaterThanOrEqualTo: titleLabel.trailingAnchor, constant: 8),
 
-            searchField.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 8),
-            searchField.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            searchField.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            searchField.heightAnchor.constraint(equalToConstant: 26),
+            searchField.centerXAnchor.constraint(equalTo: header.centerXAnchor),
+            searchField.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            searchField.widthAnchor.constraint(equalToConstant: 280),
+            searchField.heightAnchor.constraint(equalToConstant: 24),
 
-            previewContainer.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: 8),
-            previewContainer.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            previewContainer.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            previewContainer.heightAnchor.constraint(equalToConstant: 72),
+            openLibrary.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            openLibrary.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            openLibrary.widthAnchor.constraint(equalToConstant: 22),
+            openLibrary.heightAnchor.constraint(equalToConstant: 22),
 
-            scrollView.topAnchor.constraint(equalTo: previewContainer.bottomAnchor, constant: 8),
-            scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 10),
-            scrollView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -10),
-            scrollView.bottomAnchor.constraint(equalTo: hintLabel.topAnchor, constant: -6),
+            filterRow.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
+            filterRow.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 14),
+            filterRow.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -14),
+            filterRow.heightAnchor.constraint(equalToConstant: 26),
+
+            tagStack.leadingAnchor.constraint(equalTo: filterRow.leadingAnchor),
+            tagStack.centerYAnchor.constraint(equalTo: filterRow.centerYAnchor),
+            tagStack.trailingAnchor.constraint(lessThanOrEqualTo: filterStack.leadingAnchor, constant: -10),
+            filterStack.leadingAnchor.constraint(greaterThanOrEqualTo: tagStack.trailingAnchor, constant: 10),
+            filterStack.centerYAnchor.constraint(equalTo: filterRow.centerYAnchor),
+            filterStack.trailingAnchor.constraint(lessThanOrEqualTo: filterRow.trailingAnchor),
+
+            scrollView.topAnchor.constraint(equalTo: filterRow.bottomAnchor, constant: 4),
+            scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
+            scrollView.heightAnchor.constraint(equalToConstant: 148),
+
+            previewTextLabel.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 2),
+            previewTextLabel.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
+            previewTextLabel.trailingAnchor.constraint(equalTo: previewMetaLabel.leadingAnchor, constant: -10),
+            previewTextLabel.heightAnchor.constraint(equalToConstant: 30),
+
+            previewMetaLabel.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
+            previewMetaLabel.centerYAnchor.constraint(equalTo: previewTextLabel.centerYAnchor),
+            previewMetaLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 170),
 
             statusLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             statusLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
@@ -880,13 +1114,166 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             hintLabel.heightAnchor.constraint(equalToConstant: 14)
         ])
 
-        self.tableView = tableView
-        self.scrollView = scrollView
         self.statusLabel = statusLabel
         self.spinner = spinner
         self.countLabel = countLabel
 
+        rebuildFilterPills()
+        rebuildTagStrip()
         return container
+    }
+
+    private func rebuildFilterPills() {
+        guard let stack = filterStack else {
+            return
+        }
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        let categories: [ManagerCategory] = [
+            .all, .screenshots, .text, .links, .email, .images, .folders
+        ]
+        for category in categories {
+            let pill = FilterPillButton(
+                title: category.title,
+                symbolName: AppIcon.categorySymbol(for: category),
+                tint: filterTint(for: category),
+                target: self,
+                action: #selector(filterPillTapped(_:))
+            )
+            pill.identifier = NSUserInterfaceItemIdentifier(category.rawValue)
+            pill.setActive(category == filterCategory)
+            stack.addArrangedSubview(pill)
+        }
+
+        let more = NSPopUpButton(frame: .zero, pullsDown: true)
+        more.addItem(withTitle: "More")
+        more.isBordered = false
+        more.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
+        for category in ManagerCategory.allCases where !categories.contains(category) {
+            let item = NSMenuItem(
+                title: category.title,
+                action: #selector(moreFilterChosen(_:)),
+                keyEquivalent: ""
+            )
+            item.representedObject = category.rawValue
+            item.target = self
+            more.menu?.addItem(item)
+        }
+        stack.addArrangedSubview(more)
+    }
+
+    private func rebuildTagStrip() {
+        guard let stack = tagStrip else {
+            return
+        }
+        for view in stack.arrangedSubviews {
+            stack.removeArrangedSubview(view)
+            view.removeFromSuperview()
+        }
+
+        for (index, tag) in tags.prefix(4).enumerated() {
+            let chip = TagChipButton(
+                title: tag.name,
+                target: self,
+                action: #selector(tagFilterTapped(_:))
+            )
+            chip.identifier = NSUserInterfaceItemIdentifier(tag.id.uuidString)
+            chip.setActive(selectedTagID == tag.id)
+            chip.setTint(Self.tagTint(at: index))
+            stack.addArrangedSubview(chip)
+        }
+
+        if selectedTagID != nil {
+            let clear = TagChipButton(
+                title: "×",
+                style: .add,
+                target: self,
+                action: #selector(clearTagFilter)
+            )
+            clear.setAccessibilityLabel("Clear tag filter")
+            stack.addArrangedSubview(clear)
+        }
+    }
+
+    private func filterTint(for category: ManagerCategory) -> AppPalette.Pair? {
+        guard category != .all else {
+            return nil
+        }
+        let tint = AppIcon.categoryTint(for: category)
+        return AppPalette.Pair(light: tint, dark: tint)
+    }
+
+    private static func tagTint(at index: Int) -> AppPalette.Pair {
+        let tints = [
+            AppPalette.tagBlue,
+            AppPalette.tagGreen,
+            AppPalette.tagOrange,
+            AppPalette.tagPurple,
+            AppPalette.tagRed,
+            AppPalette.tagTeal
+        ]
+        return tints[index % tints.count]
+    }
+
+    @objc private func filterPillTapped(_ sender: FilterPillButton) {
+        guard let raw = sender.identifier?.rawValue,
+              let category = ManagerCategory(rawValue: raw) else {
+            return
+        }
+        filterCategory = category
+        rebuildFilterPills()
+        reloadSynchronously()
+    }
+
+    @objc private func moreFilterChosen(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let category = ManagerCategory(rawValue: raw) else {
+            return
+        }
+        filterCategory = category
+        rebuildFilterPills()
+        reloadSynchronously()
+    }
+
+    @objc private func tagFilterTapped(_ sender: TagChipButton) {
+        guard let raw = sender.identifier?.rawValue,
+              let id = UUID(uuidString: raw) else {
+            return
+        }
+        selectedTagID = selectedTagID == id ? nil : id
+        rebuildTagStrip()
+        reloadSynchronously()
+    }
+
+    @objc private func clearTagFilter() {
+        selectedTagID = nil
+        rebuildTagStrip()
+        reloadSynchronously()
+    }
+
+    @objc private func openLibraryTapped() {
+        hide()
+        onOpenLibrary?()
+    }
+
+    private func reloadTags() {
+        do {
+            tags = try tagProvider?.tags() ?? []
+        } catch {
+            tags = []
+        }
+        rebuildTagStrip()
+    }
+
+    private func moveSelection(by delta: Int) {
+        guard !items.isEmpty else {
+            return
+        }
+        let next = min(max(selectedIndex + delta, 0), items.count - 1)
+        selectItem(at: next)
     }
 
     private static func roundedMaskImage(radius: CGFloat) -> NSImage {
@@ -963,17 +1350,16 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 extension QuickPopupController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         menu.removeAllItems()
-        guard let tableView = tableView else {
+        guard let collectionView = collectionView else {
             return
         }
 
-        let location = tableView.convert(
+        let location = collectionView.convert(
             panel?.mouseLocationOutsideOfEventStream ?? .zero,
             from: nil
         )
-        let row = tableView.row(at: location)
-        if row >= 0 {
-            selectItem(at: row)
+        if let indexPath = collectionView.indexPathForItem(at: location) {
+            selectItem(at: indexPath.item)
         }
 
         let copyItem = NSMenuItem(title: "Copy", action: #selector(contextCopy), keyEquivalent: "")

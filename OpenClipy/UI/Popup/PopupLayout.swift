@@ -2,8 +2,11 @@ import CoreGraphics
 import Foundation
 
 enum PopupLayout {
-    static let defaultSize = CGSize(width: 560, height: 480)
-    static let defaultTopInset: CGFloat = 80
+    static let defaultSize = CGSize(
+        width: AppMetrics.islandWidth,
+        height: AppMetrics.islandHeight
+    )
+    static let defaultTopInset: CGFloat = 12
 
     static func frame(
         inVisibleFrame visibleFrame: CGRect,

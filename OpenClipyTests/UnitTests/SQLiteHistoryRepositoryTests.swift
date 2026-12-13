@@ -76,6 +76,42 @@ final class SQLiteHistoryRepositoryTests: XCTestCase {
         XCTAssertEqual(fetched.representations.last?.byteCount, 12)
     }
 
+    func testNotesMetadataAndShortcutRoundTrip() throws {
+        let shortcut = HotKey(keyCode: 9, modifiers: HotKey.command | HotKey.option)
+        let item = ClipboardItem(
+            primaryType: .file,
+            previewText: "Launch Brief.pdf",
+            capturedAt: Date(timeIntervalSince1970: 10),
+            contentFingerprint: "fp-metadata",
+            representations: [],
+            notes: "Hero banner for launch landing page.",
+            imageWidth: 1920,
+            imageHeight: 1080,
+            fileMetadata: ClipboardFileMetadata(
+                isDirectory: false,
+                fileExtension: "pdf",
+                byteCount: 2_400_000
+            ),
+            isScreenshot: true,
+            shortcut: shortcut
+        )
+        try repository.insert(item)
+
+        let fetched = try XCTUnwrap(repository.fetch(id: item.id))
+        XCTAssertEqual(fetched.notes, item.notes)
+        XCTAssertEqual(fetched.imageWidth, 1920)
+        XCTAssertEqual(fetched.imageHeight, 1080)
+        XCTAssertEqual(fetched.fileMetadata, item.fileMetadata)
+        XCTAssertTrue(fetched.isScreenshot)
+        XCTAssertEqual(fetched.shortcut, shortcut)
+
+        try repository.updateNotes("Updated note", for: item.id)
+        try repository.updateShortcut(nil, for: item.id)
+        let updated = try XCTUnwrap(repository.fetch(id: item.id))
+        XCTAssertEqual(updated.notes, "Updated note")
+        XCTAssertNil(updated.shortcut)
+    }
+
     func testFetchMissingReturnsNil() throws {
         XCTAssertNil(try repository.fetch(id: UUID()))
     }
