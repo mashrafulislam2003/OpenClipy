@@ -1,6 +1,8 @@
 import AppKit
 
 final class QuickPopupPanel: NSPanel {
+    static let cornerRadius: CGFloat = 12
+
     var onPaste: (() -> Void)?
     var onCancel: (() -> Void)?
     var onCopyShortcut: (() -> Void)?
@@ -49,5 +51,25 @@ final class QuickPopupPanel: NSPanel {
 
     @objc func copy(_ sender: Any?) {
         onCopyShortcut?()
+    }
+
+    /// Makes the borderless window itself adopt the popup's rounded shape.
+    ///
+    /// `NSVisualEffectView` renders its `behindWindow` backdrop at the window
+    /// level, so a corner radius on the effect view alone leaves a rectangular
+    /// backdrop and a square shadow. Rounding and clipping the window's frame
+    /// view gives the window server a rounded opaque shape; the effect view's
+    /// mask image shapes the vibrancy itself.
+    func configureRoundedChrome() {
+        backgroundColor = .clear
+        isOpaque = false
+
+        guard let frameView = contentView?.superview else {
+            return
+        }
+        frameView.wantsLayer = true
+        frameView.layer?.cornerRadius = Self.cornerRadius
+        frameView.layer?.masksToBounds = true
+        frameView.layer?.backgroundColor = NSColor.clear.cgColor
     }
 }

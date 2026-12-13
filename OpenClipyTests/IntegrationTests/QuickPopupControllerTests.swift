@@ -406,4 +406,27 @@ final class QuickPopupControllerTests: XCTestCase {
 
         XCTAssertEqual(writer.written.first?.previewText, "only")
     }
+
+    func testPopupUsesRoundedWindowChrome() throws {
+        controller.show()
+
+        let panel = try XCTUnwrap(controller.windowForTesting)
+        XCTAssertFalse(panel.isOpaque)
+        XCTAssertEqual(panel.backgroundColor.alphaComponent, 0)
+
+        let frameView = try XCTUnwrap(panel.contentView?.superview)
+        XCTAssertTrue(frameView.wantsLayer)
+        XCTAssertEqual(frameView.layer?.cornerRadius, QuickPopupPanel.cornerRadius)
+        XCTAssertEqual(frameView.layer?.masksToBounds, true)
+
+        let contentView = try XCTUnwrap(panel.contentView)
+        XCTAssertEqual(contentView.layer?.cornerRadius, QuickPopupPanel.cornerRadius)
+        XCTAssertEqual(contentView.layer?.masksToBounds, true)
+
+        let effectView = contentView.subviews.compactMap { $0 as? NSVisualEffectView }.first
+        XCTAssertNotNil(effectView)
+        XCTAssertEqual(effectView?.layer?.cornerRadius, QuickPopupPanel.cornerRadius)
+        XCTAssertEqual(effectView?.layer?.masksToBounds, true)
+        XCTAssertNotNil(effectView?.maskImage)
+    }
 }

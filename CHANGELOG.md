@@ -44,6 +44,26 @@ pre-release state, not published downloads.
 - Popup previews use two lines in a compact 72 pt block.
 - Manager grid cards and separators follow light/dark appearance at draw time.
 - Settings exclusions show an explicit empty state.
+- The Full Manager is redesigned as an adaptive dark-tuned dashboard: rounded
+  shared sidebar/list panel, colored category tiles, tag chips, hover copy/delete
+  row actions, a floating preview card and a "Click to paste" action. Behavior,
+  identifiers, the three-pane split view and 46/38 row heights are unchanged; the
+  Quick Popup and Settings keep their existing appearance.
+
+### Fixed
+
+- The Quick Popup no longer shows a rectangular outline or square window
+  corners: the borderless window frame is clipped to the popup radius, the
+  visual-effect backdrop is shaped with a rounded mask, and content/selection
+  are clipped to the rounded bounds while native shadow and vibrancy remain.
+- Search candidates now include collection and tag membership, so filtered
+  searches can display and evaluate organization data.
+- Date strings such as `2024-01-01` are no longer classified as phone numbers.
+- High-entropy tokens without symbols (long mixed letter/digit strings) are
+  detected by the best-effort secret filter.
+- Corrected internally inconsistent unit/integration test fixtures (duplicate
+  pasteboard representations, duplicate tag normalization, retention timing,
+  cleanup expectations and date round-trip equality); the full suite passes.
 
 ### Security
 
@@ -56,8 +76,8 @@ pre-release state, not published downloads.
 ### Notes
 
 - No signed or notarized build and no public release.
-- XCTest/CI have not been executed locally; macOS 10.13 and VoiceOver remain
-  unvalidated.
+- XCTest has been executed locally (303 unit + 113 integration tests passing);
+  CI, macOS 10.13 and VoiceOver remain unvalidated.
 - Database encryption and secure erase are not implemented.
 
 ## [0.1.0] — pre-release

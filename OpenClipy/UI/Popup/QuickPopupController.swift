@@ -728,19 +728,35 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.onSearchShortcut = { [weak self] in self?.focusSearch() }
         panel.onPinShortcut = { [weak self] in self?.togglePinSelection() }
         panel.contentView = makeContentView()
+        panel.configureRoundedChrome()
 
         self.panel = panel
         return panel
     }
 
     private func makeContentView() -> NSView {
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.cornerRadius = QuickPopupPanel.cornerRadius
+        container.layer?.masksToBounds = true
+
         let effectView = NSVisualEffectView()
         effectView.material = .popover
         effectView.blendingMode = .behindWindow
         effectView.state = .active
         effectView.wantsLayer = true
-        effectView.layer?.cornerRadius = 12
+        effectView.layer?.cornerRadius = QuickPopupPanel.cornerRadius
         effectView.layer?.masksToBounds = true
+        effectView.maskImage = Self.roundedMaskImage(radius: QuickPopupPanel.cornerRadius)
+        effectView.translatesAutoresizingMaskIntoConstraints = false
+
+        container.addSubview(effectView)
+        NSLayoutConstraint.activate([
+            effectView.topAnchor.constraint(equalTo: container.topAnchor),
+            effectView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            effectView.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            effectView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
+        ])
 
         let titleLabel = NSTextField(labelWithString: "OpenClipy")
         titleLabel.font = AppTypography.headline
@@ -870,7 +886,20 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.spinner = spinner
         self.countLabel = countLabel
 
-        return effectView
+        return container
+    }
+
+    private static func roundedMaskImage(radius: CGFloat) -> NSImage {
+        let edge = radius * 2 + 1
+        let size = NSSize(width: edge, height: edge)
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.capInsets = NSEdgeInsets(top: radius, left: radius, bottom: radius, right: radius)
+        image.resizingMode = .stretch
+        return image
     }
 
     private func makePreviewContainer() -> NSView {
