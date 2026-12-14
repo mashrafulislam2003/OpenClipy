@@ -7,17 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		C00000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* main.swift */; };
-		C00000000000000000000002 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* AppDelegate.swift */; };
-		C00000000000000000000003 /* ApplicationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* ApplicationCoordinator.swift */; };
-		C00000000000000000000004 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* MenuBarController.swift */; };
-		C00000000000000000000005 /* ManagerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* ManagerWindowController.swift */; };
-		C00000000000000000000006 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* AppInfo.swift */; };
-		C00000000000000000000007 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000A /* AppKit.framework */; };
-		C00000000000000000000008 /* AppInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000008 /* AppInfoTests.swift */; };
-		C00000000000000000000009 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
-		C0000000000000000000000A /* AppBundleConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000009 /* AppBundleConfigurationTests.swift */; };
-		C0000000000000000000000B /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
 		A20000000000000000000001 /* ApplicationEnvironment.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000001 /* ApplicationEnvironment.swift */; };
 		A20000000000000000000002 /* ClipboardContentType.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* ClipboardContentType.swift */; };
 		A20000000000000000000003 /* ClipboardItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* ClipboardItem.swift */; };
@@ -45,13 +34,6 @@
 		A20000000000000000000025 /* AppConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000025 /* AppConfigurationTests.swift */; };
 		A20000000000000000000026 /* LoggingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000026 /* LoggingTests.swift */; };
 		A20000000000000000000027 /* AppErrorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000027 /* AppErrorTests.swift */; };
-		A20000000000000000000131 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
-		A20000000000000000000132 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
-		A20000000000000000000133 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000133 /* DesignSystem.swift */; };
-		A20000000000000000000134 /* NativeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000134 /* NativeComponents.swift */; };
-		A20000000000000000000135 /* MainMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000135 /* MainMenuController.swift */; };
-		A20000000000000000000136 /* DesignSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000136 /* DesignSystemTests.swift */; };
-		A20000000000000000000137 /* MainMenuControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000137 /* MainMenuControllerTests.swift */; };
 		A20000000000000000000028 /* ClipboardFingerprint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000028 /* ClipboardFingerprint.swift */; };
 		A20000000000000000000029 /* ClipboardTypeDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000029 /* ClipboardTypeDetector.swift */; };
 		A20000000000000000000030 /* ClipboardDuplicateDetector.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000030 /* ClipboardDuplicateDetector.swift */; };
@@ -153,6 +135,25 @@
 		A20000000000000000000128 /* SensitiveContentDetectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000128 /* SensitiveContentDetectorTests.swift */; };
 		A20000000000000000000129 /* PrivacyPipelineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000129 /* PrivacyPipelineTests.swift */; };
 		A20000000000000000000130 /* AccessibilitySmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000130 /* AccessibilitySmokeTests.swift */; };
+		A20000000000000000000131 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
+		A20000000000000000000132 /* SharedTestHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000131 /* SharedTestHelpers.swift */; };
+		A20000000000000000000133 /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000133 /* DesignSystem.swift */; };
+		A20000000000000000000134 /* NativeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000134 /* NativeComponents.swift */; };
+		A20000000000000000000135 /* MainMenuController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000135 /* MainMenuController.swift */; };
+		A20000000000000000000136 /* DesignSystemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000136 /* DesignSystemTests.swift */; };
+		A20000000000000000000137 /* MainMenuControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000137 /* MainMenuControllerTests.swift */; };
+		C00000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000001 /* main.swift */; };
+		C00000000000000000000002 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000002 /* AppDelegate.swift */; };
+		C00000000000000000000003 /* ApplicationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000003 /* ApplicationCoordinator.swift */; };
+		C00000000000000000000004 /* MenuBarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000004 /* MenuBarController.swift */; };
+		C00000000000000000000005 /* ManagerWindowController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000005 /* ManagerWindowController.swift */; };
+		C00000000000000000000006 /* AppInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000006 /* AppInfo.swift */; };
+		C00000000000000000000007 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000A /* AppKit.framework */; };
+		C00000000000000000000008 /* AppInfoTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000008 /* AppInfoTests.swift */; };
+		C00000000000000000000009 /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
+		C0000000000000000000000A /* AppBundleConfigurationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00000000000000000000009 /* AppBundleConfigurationTests.swift */; };
+		C0000000000000000000000B /* XCTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B0000000000000000000000B /* XCTest.framework */; };
+            A20000000000000000000138 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000138 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -173,20 +174,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		B00000000000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
-		B00000000000000000000002 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
-		B00000000000000000000003 /* ApplicationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationCoordinator.swift; sourceTree = "<group>"; };
-		B00000000000000000000004 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
-		B00000000000000000000005 /* ManagerWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerWindowController.swift; sourceTree = "<group>"; };
-		B00000000000000000000006 /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
-		B00000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
-		B00000000000000000000008 /* AppInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfoTests.swift; sourceTree = "<group>"; };
-		B00000000000000000000009 /* AppBundleConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBundleConfigurationTests.swift; sourceTree = "<group>"; };
-		B0000000000000000000000A /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
-		B0000000000000000000000B /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
-		B0000000000000000000000C /* OpenClipy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenClipy.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B0000000000000000000000D /* OpenClipyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B0000000000000000000000E /* OpenClipyIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000001 /* ApplicationEnvironment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationEnvironment.swift; sourceTree = "<group>"; };
 		A10000000000000000000002 /* ClipboardContentType.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardContentType.swift; sourceTree = "<group>"; };
 		A10000000000000000000003 /* ClipboardItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardItem.swift; sourceTree = "<group>"; };
@@ -214,12 +201,6 @@
 		A10000000000000000000025 /* AppConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppConfigurationTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000026 /* LoggingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoggingTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000027 /* AppErrorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppErrorTests.swift; sourceTree = "<group>"; };
-		A10000000000000000000131 /* SharedTestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedTestHelpers.swift; sourceTree = "<group>"; };
-		A10000000000000000000133 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
-		A10000000000000000000134 /* NativeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeComponents.swift; sourceTree = "<group>"; };
-		A10000000000000000000135 /* MainMenuController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuController.swift; sourceTree = "<group>"; };
-		A10000000000000000000136 /* DesignSystemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemTests.swift; sourceTree = "<group>"; };
-		A10000000000000000000137 /* MainMenuControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuControllerTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000028 /* ClipboardFingerprint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardFingerprint.swift; sourceTree = "<group>"; };
 		A10000000000000000000029 /* ClipboardTypeDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardTypeDetector.swift; sourceTree = "<group>"; };
 		A10000000000000000000030 /* ClipboardDuplicateDetector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardDuplicateDetector.swift; sourceTree = "<group>"; };
@@ -321,6 +302,27 @@
 		A10000000000000000000128 /* SensitiveContentDetectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensitiveContentDetectorTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000129 /* PrivacyPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrivacyPipelineTests.swift; sourceTree = "<group>"; };
 		A10000000000000000000130 /* AccessibilitySmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilitySmokeTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000131 /* SharedTestHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SharedTestHelpers.swift; sourceTree = "<group>"; };
+		A10000000000000000000133 /* DesignSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystem.swift; sourceTree = "<group>"; };
+		A10000000000000000000134 /* NativeComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeComponents.swift; sourceTree = "<group>"; };
+		A10000000000000000000135 /* MainMenuController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuController.swift; sourceTree = "<group>"; };
+		A10000000000000000000136 /* DesignSystemTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DesignSystemTests.swift; sourceTree = "<group>"; };
+		A10000000000000000000137 /* MainMenuControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainMenuControllerTests.swift; sourceTree = "<group>"; };
+		B00000000000000000000001 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+		B00000000000000000000002 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		B00000000000000000000003 /* ApplicationCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ApplicationCoordinator.swift; sourceTree = "<group>"; };
+		B00000000000000000000004 /* MenuBarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarController.swift; sourceTree = "<group>"; };
+		B00000000000000000000005 /* ManagerWindowController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagerWindowController.swift; sourceTree = "<group>"; };
+		B00000000000000000000006 /* AppInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfo.swift; sourceTree = "<group>"; };
+		B00000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B00000000000000000000008 /* AppInfoTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppInfoTests.swift; sourceTree = "<group>"; };
+		B00000000000000000000009 /* AppBundleConfigurationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppBundleConfigurationTests.swift; sourceTree = "<group>"; };
+		B0000000000000000000000A /* AppKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AppKit.framework; path = System/Library/Frameworks/AppKit.framework; sourceTree = SDKROOT; };
+		B0000000000000000000000B /* XCTest.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = XCTest.framework; path = Platforms/MacOSX.platform/Developer/Library/Frameworks/XCTest.framework; sourceTree = DEVELOPER_DIR; };
+		B0000000000000000000000C /* OpenClipy.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OpenClipy.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0000000000000000000000D /* OpenClipyTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B0000000000000000000000E /* OpenClipyIntegrationTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = OpenClipyIntegrationTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+            A10000000000000000000138 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets/Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -383,6 +385,7 @@
 		A00000000000000000000005 /* OpenClipy */ = {
 			isa = PBXGroup;
 			children = (
+                                A10000000000000000000138 /* Assets.xcassets */,
 				A00000000000000000000006 /* App */,
 				A0000000000000000000000B /* Clipboard */,
 				A0000000000000000000000C /* History */,
@@ -541,54 +544,6 @@
 			path = Storage;
 			sourceTree = "<group>";
 		};
-		A00000000000000000000013 /* Hotkeys */ = {
-			isa = PBXGroup;
-			children = (
-				A10000000000000000000117 /* GlobalShortcutService.swift */,
-				A10000000000000000000118 /* CarbonHotKeyRegistrar.swift */,
-				A10000000000000000000012 /* HotKey.swift */,
-			);
-			path = Hotkeys;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000014 /* Popup */ = {
-			isa = PBXGroup;
-			children = (
-				A10000000000000000000071 /* QuickPopupPanel.swift */,
-				A10000000000000000000072 /* PopupLayout.swift */,
-				A10000000000000000000073 /* PopupFormatting.swift */,
-				A10000000000000000000074 /* QuickPopupController.swift */,
-				A10000000000000000000075 /* PopupHistoryProviding.swift */,
-				A10000000000000000000013 /* PopupPresenting.swift */,
-			);
-			path = Popup;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000015 /* Settings */ = {
-			isa = PBXGroup;
-			children = (
-				A10000000000000000000123 /* SettingsWindowController.swift */,
-			);
-			path = Settings;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000016 /* Components */ = {
-			isa = PBXGroup;
-			children = (
-				A10000000000000000000119 /* ShortcutRecorderButton.swift */,
-			);
-			path = Components;
-			sourceTree = "<group>";
-		};
-		A00000000000000000000017 /* Design */ = {
-			isa = PBXGroup;
-			children = (
-				A10000000000000000000133 /* DesignSystem.swift */,
-				A10000000000000000000134 /* NativeComponents.swift */,
-			);
-			path = Design;
-			sourceTree = "<group>";
-		};
 		A00000000000000000000010 /* OpenClipyTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -673,6 +628,54 @@
 			path = IntegrationTests;
 			sourceTree = "<group>";
 		};
+		A00000000000000000000013 /* Hotkeys */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000117 /* GlobalShortcutService.swift */,
+				A10000000000000000000118 /* CarbonHotKeyRegistrar.swift */,
+				A10000000000000000000012 /* HotKey.swift */,
+			);
+			path = Hotkeys;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000014 /* Popup */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000071 /* QuickPopupPanel.swift */,
+				A10000000000000000000072 /* PopupLayout.swift */,
+				A10000000000000000000073 /* PopupFormatting.swift */,
+				A10000000000000000000074 /* QuickPopupController.swift */,
+				A10000000000000000000075 /* PopupHistoryProviding.swift */,
+				A10000000000000000000013 /* PopupPresenting.swift */,
+			);
+			path = Popup;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000015 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000123 /* SettingsWindowController.swift */,
+			);
+			path = Settings;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000016 /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000119 /* ShortcutRecorderButton.swift */,
+			);
+			path = Components;
+			sourceTree = "<group>";
+		};
+		A00000000000000000000017 /* Design */ = {
+			isa = PBXGroup;
+			children = (
+				A10000000000000000000133 /* DesignSystem.swift */,
+				A10000000000000000000134 /* NativeComponents.swift */,
+			);
+			path = Design;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -680,6 +683,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = F00000000000000000000002 /* Build configuration list for PBXNativeTarget "OpenClipy" */;
 			buildPhases = (
+                                E00000000000000000000007 /* Resources */,
 				E00000000000000000000001 /* Sources */,
 				E00000000000000000000002 /* Frameworks */,
 			);
@@ -768,6 +772,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+                E00000000000000000000007 /* Resources */ = {
+                        isa = PBXResourcesBuildPhase;
+                        buildActionMask = 2147483647;
+                        files = (
+                                A20000000000000000000138 /* Assets.xcassets in Resources */,
+                        );
+                        runOnlyForDeploymentPostprocessing = 0;
+                };
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		E00000000000000000000001 /* Sources */ = {
@@ -1077,6 +1092,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+                                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = NO;
 				GENERATE_INFOPLIST_FILE = NO;
@@ -1099,6 +1115,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
+                                ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CURRENT_PROJECT_VERSION = 1;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = NO;
