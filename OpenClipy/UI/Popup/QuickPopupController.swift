@@ -25,6 +25,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
     private var filterStack: NSStackView?
     private var tagStrip: NSStackView?
     private var categoryScroll: NSScrollView?
+    private var moreButton: FilterPillButton?
     private var tags: [ClipboardTag] = []
     var onOpenLibrary: (() -> Void)?
     private var scrollView: NSScrollView?
@@ -1168,7 +1169,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
 
         let row = NSStackView()
         row.orientation = .horizontal
-        row.spacing = 6
+        row.spacing = 5
         row.alignment = .centerY
         row.translatesAutoresizingMaskIntoConstraints = false
         row.setAccessibilityIdentifier("popup.filters")
@@ -1189,12 +1190,33 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         content.translatesAutoresizingMaskIntoConstraints = false
 
         scroll.documentView = content
-        container.addSubview(scroll)
+
+        // "More" stays outside the scroll view so it is always reachable.
+        let more = FilterPillButton(
+            title: "More",
+            symbolName: "chevron.down",
+            tint: nil,
+            target: self,
+            action: #selector(moreTapped(_:)),
+            imagePosition: .imageTrailing
+        )
+        more.identifier = NSUserInterfaceItemIdentifier("popup.filters.more")
+        more.translatesAutoresizingMaskIntoConstraints = false
+        moreButton = more
+
+        for view in [scroll, more] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            container.addSubview(view)
+        }
         NSLayoutConstraint.activate([
             scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: more.leadingAnchor, constant: -8),
             scroll.topAnchor.constraint(equalTo: container.topAnchor),
             scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            more.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            more.centerYAnchor.constraint(equalTo: container.centerYAnchor),
+            more.heightAnchor.constraint(equalToConstant: 24),
 
             content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
             content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
@@ -1386,17 +1408,6 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
             pill.setActive(category == filterCategory)
             stack.addArrangedSubview(pill)
         }
-
-        let more = FilterPillButton(
-            title: "More",
-            symbolName: "chevron.down",
-            tint: nil,
-            target: self,
-            action: #selector(moreTapped(_:)),
-            imagePosition: .imageTrailing
-        )
-        more.identifier = NSUserInterfaceItemIdentifier("popup.filters.more")
-        stack.addArrangedSubview(more)
     }
 
     @objc private func moreTapped(_ sender: FilterPillButton) {

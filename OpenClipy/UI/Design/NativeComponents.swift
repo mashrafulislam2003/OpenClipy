@@ -613,6 +613,8 @@ final class FilterPillButton: NSButton {
     private(set) var isActive = false
     private var hovered = false
     private var trackingArea: NSTrackingArea?
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let iconView = NSImageView()
 
     init(
         title: String,
@@ -626,19 +628,62 @@ final class FilterPillButton: NSButton {
         super.init(frame: .zero)
         self.target = target
         self.action = action
+        // NSButton(frame:) starts with a visible "Button" title; the pill draws
+        // its own icon and label instead.
+        self.title = ""
         isBordered = false
         bezelStyle = .regularSquare
         focusRingType = .none
         setButtonType(.momentaryChange)
-        font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        self.imagePosition = imagePosition
-        imageScaling = .scaleProportionallyDown
+
+        titleLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        titleLabel.stringValue = title
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.isHidden = true
+        iconView.translatesAutoresizingMaskIntoConstraints = false
         if let symbolName = symbolName,
            let image = AppIcon.symbol(symbolName, description: title) {
             image.isTemplate = true
-            self.image = image
+            image.size = NSSize(width: 13, height: 13)
+            iconView.image = image
+            iconView.isHidden = false
+            NSLayoutConstraint.activate([
+                iconView.widthAnchor.constraint(equalToConstant: 13),
+                iconView.heightAnchor.constraint(equalToConstant: 13)
+            ])
         }
-        refresh(title: title)
+
+        addSubview(iconView)
+        addSubview(titleLabel)
+
+        if iconView.isHidden {
+            NSLayoutConstraint.activate([
+                titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
+                titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
+                titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+            ])
+        } else if imagePosition == .imageTrailing {
+            NSLayoutConstraint.activate([
+                titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
+                iconView.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
+                iconView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
+                iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+                titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+            ])
+        } else {
+            NSLayoutConstraint.activate([
+                iconView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
+                titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 8),
+                titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
+                iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+                titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+            ])
+        }
+
+        refresh()
         setAccessibilityLabel(title)
     }
 
@@ -647,11 +692,15 @@ final class FilterPillButton: NSButton {
     }
 
     override var intrinsicContentSize: NSSize {
-        var size = super.intrinsicContentSize
-        // Horizontal breathing room for the pill; the title stays centered.
-        size.width += 18
-        size.height = 24
-        return size
+        let titleWidth = titleLabel.intrinsicContentSize.width
+        let iconWidth: CGFloat = iconView.isHidden ? 0 : 13
+        let gap: CGFloat = iconView.isHidden ? 0 : 8
+        return NSSize(width: ceil(titleWidth + iconWidth + gap) + 14, height: 24)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // The label and icon are decorative; the pill owns every click.
+        super.hitTest(point) == nil ? nil : self
     }
 
     override func updateTrackingAreas() {
@@ -723,24 +772,15 @@ final class FilterPillButton: NSButton {
         super.draw(dirtyRect)
     }
 
-    private func refresh(title: String? = nil) {
-        let text = title ?? self.title
-        let labelColor = isActive
+    private func refresh() {
+        titleLabel.textColor = isActive
             ? AppPalette.preferredText.resolved(for: effectiveAppearance)
             : AppPalette.secondaryText.resolved(for: effectiveAppearance)
-        attributedTitle = NSAttributedString(
-            string: text,
-            attributes: [
-                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
-                .foregroundColor: labelColor
-            ]
-        )
         if #available(macOS 10.14, *) {
-            let iconColor = tintPair?.resolved(for: effectiveAppearance)
+            iconView.contentTintColor = tintPair?.resolved(for: effectiveAppearance)
                 ?? (isActive
                     ? AppPalette.accent.resolved(for: effectiveAppearance)
                     : AppPalette.secondaryText.resolved(for: effectiveAppearance))
-            contentTintColor = iconColor
         }
     }
 
