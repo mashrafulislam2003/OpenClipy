@@ -129,7 +129,7 @@ final class ClipboardPasteServiceTests: XCTestCase {
         XCTAssertEqual(activator.targets, [nil])
     }
 
-    func testMissingPermissionRequestsAndThrows() {
+    func testMissingPermissionThrowsWithoutRepeatedPrompting() {
         permission.isTrusted = false
 
         XCTAssertThrowsError(try service.paste(item(), targetBundleIdentifier: "com.example")) { error in
@@ -139,7 +139,9 @@ final class ClipboardPasteServiceTests: XCTestCase {
             XCTAssertEqual(permission, "Accessibility")
         }
 
-        XCTAssertEqual(permission.requestCount, 1)
+        // A paste attempt must not trigger the system prompt; prompting is an
+        // explicit user action so macOS does not ask again on every paste.
+        XCTAssertEqual(permission.requestCount, 0)
         XCTAssertTrue(log.events.isEmpty)
     }
 

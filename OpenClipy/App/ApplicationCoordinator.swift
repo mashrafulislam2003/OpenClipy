@@ -45,6 +45,7 @@ final class ApplicationCoordinator {
             logger: environment.logger,
             events: environment.events,
             settings: environment.settings,
+            permission: SystemPastePermission(),
             tags: environment.organization,
             importer: environment.history
         )

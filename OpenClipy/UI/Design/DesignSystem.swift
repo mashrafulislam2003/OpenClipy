@@ -96,7 +96,9 @@ enum AppAppearance {
         if #available(macOS 10.14, *) {
             return appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         }
-        return false
+        // `darkAqua` does not exist before 10.14; the popup forces
+        // `vibrantDark` on 10.13, so treat that as dark as well.
+        return appearance.name == .vibrantDark
     }
 }
 
@@ -181,14 +183,22 @@ enum AppMetrics {
     static let listThumbnailSize: CGFloat = 32
     static let headerHeight: CGFloat = 56
     static let notesEditorHeight: CGFloat = 88
-    static let islandWidth: CGFloat = 780
-    static let islandHeight: CGFloat = 300
+    static let islandWidth: CGFloat = 680
+    static let islandHeight: CGFloat = 520
 
     static let islandExpandedHeight: CGFloat = 460
-    static let islandCardWidth: CGFloat = 196
-    static let islandCardHeight: CGFloat = 132
-    static let islandCornerRadius: CGFloat = 22
-    static let islandCardCornerRadius: CGFloat = 14
+    static let islandCardWidth: CGFloat = 376
+    static let islandCardHeight: CGFloat = 64
+    static let islandCornerRadius: CGFloat = 16
+    static let islandCardCornerRadius: CGFloat = 10
+
+    static let popupInset: CGFloat = 16
+    static let popupHeaderHeight: CGFloat = 26
+    static let popupCategoryHeight: CGFloat = 26
+    static let popupPreviewWidth: CGFloat = 260
+    static let popupCardSpacing: CGFloat = 8
+    static let popupPermissionHeight: CGFloat = 34
+    static let popupFooterHeight: CGFloat = 16
 }
 
 enum AppIcon {

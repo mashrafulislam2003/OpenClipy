@@ -92,6 +92,41 @@ final class PopupFormattingTests: XCTestCase {
         XCTAssertTrue(hourly.hasSuffix("ago"))
     }
 
+    func testCardTitleUsesFirstLineAndPreviewUsesRemainder() {
+        let record = item(preview: "first line\nsecond line", type: .text)
+
+        XCTAssertEqual(PopupFormatting.cardTitle(for: record), "first line")
+        XCTAssertEqual(PopupFormatting.cardPreview(for: record), "second line")
+    }
+
+    func testCardImageShowsDimensions() {
+        let record = ClipboardItem(
+            primaryType: .image,
+            previewText: nil,
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp",
+            representations: [],
+            imageWidth: 1_920,
+            imageHeight: 1_080
+        )
+
+        XCTAssertEqual(PopupFormatting.cardTitle(for: record), "Image")
+        XCTAssertEqual(PopupFormatting.cardPreview(for: record), "1920 × 1080 px")
+    }
+
+    func testCardFileShowsFileName() {
+        let record = ClipboardItem(
+            primaryType: .file,
+            previewText: "/Users/example/Documents/notes.md",
+            capturedAt: Date(timeIntervalSince1970: 0),
+            contentFingerprint: "fp",
+            representations: []
+        )
+
+        XCTAssertEqual(PopupFormatting.cardTitle(for: record), "notes.md")
+        XCTAssertEqual(PopupFormatting.cardPreview(for: record), "File reference")
+    }
+
     func testViewModelMappingPreservesOrderAndPin() {
         let records = PopupFormatting.viewModels(
             for: [item(preview: "first"), item(preview: "second", pinned: true)]

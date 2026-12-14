@@ -125,7 +125,7 @@ Without Xcode, `build.sh` and `test.sh` exit `6`. The local verification path is
 | `SWIFT_VERSION` | `5.0` | Swift 5 language mode; no Swift 6 concurrency mode |
 | `ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES` | `YES` | Swift runtime is not in macOS before 10.14.4 |
 | `LSUIElement` | `YES` (Info.plist) | Menu-bar agent |
-| `CODE_SIGN_IDENTITY` | `-` (ad-hoc) | Local/CI builds; distribution signing is in `Release.md` |
+| `CODE_SIGN_IDENTITY` | `-` (ad-hoc) | Local/CI builds; ad-hoc signing lets the app hold an Accessibility grant. Distribution signing is in `Release.md` |
 | `ENABLE_HARDENED_RUNTIME` | `YES` (Release only) | Distribution requirement |
 | `MARKETING_VERSION` / `CFBundleShortVersionString` | `0.1.0` | Keep in sync |
 | `CURRENT_PROJECT_VERSION` / `CFBundleVersion` | `1` | Keep in sync |

@@ -97,11 +97,19 @@ unless the build actually fails because of it.
 
 ### `No signing certificate "Mac Development" found` / `Signing for "OpenClipy" requires a development team` — expected
 
-The scripts pass `CODE_SIGNING_ALLOWED=NO` for local and CI builds, so this
-should not appear there. If you build in Xcode or archive manually, configure a
-development team or disable signing for the target. The local DMG path uses an
-ad-hoc signature; Developer ID signing and notarization are documented in
+`scripts/build.sh` keeps the app code-signed with an ad-hoc identity (`-`) by
+default, which needs no certificate and is enough to hold a macOS Accessibility
+grant for that exact binary. `scripts/test.sh` still passes
+`CODE_SIGNING_ALLOWED=NO` for the test host. If you build in Xcode or archive
+manually, configure a development team or use ad-hoc signing. The local DMG path
+uses an ad-hoc signature; Developer ID signing and notarization are documented in
 `docs/Release.md` and require credentials that are not in this repository.
+
+Ad-hoc signatures change their code hash on every rebuild, so macOS may require
+Accessibility to be re-granted after replacing the app. Install the built app to
+`/Applications/OpenClipy.app` and grant access to that copy; avoid running a
+second, differently-signed copy (for example from `build/DerivedData`) if a grant
+already exists.
 
 ## SwiftLint
 

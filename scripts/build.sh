@@ -230,13 +230,16 @@ note "Config    : $CONFIGURATION"
 note "Destination: $DESTINATION"
 note "Derived   : $DERIVED_DATA_PATH"
 
+# Keep the app code-signed. macOS TCC (Accessibility) keys a grant to the
+# app's code-signing identity; an unsigned or disabled-signing build cannot hold
+# a stable Accessibility grant. The project uses an ad-hoc identity ("-") by
+# default, which is enough for local use without a developer certificate.
 XCODEBUILD_ARGS=(
   "$CONTAINER_FLAG" "$CONTAINER_PATH"
   -scheme "$SCHEME_NAME"
   -configuration "$CONFIGURATION"
   -destination "$DESTINATION"
   -derivedDataPath "$DERIVED_DATA_PATH"
-  CODE_SIGNING_ALLOWED=NO
 )
 
 if [ "$DO_CLEAN" -eq 1 ]; then

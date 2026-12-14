@@ -1,6 +1,6 @@
 import AppKit
 
-final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSource, NSTableViewDelegate, NSCollectionViewDataSource, NSCollectionViewDelegate {
+final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDataSource, NSCollectionViewDelegateFlowLayout {
     private let history: PopupHistoryProviding
     private let searchService: ClipboardSearching?
     private let writer: ClipboardItemWriting
@@ -16,14 +16,15 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private let settings: SettingsReading?
     private let tagProvider: PopupTagProviding?
     private let importer: PopupItemImporting?
+    private let permission: PastePermissionChecking?
 
     private var panel: QuickPopupPanel?
-    private var tableView: NSTableView?
     private var collectionView: NSCollectionView?
     private var filterCategory: ManagerCategory = .all
     private var selectedTagID: UUID?
     private var filterStack: NSStackView?
     private var tagStrip: NSStackView?
+    private var categoryScroll: NSScrollView?
     private var tags: [ClipboardTag] = []
     var onOpenLibrary: (() -> Void)?
     private var scrollView: NSScrollView?
@@ -31,10 +32,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var statusLabel: NSTextField?
     private var spinner: NSProgressIndicator?
     private var countLabel: NSTextField?
-    private var previewTextLabel: NSTextField?
-    private var previewMetaLabel: NSTextField?
-    private var previewImageView: NSImageView?
-    private var previewLeadingConstraint: NSLayoutConstraint?
+    private var previewView: PopupPreviewView?
+    private var permissionBanner: NSView?
+    private var permissionBannerHeight: NSLayoutConstraint?
 
     private var items: [PopupItemViewModel] = []
     private var selectedIndex = -1
@@ -49,7 +49,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     private var previewCacheOrder: [UUID] = []
     private var eventSubscription: EventSubscription?
     private var globalMonitor: Any?
+    private var localKeyMonitor: Any?
     private var workspaceObserver: NSObjectProtocol?
+    private var activationObserver: NSObjectProtocol?
 
     init(
         history: PopupHistoryProviding,
@@ -65,6 +67,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         previewQueue: DispatchQueue = DispatchQueue(label: "org.openclipy.popup.preview", qos: .utility),
         itemLimit: Int = 100,
         settings: SettingsReading? = nil,
+        permission: PastePermissionChecking? = nil,
         tags: PopupTagProviding? = nil,
         importer: PopupItemImporting? = nil
     ) {
@@ -81,16 +84,22 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         self.previewQueue = previewQueue
         self.itemLimit = itemLimit
         self.settings = settings
+        self.permission = permission
         self.tagProvider = tags
         self.importer = importer
         super.init()
         observePasteTargetChanges()
+        observeActivation()
     }
 
     deinit {
         removeGlobalMonitor()
+        removeLocalKeyMonitor()
         if let workspaceObserver = workspaceObserver {
             NSWorkspace.shared.notificationCenter.removeObserver(workspaceObserver)
+        }
+        if let activationObserver = activationObserver {
+            NotificationCenter.default.removeObserver(activationObserver)
         }
     }
 
@@ -108,32 +117,44 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         position(panel)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
+        // Activation is asynchronous; a nonactivating panel can otherwise be
+        // ordered beneath the previously active application's windows.
+        panel.orderFrontRegardless()
         reloadTags()
+        refreshPermissionState()
         if let collectionView = collectionView {
             panel.makeFirstResponder(collectionView)
         }
         installGlobalMonitor()
+        installLocalKeyMonitor()
         subscribeToHistoryChanges()
         reload()
     }
 
     func hide() {
+        hide(restoringFocus: true)
+    }
+
+    private func hide(restoringFocus: Bool) {
         reloadWorkItem?.cancel()
         reloadWorkItem = nil
         previewGeneration += 1
+        let wasVisible = panel?.isVisible ?? false
         panel?.orderOut(nil)
         removeGlobalMonitor()
+        removeLocalKeyMonitor()
         eventSubscription?.cancel()
         eventSubscription = nil
+        if restoringFocus, wasVisible {
+            restoreFocusToPreviousApp()
+        }
     }
 
     func close() {
         hide()
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int {
-        items.count
-    }
+    // MARK: - Collection view
 
     func collectionView(_ collectionView: NSCollectionView, numberOfItemsInSection section: Int) -> Int {
         items.count
@@ -151,6 +172,17 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             card.configure(with: items[indexPath.item])
         }
         return item
+    }
+
+    func collectionView(
+        _ collectionView: NSCollectionView,
+        layout collectionViewLayout: NSCollectionViewLayout,
+        sizeForItemAt indexPath: IndexPath
+    ) -> NSSize {
+        let width = collectionView.bounds.width > 1
+            ? collectionView.bounds.width
+            : AppMetrics.islandCardWidth
+        return NSSize(width: width, height: AppMetrics.islandCardHeight)
     }
 
     func collectionView(
@@ -221,33 +253,6 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         return true
     }
 
-    func tableView(
-        _ tableView: NSTableView,
-        viewFor tableColumn: NSTableColumn?,
-        row: Int
-    ) -> NSView? {
-        guard row < items.count else {
-            return nil
-        }
-
-        let identifier = NSUserInterfaceItemIdentifier("PopupItemCell")
-        let cell = tableView.makeView(withIdentifier: identifier, owner: self) as? PopupItemCellView
-            ?? PopupItemCellView(identifier: identifier)
-        cell.configure(with: items[row])
-        return cell
-    }
-
-    func tableViewSelectionDidChange(_ notification: Notification) {
-        if let tableView = tableView, tableView.selectedRow >= 0 {
-            selectedIndex = tableView.selectedRow
-        }
-        updatePreviewForSelection()
-    }
-
-    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        HoverRowView()
-    }
-
     var currentQueryText: String {
         searchField?.stringValue ?? ""
     }
@@ -299,10 +304,6 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
     private var closesAfterSelection: Bool {
         settings?.current().popupClosesAfterSelection ?? true
-    }
-
-    private func applyAppearanceSettings() {
-        collectionView?.reloadData()
     }
 
     private func makeQuery() -> SearchQuery {
@@ -368,11 +369,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         let indexPath = IndexPath(item: index, section: 0)
         collectionView?.selectItems(
             at: [indexPath],
-            scrollPosition: .nearestHorizontalEdge
+            scrollPosition: .nearestVerticalEdge
         )
         collectionView?.scrollToItems(
             at: [indexPath],
-            scrollPosition: .nearestHorizontalEdge
+            scrollPosition: .nearestVerticalEdge
         )
         updatePreviewForSelection()
     }
@@ -411,6 +412,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             )
             hide()
         } catch let error as AppError {
+            if case .permissionDenied = error {
+                refreshPermissionState()
+            }
             showError(error)
         } catch {
             showError(.clipboardFailure(operation: "paste_item"))
@@ -499,6 +503,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel?.makeFirstResponder(searchField)
     }
 
+    // MARK: - Paste target
+
     private func capturePasteTarget() {
         guard let application = NSWorkspace.shared.frontmostApplication,
               let bundleIdentifier = application.bundleIdentifier,
@@ -523,8 +529,54 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
                 return
             }
             self.pasteTargetBundleIdentifier = bundleIdentifier
+            if self.isVisible {
+                self.refreshPermissionState()
+            }
         }
     }
+
+    private func observeActivation() {
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self, self.isVisible else {
+                return
+            }
+            self.refreshPermissionState()
+        }
+    }
+
+    private func restoreFocusToPreviousApp() {
+        guard let target = pasteTargetBundleIdentifier,
+              target != Bundle.main.bundleIdentifier else {
+            return
+        }
+        guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == Bundle.main.bundleIdentifier else {
+            return
+        }
+        WorkspacePasteTargetActivator().activateApplication(bundleIdentifier: target)
+    }
+
+    // MARK: - Permission
+
+    func refreshPermissionState() {
+        guard let banner = permissionBanner else {
+            return
+        }
+        let granted = permission?.isTrusted ?? true
+        banner.isHidden = granted
+        permissionBannerHeight?.constant = granted ? 0 : AppMetrics.popupPermissionHeight
+    }
+
+    @objc private func permissionActionTapped() {
+        permission?.requestPermission()
+        permission?.openSystemSettings()
+        showStatus("Enable OpenClipy in System Settings → Privacy & Security → Accessibility.")
+    }
+
+    // MARK: - Restore / copy
 
     private func restore(_ record: PopupItemViewModel) {
         do {
@@ -549,7 +601,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     @objc private func tableDoubleClicked() {
-        restoreSelection()
+        pasteSelection()
     }
 
     private func apply(_ result: Result<[ClipboardItem], AppError>, query: SearchQuery) {
@@ -574,7 +626,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             let indexPath = IndexPath(item: 0, section: 0)
             collectionView?.selectItems(
                 at: [indexPath],
-                scrollPosition: .nearestHorizontalEdge
+                scrollPosition: .nearestVerticalEdge
             )
             hideStatus()
         }
@@ -616,7 +668,13 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
     private func showError(_ error: AppError) {
         loadError = error
-        let description = error.errorDescription ?? "Something went wrong."
+        let description: String
+        if case .permissionDenied = error {
+            description = "Permission denied: Accessibility. Enable OpenClipy in System Settings → "
+                + "Privacy & Security → Accessibility, then try again."
+        } else {
+            description = error.errorDescription ?? "Something went wrong."
+        }
         showStatus(description)
         logger.log(
             LogEvent(
@@ -636,6 +694,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         countLabel?.stringValue = items.count == 1 ? "1 item" : "\(items.count) items"
     }
 
+    // MARK: - Preview
+
     private func updatePreviewForSelection() {
         let collectionRow = collectionView?.selectionIndexPaths.first?.item
         let row = collectionRow ?? selectedIndex
@@ -647,40 +707,38 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         let record = items[row]
         let item = record.item
 
-        previewTextLabel?.stringValue = item.previewText
-            ?? PopupFormatting.placeholderTitle(for: item.primaryType)
-        previewMetaLabel?.stringValue = record.subtitle
-
         if let colorInfo = colorInfo(for: item) {
             previewGeneration += 1
-            previewImageView?.image = ColorSwatchRenderer.image(
+            let image = ColorSwatchRenderer.image(
                 for: colorInfo,
-                size: NSSize(width: 56, height: 56)
+                size: NSSize(width: 228, height: 118)
             )
-            previewImageView?.isHidden = false
-            previewLeadingConstraint?.constant = 66
+            let rgb = "\(Int((colorInfo.red * 255).rounded())), "
+                + "\(Int((colorInfo.green * 255).rounded())), "
+                + "\(Int((colorInfo.blue * 255).rounded()))"
+            previewView?.configure(
+                record: record,
+                image: image,
+                detailOverride: "\(colorInfo.hexString)  ·  RGB \(rgb)"
+            )
             return
         }
 
         guard let path = imageAttachmentPath(for: item) else {
             previewGeneration += 1
-            previewImageView?.isHidden = true
-            previewLeadingConstraint?.constant = 0
+            previewView?.configure(record: record, image: nil)
             return
         }
 
         if let cached = previewImageCache[item.id] {
             previewGeneration += 1
-            previewImageView?.image = cached
-            previewImageView?.isHidden = false
-            previewLeadingConstraint?.constant = 66
+            previewView?.configure(record: record, image: cached)
             return
         }
 
         previewGeneration += 1
         let currentGeneration = previewGeneration
-        previewImageView?.isHidden = true
-        previewLeadingConstraint?.constant = 0
+        previewView?.configure(record: record, image: nil)
 
         previewQueue.async { [weak self] in
             guard let self = self else {
@@ -689,7 +747,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
             let image: NSImage?
             if let data = try? self.attachments.load(relativePath: path),
-               let thumbnail = ThumbnailGenerator.makeThumbnail(from: data, maxPixelSize: 96) {
+               let thumbnail = ThumbnailGenerator.makeThumbnail(from: data, maxPixelSize: 420) {
                 image = NSImage(data: thumbnail.pngData)
             } else {
                 image = nil
@@ -702,12 +760,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
                 if let image = image {
                     self.cachePreviewImage(image, for: item.id)
-                    self.previewImageView?.image = image
-                    self.previewImageView?.isHidden = false
-                    self.previewLeadingConstraint?.constant = 66
-                } else {
-                    self.previewImageView?.isHidden = true
-                    self.previewLeadingConstraint?.constant = 0
+                    self.previewView?.setImage(image)
                 }
             }
         }
@@ -727,11 +780,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
     private func clearPreview() {
         previewGeneration += 1
-        previewTextLabel?.stringValue = ""
-        previewMetaLabel?.stringValue = ""
-        previewImageView?.isHidden = true
-        previewImageView?.image = nil
-        previewLeadingConstraint?.constant = 0
+        previewView?.clear()
     }
 
     private func colorInfo(for item: ClipboardItem) -> ColorInfo? {
@@ -816,6 +865,31 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         }
     }
 
+    private func installLocalKeyMonitor() {
+        guard localKeyMonitor == nil else {
+            return
+        }
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self = self, self.isVisible, event.window === self.panel else {
+                return event
+            }
+            // Escape must close the popup even while the search field's field
+            // editor is first responder and would otherwise swallow it.
+            if event.keyCode == 53, !event.modifierFlags.contains(.command) {
+                self.hide()
+                return nil
+            }
+            return event
+        }
+    }
+
+    private func removeLocalKeyMonitor() {
+        if let monitor = localKeyMonitor {
+            NSEvent.removeMonitor(monitor)
+            localKeyMonitor = nil
+        }
+    }
+
     private func position(_ panel: NSPanel) {
         let mouseLocation = NSEvent.mouseLocation
         let screen = NSScreen.screens.first {
@@ -845,6 +919,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = AppMotion.popupAnimationBehavior
+        panel.appearance = QuickPopupPanel.popupAppearance
         panel.setAccessibilityLabel("OpenClipy clipboard popup")
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
@@ -860,6 +935,8 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         return panel
     }
 
+    // MARK: - Layout
+
     private func makeContentView() -> NSView {
         let container = NSView()
         container.wantsLayer = true
@@ -867,7 +944,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         container.layer?.masksToBounds = true
 
         let effectView = NSVisualEffectView()
-        effectView.material = .popover
+        if #available(macOS 10.14, *) {
+            effectView.material = .hudWindow
+        } else {
+            effectView.material = .popover
+        }
         effectView.blendingMode = .behindWindow
         effectView.state = .active
         effectView.wantsLayer = true
@@ -884,44 +965,130 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             effectView.bottomAnchor.constraint(equalTo: container.bottomAnchor)
         ])
 
-        let islandBackground = ThemedPanelView()
-        islandBackground.fill = AppPalette.islandSurface
-        islandBackground.corners = .all
-        islandBackground.cornerRadius = QuickPopupPanel.cornerRadius
-        islandBackground.translatesAutoresizingMaskIntoConstraints = false
-        effectView.addSubview(islandBackground)
+        let surface = ThemedPanelView()
+        surface.fill = BrightnessAdjustedPalette.popupSurface
+        surface.strokeColor = AppPalette.islandStroke
+        surface.corners = .all
+        surface.cornerRadius = QuickPopupPanel.cornerRadius
+        surface.translatesAutoresizingMaskIntoConstraints = false
+        effectView.addSubview(surface)
         NSLayoutConstraint.activate([
-            islandBackground.topAnchor.constraint(equalTo: effectView.topAnchor),
-            islandBackground.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
-            islandBackground.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
-            islandBackground.bottomAnchor.constraint(equalTo: effectView.bottomAnchor)
+            surface.topAnchor.constraint(equalTo: effectView.topAnchor),
+            surface.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
+            surface.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
+            surface.bottomAnchor.constraint(equalTo: effectView.bottomAnchor)
         ])
+
+        let header = makeHeader()
+        let categoryRow = makeCategoryRow()
+        let listScroll = makeHistoryList()
+        let preview = PopupPreviewView()
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        previewView = preview
+
+        let banner = makePermissionBanner()
+        permissionBanner = banner
+
+        let statusLabel = NSTextField(labelWithString: "")
+        statusLabel.alignment = .center
+        statusLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
+        statusLabel.font = AppTypography.callout
+        statusLabel.maximumNumberOfLines = 3
+        statusLabel.lineBreakMode = .byWordWrapping
+        statusLabel.isHidden = true
+        statusLabel.setAccessibilityLabel("Status")
+        statusLabel.setAccessibilityIdentifier("popup.status")
+        statusLabel.translatesAutoresizingMaskIntoConstraints = false
+        self.statusLabel = statusLabel
+
+        let spinner = NSProgressIndicator()
+        spinner.style = .spinning
+        spinner.controlSize = .small
+        spinner.isDisplayedWhenStopped = false
+        spinner.isHidden = true
+        spinner.translatesAutoresizingMaskIntoConstraints = false
+        self.spinner = spinner
+
+        let footer = makeFooter()
+
+        for view in [header, categoryRow, listScroll, preview, banner, statusLabel, spinner, footer] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            surface.addSubview(view)
+        }
+
+        let bannerHeight = banner.heightAnchor.constraint(
+            equalToConstant: AppMetrics.popupPermissionHeight
+        )
+        bannerHeight.isActive = true
+        permissionBannerHeight = bannerHeight
+
+        NSLayoutConstraint.activate([
+            header.topAnchor.constraint(equalTo: surface.topAnchor, constant: 14),
+            header.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: AppMetrics.popupInset),
+            header.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -AppMetrics.popupInset),
+            header.heightAnchor.constraint(equalToConstant: AppMetrics.popupHeaderHeight),
+
+            categoryRow.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 10),
+            categoryRow.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: 14),
+            categoryRow.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -14),
+            categoryRow.heightAnchor.constraint(equalToConstant: AppMetrics.popupCategoryHeight),
+
+            listScroll.topAnchor.constraint(equalTo: categoryRow.bottomAnchor, constant: 10),
+            listScroll.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: AppMetrics.popupInset),
+            listScroll.trailingAnchor.constraint(equalTo: preview.leadingAnchor, constant: -12),
+            listScroll.bottomAnchor.constraint(equalTo: banner.topAnchor, constant: -10),
+
+            preview.topAnchor.constraint(equalTo: listScroll.topAnchor),
+            preview.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -AppMetrics.popupInset),
+            preview.widthAnchor.constraint(equalToConstant: AppMetrics.popupPreviewWidth),
+            preview.bottomAnchor.constraint(equalTo: listScroll.bottomAnchor),
+
+            banner.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: AppMetrics.popupInset),
+            banner.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -AppMetrics.popupInset),
+            banner.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -8),
+
+            footer.leadingAnchor.constraint(equalTo: surface.leadingAnchor, constant: AppMetrics.popupInset),
+            footer.trailingAnchor.constraint(equalTo: surface.trailingAnchor, constant: -AppMetrics.popupInset),
+            footer.bottomAnchor.constraint(equalTo: surface.bottomAnchor, constant: -14),
+            footer.heightAnchor.constraint(equalToConstant: AppMetrics.popupFooterHeight),
+
+            statusLabel.centerXAnchor.constraint(equalTo: listScroll.centerXAnchor),
+            statusLabel.centerYAnchor.constraint(equalTo: listScroll.centerYAnchor),
+            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: listScroll.leadingAnchor, constant: 20),
+            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: listScroll.trailingAnchor, constant: -20),
+
+            spinner.centerXAnchor.constraint(equalTo: listScroll.centerXAnchor),
+            spinner.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -10)
+        ])
+
+        rebuildFilterPills()
+        rebuildTagStrip()
+        return container
+    }
+
+    private func makeHeader() -> NSView {
+        let header = NSView()
 
         let brandTile = IconTileView()
         brandTile.configure(
             symbolName: "square.grid.2x2.fill",
             fallback: "O",
-            tint: AppPalette.tagBlue.resolved(for: effectView.effectiveAppearance),
+            tint: AppPalette.tagBlue.resolved(for: .current),
             accessibleText: "OpenClipy"
         )
 
         let titleLabel = NSTextField(labelWithString: "OpenClipy")
-        titleLabel.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        titleLabel.textColor = AppPalette.preferredText.resolved(for: effectView.effectiveAppearance)
+        titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = BrightnessAdjustedPalette.primaryText.resolved(for: .current)
 
         let countLabel = NSTextField(labelWithString: "")
         countLabel.font = AppTypography.footnote
-        countLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
+        countLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
         countLabel.setAccessibilityIdentifier("popup.count")
-
-        let header = NSView()
-        for view in [brandTile, titleLabel, countLabel] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            header.addSubview(view)
-        }
+        self.countLabel = countLabel
 
         let searchField = NSSearchField()
-        searchField.placeholderString = "Search…"
+        searchField.placeholderString = "Search clipboard…"
         searchField.setAccessibilityLabel("Search clipboard history")
         searchField.setAccessibilityIdentifier("popup.search")
         searchField.delegate = self
@@ -929,46 +1096,126 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         searchField.sendsSearchStringImmediately = false
         self.searchField = searchField
 
-        let openLibrary = IconActionButton(
+        let library = IconActionButton(
             symbolName: "macwindow",
             fallbackTitle: "Library",
             accessibilityLabel: "Open clipboard library",
             target: self,
             action: #selector(openLibraryTapped)
         )
-        openLibrary.setAccessibilityIdentifier("popup.openLibrary")
+        library.setAccessibilityIdentifier("popup.openLibrary")
 
-        let filterRow = NSView()
-        let tagStack = NSStackView()
-        tagStack.orientation = .horizontal
-        tagStack.spacing = 6
-        tagStack.alignment = .centerY
-        tagStack.setAccessibilityIdentifier("popup.tags")
-        tagStrip = tagStack
+        let close = IconActionButton(
+            symbolName: "xmark",
+            fallbackTitle: "Close",
+            accessibilityLabel: "Close popup",
+            target: self,
+            action: #selector(closeTapped)
+        )
+        close.setAccessibilityIdentifier("popup.close")
 
-        let filterStack = NSStackView()
-        filterStack.orientation = .horizontal
-        filterStack.spacing = 6
-        filterStack.alignment = .centerY
-        filterStack.setAccessibilityIdentifier("popup.filters")
-        self.filterStack = filterStack
-
-        for view in [tagStack, filterStack] {
+        for view in [brandTile, titleLabel, countLabel, searchField, library, close] {
             view.translatesAutoresizingMaskIntoConstraints = false
-            filterRow.addSubview(view)
+            header.addSubview(view)
         }
 
+        NSLayoutConstraint.activate([
+            brandTile.leadingAnchor.constraint(equalTo: header.leadingAnchor),
+            brandTile.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            brandTile.widthAnchor.constraint(equalToConstant: 24),
+            brandTile.heightAnchor.constraint(equalToConstant: 24),
+
+            titleLabel.leadingAnchor.constraint(equalTo: brandTile.trailingAnchor, constant: 8),
+            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+
+            countLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
+            countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+
+            close.trailingAnchor.constraint(equalTo: header.trailingAnchor),
+            close.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            close.widthAnchor.constraint(equalToConstant: 20),
+            close.heightAnchor.constraint(equalToConstant: 20),
+
+            library.trailingAnchor.constraint(equalTo: close.leadingAnchor, constant: -10),
+            library.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            library.widthAnchor.constraint(equalToConstant: 20),
+            library.heightAnchor.constraint(equalToConstant: 20),
+
+            searchField.trailingAnchor.constraint(equalTo: library.leadingAnchor, constant: -12),
+            searchField.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            searchField.widthAnchor.constraint(equalToConstant: 220),
+            searchField.heightAnchor.constraint(equalToConstant: 24),
+            searchField.leadingAnchor.constraint(greaterThanOrEqualTo: countLabel.trailingAnchor, constant: 16)
+        ])
+
+        return header
+    }
+
+    private func makeCategoryRow() -> NSView {
+        let container = NSView()
+
+        let scroll = NSScrollView()
+        scroll.hasHorizontalScroller = false
+        scroll.hasVerticalScroller = false
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.drawsBackground = false
+        scroll.borderType = .noBorder
+        scroll.horizontalScrollElasticity = .automatic
+        scroll.verticalScrollElasticity = .none
+        scroll.translatesAutoresizingMaskIntoConstraints = false
+        categoryScroll = scroll
+
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.spacing = 6
+        row.alignment = .centerY
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.setAccessibilityIdentifier("popup.filters")
+        filterStack = row
+
+        let tags = NSStackView()
+        tags.orientation = .horizontal
+        tags.spacing = 6
+        tags.alignment = .centerY
+        tags.translatesAutoresizingMaskIntoConstraints = false
+        tags.setAccessibilityIdentifier("popup.tags")
+        tagStrip = tags
+
+        let content = NSStackView(views: [row, tags])
+        content.orientation = .horizontal
+        content.spacing = 10
+        content.alignment = .centerY
+        content.translatesAutoresizingMaskIntoConstraints = false
+
+        scroll.documentView = content
+        container.addSubview(scroll)
+        NSLayoutConstraint.activate([
+            scroll.leadingAnchor.constraint(equalTo: container.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: container.trailingAnchor),
+            scroll.topAnchor.constraint(equalTo: container.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: container.bottomAnchor),
+
+            content.leadingAnchor.constraint(equalTo: scroll.contentView.leadingAnchor),
+            content.topAnchor.constraint(equalTo: scroll.contentView.topAnchor),
+            content.bottomAnchor.constraint(equalTo: scroll.contentView.bottomAnchor)
+        ])
+
+        return container
+    }
+
+    private func makeHistoryList() -> NSScrollView {
         let layout = NSCollectionViewFlowLayout()
-        layout.scrollDirection = .horizontal
+        layout.scrollDirection = .vertical
         layout.itemSize = NSSize(
             width: AppMetrics.islandCardWidth,
             height: AppMetrics.islandCardHeight
         )
-        layout.minimumInteritemSpacing = 8
-        layout.minimumLineSpacing = 8
-        layout.sectionInset = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+        layout.minimumInteritemSpacing = 0
+        layout.minimumLineSpacing = AppMetrics.popupCardSpacing
+        layout.sectionInset = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
 
-        let collection = NSCollectionView()
+        let collection = PopupCollectionView()
         collection.collectionViewLayout = layout
         collection.dataSource = self
         collection.delegate = self
@@ -983,6 +1230,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         collection.setAccessibilityLabel("Clipboard history")
         collection.setAccessibilityIdentifier("popup.list")
         collection.registerForDraggedTypes([.fileURL, .png, .tiff, .string])
+        collection.onKeyEvent = { [weak self] event in
+            self?.handleCollectionKeyEvent(event) ?? false
+        }
         let menu = NSMenu()
         menu.delegate = self
         collection.menu = menu
@@ -996,132 +1246,118 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
 
         let scrollView = NSScrollView()
         scrollView.documentView = collection
-        scrollView.hasVerticalScroller = false
-        scrollView.hasHorizontalScroller = true
+        scrollView.hasVerticalScroller = true
+        scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
         scrollView.borderType = .noBorder
         scrollView.scrollerStyle = .overlay
         self.scrollView = scrollView
+        return scrollView
+    }
 
-        let previewTextLabel = NSTextField(wrappingLabelWithString: "")
-        previewTextLabel.font = NSFont.systemFont(ofSize: 11, weight: .medium)
-        previewTextLabel.textColor = AppPalette.preferredText.resolved(for: effectView.effectiveAppearance)
-        previewTextLabel.maximumNumberOfLines = 2
-        previewTextLabel.lineBreakMode = .byTruncatingTail
-        previewTextLabel.setAccessibilityIdentifier("popup.preview")
-        self.previewTextLabel = previewTextLabel
+    private func makePermissionBanner() -> NSView {
+        let banner = NSView()
+        banner.isHidden = true
+        banner.setAccessibilityIdentifier("popup.permission")
 
-        let previewMetaLabel = NSTextField(labelWithString: "")
-        previewMetaLabel.font = AppTypography.footnote
-        previewMetaLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
-        previewMetaLabel.lineBreakMode = .byTruncatingTail
-        self.previewMetaLabel = previewMetaLabel
-
-        let statusLabel = NSTextField(labelWithString: "")
-        statusLabel.alignment = .center
-        statusLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
-        statusLabel.font = AppTypography.callout
-        statusLabel.maximumNumberOfLines = 2
-        statusLabel.isHidden = true
-        statusLabel.setAccessibilityLabel("Status")
-        statusLabel.setAccessibilityIdentifier("popup.status")
-
-        let spinner = NSProgressIndicator()
-        spinner.style = .spinning
-        spinner.controlSize = .small
-        spinner.isDisplayedWhenStopped = false
-        spinner.isHidden = true
-
-        let hintLabel = NSTextField(
-            labelWithString: "← → navigate    ↩ paste    ⌘C copy    ⌘P pin    esc close"
-        )
-        hintLabel.alignment = .center
-        hintLabel.font = AppTypography.footnote
-        hintLabel.textColor = AppPalette.secondaryText.resolved(for: effectView.effectiveAppearance)
-        hintLabel.setAccessibilityIdentifier("popup.hint")
-
-        for view in [
-            header, searchField, openLibrary, filterRow, scrollView,
-            previewTextLabel, previewMetaLabel, statusLabel, spinner, hintLabel
-        ] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            effectView.addSubview(view)
+        let icon = NSImageView()
+        icon.image = AppIcon.symbol("exclamationmark.triangle.fill", description: "Permission required")
+        icon.imageScaling = .scaleProportionallyDown
+        if #available(macOS 10.14, *) {
+            icon.contentTintColor = AppPalette.tagOrange.resolved(for: .current)
         }
 
+        let label = NSTextField(labelWithString: "Accessibility access is required to paste into other apps.")
+        label.font = AppTypography.footnote
+        label.textColor = AppPalette.secondaryText.resolved(for: .current)
+        label.lineBreakMode = .byTruncatingTail
+
+        let button = NSButton(
+            title: "Enable…",
+            target: self,
+            action: #selector(permissionActionTapped)
+        )
+        button.bezelStyle = .rounded
+        button.controlSize = .small
+        button.font = NSFont.systemFont(ofSize: 10, weight: .medium)
+        button.setAccessibilityLabel("Enable Accessibility permission")
+
+        for view in [icon, label, button] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            banner.addSubview(view)
+        }
         NSLayoutConstraint.activate([
-            header.topAnchor.constraint(equalTo: effectView.topAnchor, constant: 12),
-            header.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 14),
-            header.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -14),
-            header.heightAnchor.constraint(equalToConstant: 26),
+            icon.leadingAnchor.constraint(equalTo: banner.leadingAnchor, constant: 10),
+            icon.centerYAnchor.constraint(equalTo: banner.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 13),
+            icon.heightAnchor.constraint(equalToConstant: 13),
 
-            brandTile.leadingAnchor.constraint(equalTo: header.leadingAnchor),
-            brandTile.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            brandTile.widthAnchor.constraint(equalToConstant: 22),
-            brandTile.heightAnchor.constraint(equalToConstant: 22),
-            titleLabel.leadingAnchor.constraint(equalTo: brandTile.trailingAnchor, constant: 7),
-            titleLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            countLabel.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: 8),
-            countLabel.centerYAnchor.constraint(equalTo: header.centerYAnchor),
+            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
+            label.centerYAnchor.constraint(equalTo: banner.centerYAnchor),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: button.leadingAnchor, constant: -8),
 
-            searchField.centerXAnchor.constraint(equalTo: header.centerXAnchor),
-            searchField.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            searchField.widthAnchor.constraint(equalToConstant: 280),
-            searchField.heightAnchor.constraint(equalToConstant: 24),
-
-            openLibrary.trailingAnchor.constraint(equalTo: header.trailingAnchor),
-            openLibrary.centerYAnchor.constraint(equalTo: header.centerYAnchor),
-            openLibrary.widthAnchor.constraint(equalToConstant: 22),
-            openLibrary.heightAnchor.constraint(equalToConstant: 22),
-
-            filterRow.topAnchor.constraint(equalTo: header.bottomAnchor, constant: 4),
-            filterRow.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 14),
-            filterRow.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -14),
-            filterRow.heightAnchor.constraint(equalToConstant: 26),
-
-            tagStack.leadingAnchor.constraint(equalTo: filterRow.leadingAnchor),
-            tagStack.centerYAnchor.constraint(equalTo: filterRow.centerYAnchor),
-            tagStack.trailingAnchor.constraint(lessThanOrEqualTo: filterStack.leadingAnchor, constant: -10),
-            filterStack.leadingAnchor.constraint(greaterThanOrEqualTo: tagStack.trailingAnchor, constant: 10),
-            filterStack.centerYAnchor.constraint(equalTo: filterRow.centerYAnchor),
-            filterStack.trailingAnchor.constraint(lessThanOrEqualTo: filterRow.trailingAnchor),
-
-            scrollView.topAnchor.constraint(equalTo: filterRow.bottomAnchor, constant: 4),
-            scrollView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
-            scrollView.heightAnchor.constraint(equalToConstant: 148),
-
-            previewTextLabel.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 2),
-            previewTextLabel.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            previewTextLabel.trailingAnchor.constraint(equalTo: previewMetaLabel.leadingAnchor, constant: -10),
-            previewTextLabel.heightAnchor.constraint(equalToConstant: 30),
-
-            previewMetaLabel.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            previewMetaLabel.centerYAnchor.constraint(equalTo: previewTextLabel.centerYAnchor),
-            previewMetaLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 170),
-
-            statusLabel.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
-            statusLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
-            statusLabel.leadingAnchor.constraint(greaterThanOrEqualTo: scrollView.leadingAnchor, constant: 24),
-            statusLabel.trailingAnchor.constraint(lessThanOrEqualTo: scrollView.trailingAnchor, constant: -24),
-
-            spinner.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
-            spinner.bottomAnchor.constraint(equalTo: statusLabel.topAnchor, constant: -8),
-
-            hintLabel.leadingAnchor.constraint(equalTo: effectView.leadingAnchor, constant: 16),
-            hintLabel.trailingAnchor.constraint(equalTo: effectView.trailingAnchor, constant: -16),
-            hintLabel.bottomAnchor.constraint(equalTo: effectView.bottomAnchor, constant: -8),
-            hintLabel.heightAnchor.constraint(equalToConstant: 14)
+            button.trailingAnchor.constraint(equalTo: banner.trailingAnchor, constant: -4),
+            button.centerYAnchor.constraint(equalTo: banner.centerYAnchor),
+            button.heightAnchor.constraint(equalToConstant: 20)
         ])
 
-        self.statusLabel = statusLabel
-        self.spinner = spinner
-        self.countLabel = countLabel
-
-        rebuildFilterPills()
-        rebuildTagStrip()
-        return container
+        banner.wantsLayer = true
+        banner.layer?.cornerRadius = 8
+        banner.layer?.backgroundColor = AppPalette.tagOrange.resolved(for: .current)
+            .withAlphaComponent(0.12)
+            .cgColor
+        return banner
     }
+
+    private func makeFooter() -> NSView {
+        let footer = NSView()
+
+        let hint = NSTextField(labelWithString: "")
+        hint.attributedStringValue = Self.footerHint()
+        hint.lineBreakMode = .byTruncatingTail
+        hint.setAccessibilityIdentifier("popup.hint")
+        hint.translatesAutoresizingMaskIntoConstraints = false
+        footer.addSubview(hint)
+
+        NSLayoutConstraint.activate([
+            hint.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
+            hint.trailingAnchor.constraint(lessThanOrEqualTo: footer.trailingAnchor),
+            hint.centerYAnchor.constraint(equalTo: footer.centerYAnchor)
+        ])
+        return footer
+    }
+
+    private static func footerHint() -> NSAttributedString {
+        let keyAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10, weight: .semibold),
+            .foregroundColor: AppPalette.preferredText.resolved(for: .current)
+        ]
+        let labelAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 10),
+            .foregroundColor: AppPalette.secondaryText.resolved(for: .current)
+        ]
+        let result = NSMutableAttributedString()
+        let items: [(key: String, label: String)] = [
+            ("↑↓", "Navigate"),
+            ("↵", "Paste"),
+            ("⌘C", "Copy"),
+            ("⌘P", "Pin"),
+            ("esc", "Close")
+        ]
+        for (index, item) in items.enumerated() {
+            if index > 0 {
+                result.append(NSAttributedString(string: "     ", attributes: labelAttributes))
+            }
+            result.append(NSAttributedString(string: item.key, attributes: keyAttributes))
+            result.append(NSAttributedString(string: " " + item.label, attributes: labelAttributes))
+        }
+        return result
+    }
+
+    private static let primaryCategories: [ManagerCategory] = [
+        .all, .text, .links, .images, .files, .colors, .snippets, .pinned
+    ]
 
     private func rebuildFilterPills() {
         guard let stack = filterStack else {
@@ -1132,9 +1368,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             view.removeFromSuperview()
         }
 
-        let categories: [ManagerCategory] = [
-            .all, .screenshots, .text, .links, .email, .images, .folders
-        ]
+        // Keep the row calm: show the common categories plus whichever
+        // secondary category is currently active, so the selection is visible.
+        var categories = Self.primaryCategories
+        if !categories.contains(filterCategory) {
+            categories.append(filterCategory)
+        }
         for category in categories {
             let pill = FilterPillButton(
                 title: category.title,
@@ -1148,11 +1387,22 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             stack.addArrangedSubview(pill)
         }
 
-        let more = NSPopUpButton(frame: .zero, pullsDown: true)
-        more.addItem(withTitle: "More")
-        more.isBordered = false
-        more.font = NSFont.systemFont(ofSize: 11, weight: .semibold)
-        for category in ManagerCategory.allCases where !categories.contains(category) {
+        let more = FilterPillButton(
+            title: "More",
+            symbolName: "chevron.down",
+            tint: nil,
+            target: self,
+            action: #selector(moreTapped(_:)),
+            imagePosition: .imageTrailing
+        )
+        more.identifier = NSUserInterfaceItemIdentifier("popup.filters.more")
+        stack.addArrangedSubview(more)
+    }
+
+    @objc private func moreTapped(_ sender: FilterPillButton) {
+        let menu = NSMenu()
+        for category in ManagerCategory.allCases
+        where !Self.primaryCategories.contains(category) {
             let item = NSMenuItem(
                 title: category.title,
                 action: #selector(moreFilterChosen(_:)),
@@ -1160,9 +1410,16 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
             )
             item.representedObject = category.rawValue
             item.target = self
-            more.menu?.addItem(item)
+            if category == filterCategory {
+                item.state = .on
+            }
+            menu.addItem(item)
         }
-        stack.addArrangedSubview(more)
+        menu.popUp(
+            positioning: nil,
+            at: NSPoint(x: 0, y: sender.bounds.height + 4),
+            in: sender
+        )
     }
 
     private func rebuildTagStrip() {
@@ -1255,8 +1512,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
     }
 
     @objc private func openLibraryTapped() {
-        hide()
+        hide(restoringFocus: false)
         onOpenLibrary?()
+    }
+
+    @objc private func closeTapped() {
+        hide()
     }
 
     private func reloadTags() {
@@ -1276,6 +1537,47 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         selectItem(at: next)
     }
 
+    private func handleCollectionKeyEvent(_ event: NSEvent) -> Bool {
+        if event.modifierFlags.contains(.command) {
+            guard let characters = event.charactersIgnoringModifiers?.lowercased() else {
+                return false
+            }
+            switch characters {
+            case "c":
+                restoreSelection()
+                return true
+            case "p":
+                togglePinSelection()
+                return true
+            case "f":
+                focusSearch()
+                return true
+            case "o":
+                openLibraryTapped()
+                return true
+            default:
+                return false
+            }
+        }
+
+        switch event.keyCode {
+        case 36, 76:
+            pasteSelection()
+            return true
+        case 53:
+            hide()
+            return true
+        case 123, 126:
+            moveSelection(by: -1)
+            return true
+        case 124, 125:
+            moveSelection(by: 1)
+            return true
+        default:
+            return false
+        }
+    }
+
     private static func roundedMaskImage(radius: CGFloat) -> NSImage {
         let edge = radius * 2 + 1
         let size = NSSize(width: edge, height: edge)
@@ -1288,64 +1590,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSTableViewDataSour
         image.resizingMode = .stretch
         return image
     }
-
-    private func makePreviewContainer() -> NSView {
-        let container = NSView()
-
-        let imageView = NSImageView()
-        imageView.imageScaling = .scaleProportionallyUpOrDown
-        imageView.isHidden = true
-        imageView.wantsLayer = true
-        imageView.layer?.cornerRadius = 4
-        imageView.layer?.masksToBounds = true
-
-        let textLabel = NSTextField(wrappingLabelWithString: "")
-        textLabel.font = AppTypography.callout
-        textLabel.maximumNumberOfLines = 2
-        textLabel.lineBreakMode = .byTruncatingTail
-        textLabel.usesSingleLineMode = false
-        textLabel.cell?.wraps = true
-        textLabel.setAccessibilityLabel("Preview")
-        textLabel.setAccessibilityIdentifier("popup.preview")
-
-        let metaLabel = NSTextField(labelWithString: "")
-        metaLabel.font = AppTypography.footnote
-        metaLabel.textColor = AppColors.secondaryLabel
-        metaLabel.lineBreakMode = .byTruncatingTail
-
-        container.addSubview(imageView)
-        container.addSubview(textLabel)
-        container.addSubview(metaLabel)
-        for view in [imageView, textLabel, metaLabel] {
-            view.translatesAutoresizingMaskIntoConstraints = false
-        }
-
-        let leading = textLabel.leadingAnchor.constraint(equalTo: container.leadingAnchor)
-
-        NSLayoutConstraint.activate([
-            imageView.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            imageView.topAnchor.constraint(equalTo: container.topAnchor),
-            imageView.widthAnchor.constraint(equalToConstant: 56),
-            imageView.heightAnchor.constraint(equalToConstant: 56),
-
-            leading,
-            textLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            textLabel.topAnchor.constraint(equalTo: container.topAnchor),
-            textLabel.bottomAnchor.constraint(lessThanOrEqualTo: metaLabel.topAnchor, constant: -4),
-
-            metaLabel.leadingAnchor.constraint(equalTo: textLabel.leadingAnchor),
-            metaLabel.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            metaLabel.bottomAnchor.constraint(equalTo: container.bottomAnchor)
-        ])
-
-        self.previewImageView = imageView
-        self.previewTextLabel = textLabel
-        self.previewMetaLabel = metaLabel
-        self.previewLeadingConstraint = leading
-
-        return container
-    }
 }
+
+// MARK: - Menu
 
 extension QuickPopupController: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -1409,6 +1656,8 @@ extension QuickPopupController: NSMenuDelegate {
     }
 }
 
+// MARK: - Search
+
 extension QuickPopupController: NSSearchFieldDelegate {
     func controlTextDidChange(_ notification: Notification) {
         scheduleSearch()
@@ -1427,87 +1676,141 @@ extension QuickPopupController: NSSearchFieldDelegate {
     }
 }
 
-private final class PopupItemCellView: NSTableCellView {
-    private let badgeView = ContentTypeBadgeView()
-    private let titleLabel = NSTextField(labelWithString: "")
-    private let subtitleLabel = NSTextField(labelWithString: "")
-    private let pinImageView = NSImageView()
-    private let pinFallbackLabel = NSTextField(labelWithString: "●")
+// MARK: - Popup-specific views
 
-    init(identifier: NSUserInterfaceItemIdentifier) {
-        super.init(frame: .zero)
-        self.identifier = identifier
+private final class PopupCollectionView: NSCollectionView {
+    var onKeyEvent: ((NSEvent) -> Bool)?
 
-        titleLabel.font = AppTypography.itemTitle
-        titleLabel.textColor = AppColors.label
+    override func keyDown(with event: NSEvent) {
+        if onKeyEvent?(event) == true {
+            return
+        }
+        super.keyDown(with: event)
+    }
+}
+
+private enum BrightnessAdjustedPalette {
+    static let popupSurface = AppPalette.Pair(
+        light: NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: 0.94),
+        dark: NSColor(srgbRed: 0.043, green: 0.043, blue: 0.051, alpha: 0.94)
+    )
+    static let primaryText = AppPalette.Pair(
+        light: NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1),
+        dark: NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1)
+    )
+    static let secondaryText = AppPalette.Pair(
+        light: NSColor(srgbRed: 0.62, green: 0.62, blue: 0.68, alpha: 1),
+        dark: NSColor(srgbRed: 0.62, green: 0.62, blue: 0.68, alpha: 1)
+    )
+}
+
+private final class PopupPreviewView: NSView {
+    private let background = ThemedPanelView()
+    private let imageView = NSImageView()
+    private let titleLabel = NSTextField(wrappingLabelWithString: "")
+    private let metaLabel = NSTextField(wrappingLabelWithString: "")
+    private let detailLabel = NSTextField(wrappingLabelWithString: "")
+    private let hintLabel = NSTextField(labelWithString: "↵ Paste     ⌘C Copy")
+    private let stack = NSStackView()
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+
+        background.fill = AppPalette.islandCard
+        background.strokeColor = AppPalette.islandStroke
+        background.corners = .all
+        background.cornerRadius = 12
+        background.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(background)
+
+        imageView.imageScaling = .scaleProportionallyUpOrDown
+        imageView.wantsLayer = true
+        imageView.layer?.cornerRadius = 8
+        imageView.layer?.masksToBounds = true
+        imageView.isHidden = true
+
+        titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.textColor = BrightnessAdjustedPalette.primaryText.resolved(for: .current)
+        titleLabel.maximumNumberOfLines = 8
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.isSelectable = true
+        titleLabel.setAccessibilityIdentifier("popup.preview")
 
-        subtitleLabel.font = AppTypography.itemSubtitle
-        subtitleLabel.textColor = AppColors.secondaryLabel
-        subtitleLabel.lineBreakMode = .byTruncatingTail
+        metaLabel.font = AppTypography.footnote
+        metaLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
+        metaLabel.maximumNumberOfLines = 2
+        metaLabel.lineBreakMode = .byTruncatingTail
 
-        pinImageView.imageScaling = .scaleProportionallyDown
-        pinImageView.isHidden = true
-        if let pin = AppIcon.symbol("pin.fill", description: "Pinned") {
-            pin.isTemplate = true
-            pinImageView.image = pin
-            if #available(macOS 10.14, *) {
-                pinImageView.contentTintColor = AppColors.accent
-            }
-        }
+        detailLabel.font = AppTypography.footnote
+        detailLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
+        detailLabel.maximumNumberOfLines = 3
+        detailLabel.lineBreakMode = .byTruncatingTail
 
-        pinFallbackLabel.font = AppTypography.smallCaption
-        pinFallbackLabel.textColor = AppColors.accent
-        pinFallbackLabel.alignment = .right
-        pinFallbackLabel.isHidden = true
+        hintLabel.font = AppTypography.smallCaption
+        hintLabel.textColor = AppPalette.secondaryText.resolved(for: .current)
 
-        for view in [badgeView, titleLabel, subtitleLabel, pinImageView, pinFallbackLabel] {
-            addSubview(view)
-            view.translatesAutoresizingMaskIntoConstraints = false
-        }
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 7
+        stack.detachesHiddenViews = true
+        stack.addArrangedSubview(imageView)
+        stack.addArrangedSubview(titleLabel)
+        stack.addArrangedSubview(metaLabel)
+        stack.addArrangedSubview(detailLabel)
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        hintLabel.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(stack)
+        addSubview(hintLabel)
 
         NSLayoutConstraint.activate([
-            badgeView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: AppSpacing.medium),
-            badgeView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            badgeView.widthAnchor.constraint(equalToConstant: 28),
-            badgeView.heightAnchor.constraint(equalToConstant: 22),
+            background.topAnchor.constraint(equalTo: topAnchor),
+            background.leadingAnchor.constraint(equalTo: leadingAnchor),
+            background.trailingAnchor.constraint(equalTo: trailingAnchor),
+            background.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            titleLabel.leadingAnchor.constraint(equalTo: badgeView.trailingAnchor, constant: 10),
-            titleLabel.topAnchor.constraint(equalTo: topAnchor, constant: 7),
-            titleLabel.trailingAnchor.constraint(equalTo: pinImageView.leadingAnchor, constant: -8),
+            stack.topAnchor.constraint(equalTo: topAnchor, constant: 14),
+            stack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            stack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -14),
 
-            subtitleLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            subtitleLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
-            subtitleLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
+            imageView.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            imageView.heightAnchor.constraint(equalToConstant: 118),
 
-            pinImageView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            pinImageView.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pinImageView.widthAnchor.constraint(equalToConstant: 14),
-            pinImageView.heightAnchor.constraint(equalToConstant: 14),
+            titleLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            metaLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            detailLabel.widthAnchor.constraint(equalTo: stack.widthAnchor),
 
-            pinFallbackLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12),
-            pinFallbackLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            pinFallbackLabel.widthAnchor.constraint(equalToConstant: 10)
+            hintLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 14),
+            hintLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -14),
+            hintLabel.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -12),
+            stack.bottomAnchor.constraint(lessThanOrEqualTo: hintLabel.topAnchor, constant: -8)
         ])
     }
 
     required init?(coder: NSCoder) {
-        fatalError("PopupItemCellView does not support NSCoder")
+        fatalError("PopupPreviewView does not support NSCoder")
     }
 
-    func configure(with viewModel: PopupItemViewModel) {
-        badgeView.configure(
-            contentType: viewModel.item.primaryType,
-            fallbackText: viewModel.typeBadge,
-            accessibleText: viewModel.typeBadge
-        )
-        titleLabel.stringValue = viewModel.title
-        subtitleLabel.stringValue = viewModel.subtitle
+    func configure(record: PopupItemViewModel, image: NSImage?, detailOverride: String? = nil) {
+        titleLabel.stringValue = PopupFormatting.previewTitle(for: record.item)
+        metaLabel.stringValue = PopupFormatting.previewMetadata(for: record.item)
+        let detail = detailOverride ?? PopupFormatting.previewDetail(for: record.item)
+        detailLabel.stringValue = detail
+        detailLabel.isHidden = detail.isEmpty
+        imageView.image = image
+        imageView.isHidden = image == nil
+        setAccessibilityLabel("\(record.typeBadge), \(titleLabel.stringValue)")
+    }
 
-        let hasSymbol = pinImageView.image != nil
-        pinImageView.isHidden = !viewModel.isPinned || !hasSymbol
-        pinFallbackLabel.isHidden = !viewModel.isPinned || hasSymbol
-        setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
-        setAccessibilityHelp("Press Return to paste into the previous app.")
+    func setImage(_ image: NSImage?) {
+        imageView.image = image
+        imageView.isHidden = image == nil
+    }
+
+    func clear() {
+        titleLabel.stringValue = ""
+        metaLabel.stringValue = ""
+        detailLabel.stringValue = ""
+        imageView.image = nil
+        imageView.isHidden = true
     }
 }

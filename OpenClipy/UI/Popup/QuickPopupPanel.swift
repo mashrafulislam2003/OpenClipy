@@ -1,7 +1,16 @@
 import AppKit
 
 final class QuickPopupPanel: NSPanel {
-    static let cornerRadius: CGFloat = 12
+    static let cornerRadius: CGFloat = 14
+
+    /// The popup is intentionally a dark utility surface. `darkAqua` is only
+    /// available from 10.14, so fall back to `vibrantDark` on the 10.13 baseline.
+    static var popupAppearance: NSAppearance? {
+        if #available(macOS 10.14, *) {
+            return NSAppearance(named: .darkAqua)
+        }
+        return NSAppearance(named: .vibrantDark)
+    }
 
     var onPaste: (() -> Void)?
     var onCancel: (() -> Void)?

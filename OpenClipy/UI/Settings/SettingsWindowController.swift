@@ -27,6 +27,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     private var paneContainer: NSView?
     private var sectionControl: NSSegmentedControl?
     private var paneViews: [NSView] = []
+    private var activationObserver: NSObjectProtocol?
 
     private static let paneTitles = [
         "General",
@@ -65,6 +66,25 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         super.init(window: window)
         window.contentView = makeContentView()
         refreshFromSettings()
+
+        // Returning from System Settings re-activates the app; re-read the real
+        // trust state instead of trusting a cached value or the previous label.
+        activationObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didBecomeActiveNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            guard let self = self, self.window?.isVisible == true else {
+                return
+            }
+            self.updatePermissionStatus()
+        }
+    }
+
+    deinit {
+        if let activationObserver = activationObserver {
+            NotificationCenter.default.removeObserver(activationObserver)
+        }
     }
 
     required init?(coder: NSCoder) {
@@ -188,12 +208,24 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     }
 
     @objc private func openAccessibilitySettingsTapped() {
-        guard let url = URL(
-            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        ) else {
-            return
-        }
-        NSWorkspace.shared.open(url)
+        permission.openSystemSettings()
+        updatePermissionStatus()
+    }
+
+    @objc private func requestAccessibilityTapped() {
+        permission.requestPermission()
+        updatePermissionStatus()
+        showStatus("Waiting for macOS to confirm Accessibility access…", isError: false)
+    }
+
+    @objc private func recheckAccessibilityTapped() {
+        updatePermissionStatus()
+        showStatus(
+            permission.isTrusted
+                ? "macOS confirms Accessibility access is granted."
+                : "macOS reports Accessibility access is not granted yet.",
+            isError: !permission.isTrusted
+        )
     }
 
     @objc private func revealDataFolderTapped() {
@@ -274,9 +306,11 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
     }
 
     private func updatePermissionStatus() {
-        permissionStatusLabel?.stringValue = permission.isTrusted
-            ? "Accessibility permission granted."
-            : "Accessibility permission not granted. Pasting uses ⌘V and needs this permission."
+        let trusted = permission.isTrusted
+        permissionStatusLabel?.stringValue = trusted
+            ? "macOS confirms Accessibility access is granted. Paste will work in other apps."
+            : "macOS reports Accessibility access is not granted. Pasting into other apps is blocked until it is enabled for this exact app copy."
+        permissionStatusLabel?.textColor = trusted ? AppColors.accent : AppColors.destructive
     }
 
     private func showStatus(_ message: String, isError: Bool) {
@@ -641,6 +675,29 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
         permissionButton.controlSize = .small
         permissionButton.setAccessibilityLabel("Open Accessibility settings")
 
+        let requestButton = NSButton(
+            title: "Request Access",
+            target: self,
+            action: #selector(requestAccessibilityTapped)
+        )
+        requestButton.bezelStyle = .rounded
+        requestButton.controlSize = .small
+        requestButton.setAccessibilityLabel("Request Accessibility access")
+
+        let recheckButton = NSButton(
+            title: "Re-check",
+            target: self,
+            action: #selector(recheckAccessibilityTapped)
+        )
+        recheckButton.bezelStyle = .rounded
+        recheckButton.controlSize = .small
+        recheckButton.setAccessibilityLabel("Re-check Accessibility status")
+
+        let permissionButtons = NSStackView(views: [requestButton, permissionButton, recheckButton])
+        permissionButtons.orientation = .horizontal
+        permissionButtons.spacing = AppSpacing.small
+        permissionButtons.alignment = .centerY
+
         let typeStack = NSStackView()
         typeStack.orientation = .vertical
         typeStack.alignment = .leading
@@ -704,7 +761,7 @@ final class SettingsWindowController: NSWindowController, NSTableViewDataSource,
                 privacyNote,
                 NativeViewFactory.sectionHeader("Accessibility"),
                 permissionLabel,
-                permissionButton,
+                permissionButtons,
                 NativeViewFactory.sectionHeader("Excluded Content Types"),
                 typeStack,
                 NativeViewFactory.sectionHeader("Excluded Applications"),

@@ -611,13 +611,16 @@ final class SourceRowView: NSTableRowView {
 final class FilterPillButton: NSButton {
     private var tintPair: AppPalette.Pair?
     private(set) var isActive = false
+    private var hovered = false
+    private var trackingArea: NSTrackingArea?
 
     init(
         title: String,
         symbolName: String?,
         tint: AppPalette.Pair?,
         target: AnyObject?,
-        action: Selector?
+        action: Selector?,
+        imagePosition: NSButton.ImagePosition = .imageLeading
     ) {
         self.tintPair = tint
         super.init(frame: .zero)
@@ -627,8 +630,8 @@ final class FilterPillButton: NSButton {
         bezelStyle = .regularSquare
         focusRingType = .none
         setButtonType(.momentaryChange)
-        font = NSFont.systemFont(ofSize: 11, weight: .semibold)
-        imagePosition = .imageLeading
+        font = NSFont.systemFont(ofSize: 11, weight: .medium)
+        self.imagePosition = imagePosition
         imageScaling = .scaleProportionallyDown
         if let symbolName = symbolName,
            let image = AppIcon.symbol(symbolName, description: title) {
@@ -641,6 +644,39 @@ final class FilterPillButton: NSButton {
 
     required init?(coder: NSCoder) {
         fatalError("FilterPillButton does not support NSCoder")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        var size = super.intrinsicContentSize
+        // Horizontal breathing room for the pill; the title stays centered.
+        size.width += 18
+        size.height = 24
+        return size
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea = trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovered = false
+        needsDisplay = true
     }
 
     func setActive(_ active: Bool) {
@@ -658,38 +694,53 @@ final class FilterPillButton: NSButton {
             xRadius: bounds.height / 2,
             yRadius: bounds.height / 2
         )
+        let tint = tintPair?.resolved(for: effectiveAppearance)
+            ?? AppPalette.accent.resolved(for: effectiveAppearance)
+
         if isActive {
-            AppPalette.elevatedSurface.resolved(for: effectiveAppearance).setFill()
+            tint.withAlphaComponent(0.18).setFill()
             path.fill()
-        } else if let tintPair = tintPair {
-            tintPair.resolved(for: effectiveAppearance).withAlphaComponent(0.9).setFill()
-            path.fill()
-        } else {
+            tint.withAlphaComponent(0.55).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        } else if hovered {
             AppPalette.chipFill.resolved(for: effectiveAppearance).setFill()
             path.fill()
+            AppPalette.chipStroke.resolved(for: effectiveAppearance).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+        } else {
+            AppPalette.chipFill.resolved(for: effectiveAppearance)
+                .withAlphaComponent(0.55)
+                .setFill()
+            path.fill()
+            AppPalette.chipStroke.resolved(for: effectiveAppearance)
+                .withAlphaComponent(0.75)
+                .setStroke()
+            path.lineWidth = 1
+            path.stroke()
         }
         super.draw(dirtyRect)
     }
 
     private func refresh(title: String? = nil) {
         let text = title ?? self.title
-        let color: NSColor
-        if isActive {
-            color = AppPalette.preferredText.resolved(for: effectiveAppearance)
-        } else {
-            color = .white
-        }
+        let labelColor = isActive
+            ? AppPalette.preferredText.resolved(for: effectiveAppearance)
+            : AppPalette.secondaryText.resolved(for: effectiveAppearance)
         attributedTitle = NSAttributedString(
             string: text,
             attributes: [
-                .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-                .foregroundColor: color
+                .font: NSFont.systemFont(ofSize: 11, weight: .medium),
+                .foregroundColor: labelColor
             ]
         )
         if #available(macOS 10.14, *) {
-            contentTintColor = isActive
-                ? AppPalette.preferredText.resolved(for: effectiveAppearance)
-                : .white
+            let iconColor = tintPair?.resolved(for: effectiveAppearance)
+                ?? (isActive
+                    ? AppPalette.accent.resolved(for: effectiveAppearance)
+                    : AppPalette.secondaryText.resolved(for: effectiveAppearance))
+            contentTintColor = iconColor
         }
     }
 
@@ -697,6 +748,7 @@ final class FilterPillButton: NSButton {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         refresh()
+        needsDisplay = true
     }
 }
 
@@ -705,28 +757,27 @@ final class IslandCardItem: NSCollectionViewItem {
 
     private let cardView = IslandCardBackgroundView()
     private let titleLabel = NSTextField(labelWithString: "")
-    private let previewLabel = NSTextField(wrappingLabelWithString: "")
-    private let timeLabel = NSTextField(labelWithString: "")
+    private let previewLabel = NSTextField(labelWithString: "")
+    private let metaLabel = NSTextField(labelWithString: "")
     private let typeTile = IconTileView()
-    private let sourceIcon = NSImageView()
     private let pinView = NSImageView()
 
     override func loadView() {
         view = NSView()
 
         titleLabel.font = NSFont.systemFont(ofSize: 12, weight: .semibold)
-        titleLabel.maximumNumberOfLines = 2
+        titleLabel.maximumNumberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.cell?.truncatesLastVisibleLine = true
 
         previewLabel.font = NSFont.systemFont(ofSize: 11)
-        previewLabel.maximumNumberOfLines = 2
+        previewLabel.maximumNumberOfLines = 1
         previewLabel.lineBreakMode = .byTruncatingTail
+        previewLabel.cell?.truncatesLastVisibleLine = true
 
-        timeLabel.font = NSFont.systemFont(ofSize: 9, weight: .medium)
-
-        typeTile.isHidden = false
-        sourceIcon.imageScaling = .scaleProportionallyDown
-        sourceIcon.isHidden = true
+        metaLabel.font = NSFont.systemFont(ofSize: 9, weight: .medium)
+        metaLabel.maximumNumberOfLines = 1
+        metaLabel.lineBreakMode = .byTruncatingTail
 
         pinView.imageScaling = .scaleProportionallyDown
         pinView.isHidden = true
@@ -738,15 +789,14 @@ final class IslandCardItem: NSCollectionViewItem {
             }
         }
 
-        for subview in [cardView, titleLabel, previewLabel, timeLabel, typeTile, sourceIcon, pinView] {
+        for subview in [cardView, typeTile, titleLabel, previewLabel, metaLabel, pinView] {
             subview.translatesAutoresizingMaskIntoConstraints = false
         }
         view.addSubview(cardView)
+        cardView.addSubview(typeTile)
         cardView.addSubview(titleLabel)
         cardView.addSubview(previewLabel)
-        cardView.addSubview(timeLabel)
-        cardView.addSubview(typeTile)
-        cardView.addSubview(sourceIcon)
+        cardView.addSubview(metaLabel)
         cardView.addSubview(pinView)
 
         NSLayoutConstraint.activate([
@@ -755,31 +805,27 @@ final class IslandCardItem: NSCollectionViewItem {
             cardView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             cardView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
-            titleLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 11),
-            titleLabel.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 11),
-            titleLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -11),
+            typeTile.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 12),
+            typeTile.centerYAnchor.constraint(equalTo: cardView.centerYAnchor),
+            typeTile.widthAnchor.constraint(equalToConstant: 30),
+            typeTile.heightAnchor.constraint(equalToConstant: 30),
 
-            previewLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 4),
-            previewLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            previewLabel.trailingAnchor.constraint(equalTo: titleLabel.trailingAnchor),
-
-            timeLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            timeLabel.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -10),
-
-            sourceIcon.leadingAnchor.constraint(equalTo: timeLabel.trailingAnchor, constant: 4),
-            sourceIcon.centerYAnchor.constraint(equalTo: timeLabel.centerYAnchor),
-            sourceIcon.widthAnchor.constraint(equalToConstant: 11),
-            sourceIcon.heightAnchor.constraint(equalToConstant: 11),
-
-            typeTile.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -10),
-            typeTile.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -9),
-            typeTile.widthAnchor.constraint(equalToConstant: 17),
-            typeTile.heightAnchor.constraint(equalToConstant: 17),
-
-            pinView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -10),
-            pinView.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 9),
+            pinView.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12),
+            pinView.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 10),
             pinView.widthAnchor.constraint(equalToConstant: 11),
-            pinView.heightAnchor.constraint(equalToConstant: 11)
+            pinView.heightAnchor.constraint(equalToConstant: 11),
+
+            titleLabel.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 10),
+            titleLabel.leadingAnchor.constraint(equalTo: typeTile.trailingAnchor, constant: 11),
+            titleLabel.trailingAnchor.constraint(equalTo: pinView.leadingAnchor, constant: -8),
+
+            previewLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
+            previewLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            previewLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12),
+
+            metaLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
+            metaLabel.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -12),
+            metaLabel.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -9)
         ])
     }
 
@@ -791,19 +837,13 @@ final class IslandCardItem: NSCollectionViewItem {
     }
 
     func configure(with viewModel: PopupItemViewModel) {
-        titleLabel.stringValue = viewModel.title
-        previewLabel.stringValue = viewModel.item.previewText ?? ""
-        timeLabel.stringValue = PopupFormatting.relativeTimestamp(from: viewModel.item.capturedAt)
+        titleLabel.stringValue = PopupFormatting.cardTitle(for: viewModel.item)
+        previewLabel.stringValue = PopupFormatting.cardPreview(for: viewModel.item)
+        metaLabel.stringValue = PopupFormatting.cardMetadata(for: viewModel.item)
         typeTile.configure(contentType: viewModel.item.primaryType, badge: viewModel.typeBadge)
-        if let image = AppIcon.sourceAppImage(bundleIdentifier: viewModel.item.source.bundleIdentifier) {
-            sourceIcon.image = image
-            sourceIcon.isHidden = false
-        } else {
-            sourceIcon.image = nil
-            sourceIcon.isHidden = true
-        }
         pinView.isHidden = !viewModel.item.isPinned || pinView.image == nil
         view.setAccessibilityLabel("\(viewModel.typeBadge), \(viewModel.title), \(viewModel.subtitle)")
+        view.setAccessibilityHelp("Press Return to paste into the previous app.")
         applyColors()
     }
 
@@ -816,7 +856,7 @@ final class IslandCardItem: NSCollectionViewItem {
         }
         titleLabel.textColor = AppPalette.preferredText.resolved(for: appearance)
         previewLabel.textColor = AppPalette.secondaryText.resolved(for: appearance)
-        timeLabel.textColor = AppPalette.secondaryText.resolved(for: appearance)
+        metaLabel.textColor = AppPalette.secondaryText.resolved(for: appearance)
     }
 }
 
@@ -858,21 +898,27 @@ private final class IslandCardBackgroundView: NSView {
             xRadius: AppMetrics.islandCardCornerRadius,
             yRadius: AppMetrics.islandCardCornerRadius
         )
+        let base = AppPalette.islandCard.resolved(for: effectiveAppearance)
         let fill = isSelected
-            ? AppPalette.rowSelected.resolved(for: effectiveAppearance).withAlphaComponent(0.22)
+            ? AppPalette.rowSelected.resolved(for: effectiveAppearance).withAlphaComponent(0.16)
             : (hovered
-                ? AppPalette.islandCard.resolved(for: effectiveAppearance).blended(
-                    withFraction: 0.12,
-                    of: AppPalette.preferredText.resolved(for: effectiveAppearance)
-                ) ?? AppPalette.islandCard.resolved(for: effectiveAppearance)
-                : AppPalette.islandCard.resolved(for: effectiveAppearance))
+                ? base.blended(withFraction: 0.10, of: AppPalette.preferredText.resolved(for: effectiveAppearance)) ?? base
+                : base)
         fill.setFill()
         path.fill()
 
         if isSelected {
-            AppPalette.rowSelected.resolved(for: effectiveAppearance).setStroke()
-            path.lineWidth = 1.5
+            AppPalette.rowSelected.resolved(for: effectiveAppearance).withAlphaComponent(0.55).setStroke()
+            path.lineWidth = 1
             path.stroke()
+
+            let accent = NSBezierPath(
+                roundedRect: NSRect(x: 1.5, y: 12, width: 3, height: bounds.height - 24),
+                xRadius: 1.5,
+                yRadius: 1.5
+            )
+            AppPalette.rowSelected.resolved(for: effectiveAppearance).setFill()
+            accent.fill()
         } else {
             AppPalette.islandStroke.resolved(for: effectiveAppearance).setStroke()
             path.lineWidth = 1

@@ -14,6 +14,28 @@ protocol PastePermissionChecking {
     func requestPermission()
 }
 
+extension PastePermissionChecking {
+    /// Opens the Accessibility pane in System Settings without triggering a new
+    /// system prompt. Used when the user explicitly asks to review permission.
+    func openSystemSettings() {
+        AccessibilitySettings.open()
+    }
+}
+
+enum AccessibilitySettings {
+    static func open() {
+        guard let url = URL(
+            string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
+        ) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+}
+
+/// The only source of truth for Accessibility trust is the system API.
+/// Never cache this value: macOS updates TCC while the app is running, so the
+/// result must be re-read after the app becomes active again.
 struct SystemPastePermission: PastePermissionChecking {
     var isTrusted: Bool {
         AXIsProcessTrusted()
@@ -21,7 +43,7 @@ struct SystemPastePermission: PastePermissionChecking {
 
     func requestPermission() {
         let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true]
-        AXIsProcessTrustedWithOptions(options as CFDictionary)
+        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
     }
 }
 
@@ -65,6 +87,7 @@ struct WorkspacePasteTargetActivator: PasteTargetActivating {
               ).first else {
             return
         }
+        application.unhide()
         application.activate(options: [.activateIgnoringOtherApps])
     }
 }
@@ -87,6 +110,7 @@ final class ClipboardPasteService: ClipboardPasting {
     private let secureInput: SecureInputChecking
     private let logger: Logging?
     private let activationDelay: TimeInterval
+    private let postActivationDelay: TimeInterval
     private let schedule: (TimeInterval, @escaping () -> Void) -> Void
 
     init(
@@ -97,6 +121,7 @@ final class ClipboardPasteService: ClipboardPasting {
         secureInput: SecureInputChecking = SystemSecureInput(),
         logger: Logging? = nil,
         activationDelay: TimeInterval = 0.08,
+        postActivationDelay: TimeInterval = 0.12,
         schedule: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, block in
             DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: block)
         }
@@ -108,6 +133,7 @@ final class ClipboardPasteService: ClipboardPasting {
         self.secureInput = secureInput
         self.logger = logger
         self.activationDelay = activationDelay
+        self.postActivationDelay = postActivationDelay
         self.schedule = schedule
     }
 
@@ -116,8 +142,10 @@ final class ClipboardPasteService: ClipboardPasting {
     }
 
     func paste(_ item: ClipboardItem, targetBundleIdentifier: String?) throws {
+        // Check trust, but never trigger a system prompt from an ordinary paste.
+        // Prompting belongs to an explicit user action (the permission banner or
+        // Settings), otherwise macOS re-prompts on every failed paste attempt.
         guard permission.isTrusted else {
-            permission.requestPermission()
             logger?.log(
                 LogEvent(
                     category: "paste",
@@ -148,8 +176,16 @@ final class ClipboardPasteService: ClipboardPasting {
                 return
             }
             self.targetActivator.activateApplication(bundleIdentifier: targetBundleIdentifier)
-            self.eventPoster.postPasteKeystroke()
-            self.logger?.log(LogEvent(category: "paste", name: "paste_posted"))
+            // Give the target application a moment to become frontmost before
+            // posting ⌘V; posting immediately after activation races the window
+            // server and the keystroke lands in the wrong process.
+            self.schedule(self.postActivationDelay) { [weak self] in
+                guard let self = self else {
+                    return
+                }
+                self.eventPoster.postPasteKeystroke()
+                self.logger?.log(LogEvent(category: "paste", name: "paste_posted"))
+            }
         }
     }
 

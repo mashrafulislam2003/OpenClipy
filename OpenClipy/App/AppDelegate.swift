@@ -20,6 +20,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 )
             )
 
+            environment.logger.log(
+                LogEvent(
+                    category: "permission",
+                    name: "accessibility_checked",
+                    level: .info,
+                    values: [
+                        "trusted": .flag(SystemPastePermission().isTrusted),
+                        "bundle": .identifier(environment.configuration.bundleIdentifier),
+                        "path": .identifier(Bundle.main.bundlePath)
+                    ]
+                )
+            )
+
             let coordinator = ApplicationCoordinator(environment: environment)
             coordinator.start()
             self.coordinator = coordinator
