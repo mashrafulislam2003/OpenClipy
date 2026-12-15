@@ -792,6 +792,116 @@ final class FilterPillButton: NSButton {
     }
 }
 
+final class FooterActionButton: NSButton {
+    private let titleLabel = NSTextField(labelWithString: "")
+    private let iconView = NSImageView()
+    private var hovered = false
+    private var trackingArea: NSTrackingArea?
+    private let normalTint: AppPalette.Pair
+    private let hoverTint: AppPalette.Pair
+
+    init(
+        title: String,
+        symbolName: String,
+        normalTint: AppPalette.Pair = AppPalette.secondaryText,
+        hoverTint: AppPalette.Pair = AppPalette.destructive,
+        target: AnyObject?,
+        action: Selector?
+    ) {
+        self.normalTint = normalTint
+        self.hoverTint = hoverTint
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        self.title = ""
+        isBordered = false
+        bezelStyle = .regularSquare
+        focusRingType = .none
+        setButtonType(.momentaryChange)
+        toolTip = title
+        setAccessibilityLabel(title)
+
+        titleLabel.font = NSFont.systemFont(ofSize: 10, weight: .medium)
+        titleLabel.stringValue = title
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        iconView.imageScaling = .scaleProportionallyDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        if let image = AppIcon.symbol(symbolName, description: title) {
+            image.isTemplate = true
+            image.size = NSSize(width: 12, height: 12)
+            iconView.image = image
+        }
+
+        addSubview(iconView)
+        addSubview(titleLabel)
+        NSLayoutConstraint.activate([
+            iconView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
+            iconView.widthAnchor.constraint(equalToConstant: 12),
+            iconView.heightAnchor.constraint(equalToConstant: 12),
+            titleLabel.leadingAnchor.constraint(equalTo: iconView.trailingAnchor, constant: 5),
+            titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor)
+        ])
+
+        refresh()
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("FooterActionButton does not support NSCoder")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        let titleWidth = titleLabel.intrinsicContentSize.width
+        return NSSize(width: ceil(12 + 5 + titleWidth), height: 24)
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let trackingArea = trackingArea {
+            removeTrackingArea(trackingArea)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        hovered = true
+        refresh()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        hovered = false
+        refresh()
+    }
+
+    private func refresh() {
+        let color = (hovered ? hoverTint : normalTint).resolved(for: effectiveAppearance)
+        titleLabel.textColor = color
+        if #available(macOS 10.14, *) {
+            iconView.contentTintColor = color
+        }
+    }
+
+    @available(macOS 10.14, *)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        refresh()
+    }
+}
+
 final class IslandCardItem: NSCollectionViewItem {
     static let reuseIdentifier = NSUserInterfaceItemIdentifier("IslandCardItem")
 
