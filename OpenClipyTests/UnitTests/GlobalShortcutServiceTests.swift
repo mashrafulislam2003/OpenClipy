@@ -147,17 +147,43 @@ final class GlobalShortcutServiceTests: XCTestCase {
     func testDuplicateConfiguredShortcutIsRejectedBeforeRegistration() {
         preferences.set(46, forKey: ShortcutAction.showManager.keyCodePreferenceKey)
         preferences.set(Int(HotKey.command | HotKey.option), forKey: ShortcutAction.showManager.modifiersPreferenceKey)
-        preferences.set(9, forKey: ShortcutAction.showPopup.keyCodePreferenceKey)
+        preferences.set(11, forKey: ShortcutAction.showPopup.keyCodePreferenceKey)
         preferences.set(Int(HotKey.command | HotKey.option), forKey: ShortcutAction.showPopup.modifiersPreferenceKey)
 
         // Force both actions onto the same combination via explicit preferences.
-        preferences.set(9, forKey: ShortcutAction.showManager.keyCodePreferenceKey)
+        preferences.set(11, forKey: ShortcutAction.showManager.keyCodePreferenceKey)
         let service = GlobalShortcutService(registrar: registrar, preferences: preferences)
 
         let failures = service.registerAll { _ in }
 
         XCTAssertEqual(failures[.showManager], .registrationConflict)
         XCTAssertEqual(service.registeredActions, [.showPopup])
+    }
+
+    func testLegacyPopupDefaultMigratesToControlV() {
+        let fresh = InMemoryPreferences()
+        fresh.set(9, forKey: ShortcutAction.showPopup.keyCodePreferenceKey)
+        fresh.set(Int(HotKey.command | HotKey.option), forKey: ShortcutAction.showPopup.modifiersPreferenceKey)
+
+        let service = GlobalShortcutService(registrar: registrar, preferences: fresh)
+
+        XCTAssertEqual(service.currentHotKey(for: .showPopup), ShortcutAction.showPopup.defaultHotKey)
+        XCTAssertEqual(fresh.integer(forKey: ShortcutAction.showPopup.keyCodePreferenceKey), 9)
+        XCTAssertEqual(
+            fresh.integer(forKey: ShortcutAction.showPopup.modifiersPreferenceKey),
+            Int(HotKey.control)
+        )
+    }
+
+    func testCustomPopupShortcutIsNotOverwrittenByMigration() {
+        let fresh = InMemoryPreferences()
+        let custom = HotKey(keyCode: 11, modifiers: HotKey.command | HotKey.shift)
+        fresh.set(Int(custom.keyCode), forKey: ShortcutAction.showPopup.keyCodePreferenceKey)
+        fresh.set(Int(custom.modifiers), forKey: ShortcutAction.showPopup.modifiersPreferenceKey)
+
+        let service = GlobalShortcutService(registrar: registrar, preferences: fresh)
+
+        XCTAssertEqual(service.currentHotKey(for: .showPopup), custom)
     }
 
     func testUpdateShortcutPersistsAndReregisters() throws {
