@@ -70,8 +70,10 @@ locally: no account, no sync, and no network code.
 Light and dark appearance use standard AppKit semantic colors. The interface uses
 native AppKit controls throughout: an `NSSplitViewController` manager with a
 source-list sidebar and toolbar, a compact popup with hover and selection states,
-and a six-pane Settings window. Accessibility labels, keyboard navigation and the
-system Reduce Motion preference are respected.
+and a six-pane Settings window. Icons are AppKit-drawn templates instead of SF
+Symbols, keeping the UI compatible with the macOS 10.13 deployment target.
+Accessibility labels, keyboard navigation and the system Reduce Motion preference
+are respected.
 
 > The screenshots above show an earlier build; the current interface uses the
 > native split-view manager and redesigned Settings window.
@@ -90,13 +92,13 @@ system Reduce Motion preference are respected.
 
 ### Access
 
-- **Clipboard Island** (`⌥⌘V`): a top-centered horizontal rail of recent clips with
+- **Clipboard Island** (`⌃V`): a top-centered horizontal rail of recent clips with
   search, tag/type filter pills, content previews, keyboard navigation and direct
   paste. `⌘O` opens the Library.
 - **Full Manager** (`⌥⌘M`): the Linkhiv-inspired Library with type sidebar,
   searchable history, image/file metadata, notes, tags/collections, a floating
   preview card and a prominent paste action.
-- Press `↩` to paste the selected item straight into the previous app
+- Press `↩` or `⌘V` to paste the selected item straight into the previous app
   (Accessibility permission required); `⌘C` copies it to the clipboard instead.
 - Drag clips out into other apps, or drop files/images/text onto the Library or
   Island to add them to history.
@@ -201,13 +203,14 @@ the “OC” status item to open the manager, settings or quit.
 
 | Action | Shortcut |
 |---|---|
-| Show quick popup | `⌥⌘V` |
+| Show quick popup | `⌃V` |
 | Show full manager | `⌥⌘M` |
 | Move selection | `↑` `↓` `Page Up` `Page Down` `Home` `End` |
-| Paste into previous app | `↩` / `⌥↩` (Accessibility required) |
+| Paste into previous app | `↩` / `⌥↩` / `⌘V` (Accessibility required) |
 | Copy selected item | `⌘C` |
 | Search | `⌘F` |
 | Pin / unpin | `⌘P` |
+| Open Library from popup | `⌘O` |
 | Delete | `⌘⌫` |
 | Close popup | `Esc` |
 
