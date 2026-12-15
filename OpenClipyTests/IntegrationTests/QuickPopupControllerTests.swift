@@ -5,12 +5,21 @@ import XCTest
 private final class FakePopupHistory: PopupHistoryProviding {
     var items: [ClipboardItem] = []
     var error: AppError?
+    private(set) var clearAllCount = 0
 
     func recentItems(limit: Int) throws -> [ClipboardItem] {
         if let error = error {
             throw error
         }
         return Array(items.prefix(limit))
+    }
+
+    func clearAll() throws {
+        if let error = error {
+            throw error
+        }
+        clearAllCount += 1
+        items.removeAll()
     }
 }
 
@@ -249,6 +258,31 @@ final class QuickPopupControllerTests: XCTestCase {
 
         controller.setSearchText("")
         XCTAssertEqual(controller.displayedItemIDs, history.items.map { $0.id })
+    }
+
+    func testClearHistoryEmptiesHistoryAndShowsStatus() {
+        history.items = [makeItem("alpha"), makeItem("beta", pinned: true)]
+
+        controller.show()
+        controller.reloadSynchronously()
+        XCTAssertEqual(controller.displayedItemCount, 2)
+
+        controller.clearHistory(confirming: false)
+
+        XCTAssertEqual(history.clearAllCount, 1)
+        XCTAssertEqual(controller.displayedItemCount, 0)
+        XCTAssertEqual(controller.statusMessage, "History cleared")
+    }
+
+    func testClearHistoryErrorIsShown() {
+        history.items = [makeItem("alpha")]
+        history.error = .storageFailure(operation: "clear_all")
+
+        controller.show()
+        controller.reloadSynchronously()
+        controller.clearHistory(confirming: false)
+
+        XCTAssertEqual(controller.statusMessage, "A storage operation failed: clear_all.")
     }
 
     func testPasteSelectionUsesPasteServiceAndHides() {
