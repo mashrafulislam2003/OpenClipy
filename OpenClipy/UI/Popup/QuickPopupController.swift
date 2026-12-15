@@ -920,7 +920,6 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         panel.isReleasedWhenClosed = false
         panel.hidesOnDeactivate = false
         panel.animationBehavior = AppMotion.popupAnimationBehavior
-        panel.appearance = QuickPopupPanel.popupAppearance
         panel.setAccessibilityLabel("OpenClipy clipboard popup")
         panel.onPaste = { [weak self] in self?.pasteSelection() }
         panel.onCancel = { [weak self] in self?.hide() }
@@ -945,11 +944,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         container.layer?.masksToBounds = true
 
         let effectView = NSVisualEffectView()
-        if #available(macOS 10.14, *) {
-            effectView.material = .hudWindow
-        } else {
-            effectView.material = .popover
-        }
+        effectView.material = .popover
         effectView.blendingMode = .behindWindow
         effectView.state = .active
         effectView.wantsLayer = true
@@ -967,7 +962,7 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         ])
 
         let surface = ThemedPanelView()
-        surface.fill = BrightnessAdjustedPalette.popupSurface
+        surface.fill = AppPalette.popupSurface
         surface.strokeColor = AppPalette.islandStroke
         surface.corners = .all
         surface.cornerRadius = QuickPopupPanel.cornerRadius
@@ -1080,11 +1075,11 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
 
         let titleLabel = NSTextField(labelWithString: "OpenClipy")
         titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        titleLabel.textColor = BrightnessAdjustedPalette.primaryText.resolved(for: .current)
+        titleLabel.textColor = AppPalette.preferredText.resolved(for: .current)
 
         let countLabel = NSTextField(labelWithString: "")
         countLabel.font = AppTypography.footnote
-        countLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
+        countLabel.textColor = AppPalette.secondaryText.resolved(for: .current)
         countLabel.setAccessibilityIdentifier("popup.count")
         self.countLabel = countLabel
 
@@ -1700,21 +1695,6 @@ private final class PopupCollectionView: NSCollectionView {
     }
 }
 
-private enum BrightnessAdjustedPalette {
-    static let popupSurface = AppPalette.Pair(
-        light: NSColor(srgbRed: 0.10, green: 0.10, blue: 0.12, alpha: 0.94),
-        dark: NSColor(srgbRed: 0.043, green: 0.043, blue: 0.051, alpha: 0.94)
-    )
-    static let primaryText = AppPalette.Pair(
-        light: NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1),
-        dark: NSColor(srgbRed: 0.95, green: 0.95, blue: 0.97, alpha: 1)
-    )
-    static let secondaryText = AppPalette.Pair(
-        light: NSColor(srgbRed: 0.62, green: 0.62, blue: 0.68, alpha: 1),
-        dark: NSColor(srgbRed: 0.62, green: 0.62, blue: 0.68, alpha: 1)
-    )
-}
-
 private final class PopupPreviewView: NSView {
     private let background = ThemedPanelView()
     private let imageView = NSImageView()
@@ -1741,19 +1721,19 @@ private final class PopupPreviewView: NSView {
         imageView.isHidden = true
 
         titleLabel.font = NSFont.systemFont(ofSize: 13, weight: .semibold)
-        titleLabel.textColor = BrightnessAdjustedPalette.primaryText.resolved(for: .current)
+        titleLabel.textColor = AppPalette.preferredText.resolved(for: .current)
         titleLabel.maximumNumberOfLines = 8
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.isSelectable = true
         titleLabel.setAccessibilityIdentifier("popup.preview")
 
         metaLabel.font = AppTypography.footnote
-        metaLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
+        metaLabel.textColor = AppPalette.secondaryText.resolved(for: .current)
         metaLabel.maximumNumberOfLines = 2
         metaLabel.lineBreakMode = .byTruncatingTail
 
         detailLabel.font = AppTypography.footnote
-        detailLabel.textColor = BrightnessAdjustedPalette.secondaryText.resolved(for: .current)
+        detailLabel.textColor = AppPalette.secondaryText.resolved(for: .current)
         detailLabel.maximumNumberOfLines = 3
         detailLabel.lineBreakMode = .byTruncatingTail
 

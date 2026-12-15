@@ -25,7 +25,7 @@ final class CarbonHotKeyRegistrar: ShortcutRegistering {
             hotKey.keyCode,
             hotKey.modifiers,
             eventHotKeyID,
-            GetApplicationEventTarget(),
+            GetEventDispatcherTarget(),
             0,
             &reference
         )
@@ -109,7 +109,7 @@ final class CarbonHotKeyRegistrar: ShortcutRegistering {
         }
 
         InstallEventHandler(
-            GetApplicationEventTarget(),
+            GetEventDispatcherTarget(),
             callback,
             1,
             &eventType,
@@ -157,7 +157,7 @@ final class ItemCarbonHotKeyRegistrar: ItemShortcutRegistering {
             hotKey.keyCode,
             hotKey.modifiers,
             eventHotKeyID,
-            GetApplicationEventTarget(),
+            GetEventDispatcherTarget(),
             0,
             &reference
         )
@@ -239,7 +239,7 @@ final class ItemCarbonHotKeyRegistrar: ItemShortcutRegistering {
         }
 
         InstallEventHandler(
-            GetApplicationEventTarget(),
+            GetEventDispatcherTarget(),
             callback,
             1,
             &eventType,

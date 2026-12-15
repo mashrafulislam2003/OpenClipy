@@ -136,8 +136,12 @@ enum AppPalette {
     static let librarySidebar = Pair(light: rgb(0xFFFFFF), dark: rgb(0x17181C))
     static let librarySurface = Pair(light: rgb(0xFFFFFF), dark: rgb(0x1B1C21))
     static let islandSurface = Pair(light: rgb(0xF7F8FA), dark: rgb(0x0B0B0D))
-    static let islandCard = Pair(light: rgb(0xEDEFF3), dark: rgb(0x18181B))
-    static let islandStroke = Pair(light: rgb(0xD8DCE3), dark: rgb(0x2C2C31))
+    static let islandCard = Pair(light: rgb(0xFFFFFF), dark: rgb(0x34343A))
+    static let islandStroke = Pair(light: rgb(0xDCDCE2), dark: rgb(0x45454D))
+    static let popupSurface = Pair(
+        light: NSColor(srgbRed: 0.965, green: 0.965, blue: 0.978, alpha: 0.96),
+        dark: NSColor(srgbRed: 0.165, green: 0.165, blue: 0.180, alpha: 0.96)
+    )
     static let tagBlue = Pair(light: rgb(0x2C77FF), dark: rgb(0x5AA2FF))
     static let tagGreen = Pair(light: rgb(0x1FA855), dark: rgb(0x3DDC84))
     static let tagOrange = Pair(light: rgb(0xE9781A), dark: rgb(0xFF9F43))

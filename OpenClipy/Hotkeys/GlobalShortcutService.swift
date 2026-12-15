@@ -16,7 +16,7 @@ enum ShortcutAction: String, CaseIterable {
     var defaultHotKey: HotKey {
         switch self {
         case .showPopup:
-            return HotKey(keyCode: 9, modifiers: HotKey.command | HotKey.option)
+            return HotKey(keyCode: 9, modifiers: HotKey.control)
         case .showManager:
             return HotKey(keyCode: 46, modifiers: HotKey.command | HotKey.option)
         }

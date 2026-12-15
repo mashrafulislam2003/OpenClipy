@@ -108,7 +108,7 @@ final class GlobalShortcutServiceTests: XCTestCase {
 
     func testDefaultHotKeys() {
         XCTAssertEqual(service.currentHotKey(for: .showPopup).keyCode, 9)
-        XCTAssertEqual(service.currentHotKey(for: .showPopup).modifiers, HotKey.command | HotKey.option)
+        XCTAssertEqual(service.currentHotKey(for: .showPopup).modifiers, HotKey.control)
         XCTAssertEqual(service.currentHotKey(for: .showManager).keyCode, 46)
     }
 
