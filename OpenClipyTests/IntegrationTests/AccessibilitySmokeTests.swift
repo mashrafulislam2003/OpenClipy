@@ -105,6 +105,7 @@ final class AccessibilitySmokeTests: XCTestCase {
         XCTAssertNotNil(find("popup.status", in: root))
         XCTAssertNotNil(find("popup.hint", in: root))
         XCTAssertNotNil(find("popup.count", in: root))
+        XCTAssertNotNil(find("popup.clearHistory", in: root))
 
         let rail = find("popup.list", in: root) as? NSCollectionView
         XCTAssertEqual(rail?.accessibilityLabel(), "Clipboard history")
