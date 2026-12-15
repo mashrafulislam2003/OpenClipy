@@ -13,17 +13,21 @@ final class DesignSystemTests: XCTestCase {
         XCTAssertNotNil(AppIcon.statusItemImage())
     }
 
-    func testSymbolAvailabilityMatchesDeploymentTarget() {
-        if #available(macOS 11.0, *) {
-            XCTAssertNotNil(AppIcon.symbol("tray.full", description: "All Items"))
-        } else {
-            XCTAssertNil(AppIcon.symbol("tray.full", description: "All Items"))
-        }
+    func testSymbolImagesAreAvailableOnAllSupportedVersions() {
+        let image = AppIcon.symbol("square.grid.2x2.fill", description: "All Items")
+        XCTAssertNotNil(image)
+        XCTAssertEqual(image?.accessibilityDescription, "All Items")
+        XCTAssertNil(AppIcon.symbol("tray.full", description: "All Items"))
     }
 
     func testCategorySymbolsCoverEveryCategory() {
         for category in ManagerCategory.allCases {
-            XCTAssertNotNil(AppIcon.categorySymbol(for: category), "Missing symbol for \(category)")
+            let name = AppIcon.categorySymbol(for: category)
+            XCTAssertNotNil(name, "Missing symbol for \(category)")
+            XCTAssertNotNil(
+                AppIcon.symbol(name ?? "", description: category.title),
+                "Missing drawn icon for \(category)"
+            )
         }
     }
 
