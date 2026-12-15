@@ -63,11 +63,14 @@ final class CarbonHotKeyRegistrar: ShortcutRegistering {
         }
     }
 
-    fileprivate func handle(identifier: UInt32) {
-        guard let action = actionsByID[identifier] else {
-            return
+    fileprivate func handle(identifier: EventHotKeyID) -> Bool {
+        guard identifier.signature == Self.signature,
+              let action = actionsByID[identifier.id],
+              let handler = handler else {
+            return false
         }
-        handler?(action)
+        handler(action)
+        return true
     }
 
     private func installEventHandlerIfNeeded() {
@@ -104,8 +107,7 @@ final class CarbonHotKeyRegistrar: ShortcutRegistering {
                 return OSStatus(eventNotHandledErr)
             }
 
-            registrar.handle(identifier: identifier.id)
-            return noErr
+            return registrar.handle(identifier: identifier) ? noErr : OSStatus(eventNotHandledErr)
         }
 
         InstallEventHandler(
@@ -193,11 +195,14 @@ final class ItemCarbonHotKeyRegistrar: ItemShortcutRegistering {
         }
     }
 
-    fileprivate func handle(identifier: UInt32) {
-        guard let id = uuidsByID[identifier] else {
-            return
+    fileprivate func handle(identifier: EventHotKeyID) -> Bool {
+        guard identifier.signature == Self.signature,
+              let id = uuidsByID[identifier.id],
+              let handler = handler else {
+            return false
         }
-        handler?(id)
+        handler(id)
+        return true
     }
 
     private func installEventHandlerIfNeeded() {
@@ -234,8 +239,7 @@ final class ItemCarbonHotKeyRegistrar: ItemShortcutRegistering {
                 return OSStatus(eventNotHandledErr)
             }
 
-            registrar.handle(identifier: identifier.id)
-            return noErr
+            return registrar.handle(identifier: identifier) ? noErr : OSStatus(eventNotHandledErr)
         }
 
         InstallEventHandler(
