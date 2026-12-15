@@ -202,7 +202,7 @@ enum AppMetrics {
     static let popupPreviewWidth: CGFloat = 260
     static let popupCardSpacing: CGFloat = 8
     static let popupPermissionHeight: CGFloat = 34
-    static let popupFooterHeight: CGFloat = 16
+    static let popupFooterHeight: CGFloat = 24
 }
 
 enum AppIcon {
@@ -455,6 +455,7 @@ private enum AppIconDrawing {
         "macwindow",
         "xmark",
         "chevron.down",
+        "magnifyingglass",
         "exclamationmark.triangle.fill",
         "xmark.circle.fill"
     ]
@@ -707,6 +708,10 @@ private enum AppIconDrawing {
 
         case "chevron.down":
             stroke(line([NSPoint(x: 4.6, y: 6.6), NSPoint(x: 9.0, y: 11.0), NSPoint(x: 13.4, y: 6.6)]), width: 1.7)
+
+        case "magnifyingglass":
+            stroke(circle(center: NSPoint(x: 7.8, y: 7.8), radius: 4.7), width: 1.7)
+            stroke(line([NSPoint(x: 11.4, y: 11.4), NSPoint(x: 15.4, y: 15.4)]), width: 1.9)
 
         case "exclamationmark.triangle.fill":
             let triangle = NSBezierPath()
