@@ -1552,6 +1552,9 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
             case "c":
                 restoreSelection()
                 return true
+            case "v":
+                pasteSelection()
+                return true
             case "p":
                 togglePinSelection()
                 return true
