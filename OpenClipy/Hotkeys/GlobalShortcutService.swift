@@ -148,6 +148,12 @@ final class ItemShortcutService: ItemShortcutProviding {
 }
 
 final class GlobalShortcutService: ShortcutConfiguring {
+    private static let legacyPopupDefault = HotKey(
+        keyCode: 9,
+        modifiers: HotKey.command | HotKey.option
+    )
+    private static let popupDefaultMigrationKey = "shortcuts.showPopup.ctrlVDefaultMigrated"
+
     private let registrar: ShortcutRegistering
     private let preferences: Preferences
     private let logger: Logging?
@@ -292,6 +298,8 @@ final class GlobalShortcutService: ShortcutConfiguring {
     }
 
     private func loadShortcuts() {
+        migrateLegacyPopupDefaultIfNeeded()
+
         for action in ShortcutAction.allCases {
             let keyCode = preferences.integer(forKey: action.keyCodePreferenceKey)
             let modifiers = preferences.integer(forKey: action.modifiersPreferenceKey)
@@ -302,6 +310,19 @@ final class GlobalShortcutService: ShortcutConfiguring {
                 hotKeys[action] = action.defaultHotKey
             }
         }
+    }
+
+    private func migrateLegacyPopupDefaultIfNeeded() {
+        guard preferences.bool(forKey: Self.popupDefaultMigrationKey) != true else {
+            return
+        }
+        let action = ShortcutAction.showPopup
+        if let keyCode = preferences.integer(forKey: action.keyCodePreferenceKey),
+           let modifiers = preferences.integer(forKey: action.modifiersPreferenceKey),
+           HotKey(keyCode: UInt32(keyCode), modifiers: UInt32(modifiers)) == Self.legacyPopupDefault {
+            persist(action.defaultHotKey, for: action)
+        }
+        preferences.set(true, forKey: Self.popupDefaultMigrationKey)
     }
 
     private func persist(_ hotKey: HotKey, for action: ShortcutAction) {
