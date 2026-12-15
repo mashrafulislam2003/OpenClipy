@@ -30,6 +30,7 @@ final class HistoryCaptureIntegrationTests: XCTestCase {
     private var service: ClipboardHistoryService!
     private var pipeline: HistoryCapturePipeline!
     private var eventBus: EventBus!
+    private var subscriptions: [EventSubscription] = []
 
     override func setUpWithError() throws {
         try super.setUpWithError()
@@ -54,8 +55,12 @@ final class HistoryCaptureIntegrationTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
-        pipeline.stop()
-        stack.database.close()
+        for subscription in subscriptions {
+            subscription.cancel()
+        }
+        subscriptions.removeAll()
+        pipeline?.stop()
+        stack?.database.close()
         pipeline = nil
         service = nil
         monitor = nil
@@ -76,9 +81,7 @@ final class HistoryCaptureIntegrationTests: XCTestCase {
                 expectation.fulfill()
             }
         }
-        addTeardownBlock {
-            subscription.cancel()
-        }
+        subscriptions.append(subscription)
         return expectation
     }
 
