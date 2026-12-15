@@ -2,6 +2,7 @@ import Foundation
 
 protocol PopupHistoryProviding: AnyObject {
     func recentItems(limit: Int) throws -> [ClipboardItem]
+    func clearAll() throws
 }
 
 protocol PopupItemActioning: AnyObject {
