@@ -17,6 +17,7 @@ final class DesignSystemTests: XCTestCase {
         let image = AppIcon.symbol("square.grid.2x2.fill", description: "All Items")
         XCTAssertNotNil(image)
         XCTAssertEqual(image?.accessibilityDescription, "All Items")
+        XCTAssertNotNil(AppIcon.symbol("magnifyingglass", description: "Search"))
         XCTAssertNil(AppIcon.symbol("tray.full", description: "All Items"))
     }
 
