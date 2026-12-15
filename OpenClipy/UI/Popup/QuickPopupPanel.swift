@@ -26,6 +26,9 @@ final class QuickPopupPanel: NSPanel {
             case "c":
                 onCopyShortcut?()
                 return
+            case "v":
+                onPaste?()
+                return
             case "f":
                 onSearchShortcut?()
                 return
