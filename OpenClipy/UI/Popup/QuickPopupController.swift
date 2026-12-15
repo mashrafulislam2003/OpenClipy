@@ -497,6 +497,54 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         }
     }
 
+    @objc private func clearHistoryTapped() {
+        clearHistory(confirming: true)
+    }
+
+    func clearHistory(confirming: Bool) {
+        guard confirming else {
+            performClearHistory()
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Clear all clipboard history?"
+        alert.informativeText = "Every entry and stored attachment will be deleted. Pinned items are included."
+        alert.alertStyle = .warning
+        alert.addButton(withTitle: "Clear History")
+        alert.addButton(withTitle: "Cancel")
+        if #available(macOS 11.0, *) {
+            alert.buttons.first?.hasDestructiveAction = true
+        }
+
+        let performClear = { [weak self] in
+            self?.performClearHistory()
+        }
+        if let panel = panel {
+            alert.beginSheetModal(for: panel) { response in
+                if response == .alertFirstButtonReturn {
+                    performClear()
+                }
+            }
+        } else if alert.runModal() == .alertFirstButtonReturn {
+            performClear()
+        }
+    }
+
+    private func performClearHistory() {
+        do {
+            try history.clearAll()
+            logger.log(LogEvent(category: "popup", name: "history_cleared"))
+            reloadSynchronously()
+            showStatus("History cleared")
+            AccessibilitySupport.announceChange(of: statusLabel)
+        } catch let error as AppError {
+            showError(error)
+        } catch {
+            showError(.storageFailure(operation: "clear_history"))
+        }
+    }
+
     private func focusSearch() {
         guard let searchField = searchField else {
             return
@@ -1090,6 +1138,12 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         searchField.delegate = self
         searchField.sendsWholeSearchString = false
         searchField.sendsSearchStringImmediately = false
+        if let cell = searchField.cell as? NSSearchFieldCell,
+           let searchIcon = AppIcon.symbol("magnifyingglass", description: "Search") {
+            searchIcon.size = NSSize(width: 14, height: 14)
+            cell.searchButtonCell?.image = searchIcon
+            cell.searchButtonCell?.imagePosition = .imageOnly
+        }
         self.searchField = searchField
 
         let library = IconActionButton(
@@ -1337,10 +1391,24 @@ final class QuickPopupController: NSObject, PopupPresenting, NSCollectionViewDat
         hint.translatesAutoresizingMaskIntoConstraints = false
         footer.addSubview(hint)
 
+        let clearButton = FooterActionButton(
+            title: "Clear History",
+            symbolName: "trash",
+            target: self,
+            action: #selector(clearHistoryTapped)
+        )
+        clearButton.setAccessibilityIdentifier("popup.clearHistory")
+        clearButton.translatesAutoresizingMaskIntoConstraints = false
+        footer.addSubview(clearButton)
+
         NSLayoutConstraint.activate([
             hint.leadingAnchor.constraint(equalTo: footer.leadingAnchor),
-            hint.trailingAnchor.constraint(lessThanOrEqualTo: footer.trailingAnchor),
-            hint.centerYAnchor.constraint(equalTo: footer.centerYAnchor)
+            hint.trailingAnchor.constraint(lessThanOrEqualTo: clearButton.leadingAnchor, constant: -12),
+            hint.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+
+            clearButton.trailingAnchor.constraint(equalTo: footer.trailingAnchor),
+            clearButton.centerYAnchor.constraint(equalTo: footer.centerYAnchor),
+            clearButton.heightAnchor.constraint(equalToConstant: 24)
         ])
         return footer
     }
