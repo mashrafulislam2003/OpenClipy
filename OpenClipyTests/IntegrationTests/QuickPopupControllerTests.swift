@@ -85,6 +85,7 @@ final class QuickPopupControllerTests: XCTestCase {
     private var settings: FakePopupSettings!
     private var logger: RecordingLogger!
     private var controller: QuickPopupController!
+    private var directory: URL!
 
     private func makeItem(_ preview: String, pinned: Bool = false) -> ClipboardItem {
         ClipboardItem(
@@ -113,7 +114,7 @@ final class QuickPopupControllerTests: XCTestCase {
         itemActions = FakePopupActions()
         settings = FakePopupSettings()
         logger = RecordingLogger()
-        let directory = FileManager.default.temporaryDirectory
+        directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("OpenClipyPopup-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let store = FileSystemAttachmentStore(
@@ -130,13 +131,10 @@ final class QuickPopupControllerTests: XCTestCase {
             loadQueue: .main,
             settings: settings
         )
-        addTeardownBlock {
-            try? FileManager.default.removeItem(at: directory)
-        }
     }
 
     override func tearDownWithError() throws {
-        controller.hide()
+        controller?.hide()
         controller = nil
         history = nil
         writer = nil
@@ -145,6 +143,10 @@ final class QuickPopupControllerTests: XCTestCase {
         itemActions = nil
         settings = nil
         logger = nil
+        if let directory = directory {
+            try? FileManager.default.removeItem(at: directory)
+        }
+        directory = nil
         try super.tearDownWithError()
     }
 
